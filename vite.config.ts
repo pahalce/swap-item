@@ -25,21 +25,22 @@ export default defineConfig({
       "vite-plus/prefer-vite-plus-imports": "error",
     },
     overrides: [
-      ...["domain", "ports", "application"].map((layer) => ({
-        files: [`src/modules/*/${layer}.ts`],
+      ...[
+        { files: ["src/modules/**"], allow: [] },
+        { files: ["src/modules/*/application.ts"], allow: ["!./ports.ts"] },
+        {
+          files: ["src/modules/**/*.test.ts"],
+          allow: ["!./ports.ts", "!./application.ts", "!vite-plus/test"],
+        },
+      ].map(({ files, allow }) => ({
+        files,
         rules: {
           "no-restricted-imports": [
             "error",
             {
               patterns: [
                 {
-                  group: [
-                    "*",
-                    "!valibot",
-                    "!./domain.ts",
-                    "!../*/domain.ts",
-                    ...(layer === "application" ? ["!./ports.ts"] : []),
-                  ],
+                  group: ["*", "!valibot", "!./domain.ts", "!../*/domain.ts", ...allow],
                   message:
                     "Core modules may import Valibot, domain definitions and their own application ports only.",
                 },

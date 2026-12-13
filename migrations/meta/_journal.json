@@ -8,6 +8,13 @@
       "when": 1797136467691,
       "tag": "0000_exchange",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797138264053,
+      "tag": "0001_search_progress",
+      "breakpoints": true
     }
   ]
 }

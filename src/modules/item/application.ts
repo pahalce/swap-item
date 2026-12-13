@@ -1,6 +1,6 @@
 import { is } from "valibot";
 import type { InferOutput } from "valibot";
-import { normalize, normalizeCriteria, listing } from "./domain.ts";
+import { normalize, normalizeCriteria, listing, maxActiveItems } from "./domain.ts";
 import type { registerItem, setConditions } from "./domain.ts";
 import type { ItemRepository } from "./ports.ts";
 
@@ -15,14 +15,14 @@ export function itemActions(repository: ItemRepository, newId: () => string, own
         return { error: "正規化後のタグが不正です" };
       }
       const id = newId();
-      await repository.add({
+      const added = await repository.add({
         id,
         owner,
         description: description?.trim() ?? null,
         photo: photo ?? null,
         tags: normalizedTags,
       });
-      return { id };
+      return added ? { id } : { error: `未交換の品は1人${maxActiveItems}件までです` };
     },
     listItems: () => repository.inventory(owner),
     async setConditions({ itemId, alternatives }: InferOutput<typeof setConditions>) {

@@ -7,7 +7,7 @@ it("表記や順序の異なる同じ希望を指定した時、本人の品に�
   const saved: Array<Parameters<ItemRepository["setCriteria"]>> = [];
   const actions = itemActions(
     {
-      add: async () => {},
+      add: async () => true,
       inventory: async () => [],
       setCriteria: async (...args) => {
         saved.push(args);

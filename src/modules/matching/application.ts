@@ -1,24 +1,41 @@
-import { cycles } from "./domain.ts";
+import { maxPendingPerItem, searchSteps } from "./domain.ts";
 import type { MatchingRepository } from "./ports.ts";
+
+const limits = { steps: 10_000, attempts: 40, created: 30 };
 
 export function createSearch(
   repository: MatchingRepository,
   hash: (signature: string) => Promise<string>,
   now: () => number,
+  budget = limits,
 ) {
   return async () => {
+    const after = await repository.loadPosition();
     const listings = await repository.listings();
-    const known = await repository.knownIds();
+    const pending = new Map(listings.map((item) => [item.id, item.pending]));
+    const available = (id: string) => (pending.get(id) ?? 0) < maxPendingPerItem;
+    let steps = 0;
+    let attempts = 0;
     let added = 0;
-    for (const members of cycles(listings)) {
-      const id = await hash(members.map((item) => item.give + "." + item.revision).join("_"));
-      if (known.has(id)) {
-        continue;
+    for (const { position, cycle } of searchSteps(listings, after, available)) {
+      steps++;
+      if (cycle) {
+        attempts++;
+        const id = await hash(cycle.map((item) => item.give + "." + item.revision).join("_"));
+        if (await repository.propose(id, now(), cycle)) {
+          added++;
+          for (const { give } of cycle) {
+            pending.set(give, (pending.get(give) ?? 0) + 1);
+          }
+        }
       }
-      await repository.propose(id, now(), members);
-      if (++added >= 30) {
-        break;
+      if (added >= budget.created || attempts >= budget.attempts || steps >= budget.steps) {
+        await repository.savePosition(position);
+        return;
       }
+    }
+    if (after) {
+      await repository.savePosition(null);
     }
   };
 }

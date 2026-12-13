@@ -3,12 +3,25 @@ import { array, parse } from "valibot";
 import { drizzle } from "drizzle-orm/d1";
 import { eq } from "drizzle-orm";
 import { items } from "./schema.ts";
-import { inventoryItem } from "../../../modules/item/domain.ts";
+import { inventoryItem, maxActiveItems } from "../../../modules/item/domain.ts";
 import type { ItemRepository } from "../../../modules/item/ports.ts";
 export function d1Items(db: D1Database): ItemRepository {
   return {
     async add(item) {
-      await drizzle(db).insert(items).values(item);
+      const result = await db
+        .prepare(`INSERT INTO items(id,owner,description,photo,tags)
+      SELECT ?,?,?,?,? WHERE (SELECT count(*) FROM items WHERE owner=? AND exchanged=0)<?`)
+        .bind(
+          item.id,
+          item.owner,
+          item.description,
+          item.photo,
+          JSON.stringify(item.tags),
+          item.owner,
+          maxActiveItems,
+        )
+        .run();
+      return result.meta.changes === 1;
     },
     async inventory(owner) {
       const rows = await drizzle(db)

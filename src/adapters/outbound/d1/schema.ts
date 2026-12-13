@@ -50,3 +50,8 @@ export const invitations = sqliteTable("invitations", {
   digest: text().primaryKey(),
   owner: text().notNull(),
 });
+
+export const searchProgress = sqliteTable("search_progress", {
+  id: integer().primaryKey(),
+  cursor: text().notNull(),
+});

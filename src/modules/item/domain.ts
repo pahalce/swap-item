@@ -16,6 +16,8 @@ import {
   uuid,
 } from "valibot";
 
+export const maxActiveItems = 20;
+
 const text = (max: number) => pipe(string(), minLength(1), maxLength(max), regex(/\S/));
 const tags = pipe(array(text(64)), minLength(1), maxLength(20));
 const criteria = pipe(array(tags), minLength(1), maxLength(10));

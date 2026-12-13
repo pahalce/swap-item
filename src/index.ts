@@ -17,6 +17,11 @@ app.get("/health", async (c) => {
 });
 
 app.get("/openapi.json", (c) => c.json(specification(new URL(c.req.url).origin)));
+app.on(["GET", "DELETE"], "/mcp/:invite?", (c) => {
+  c.header("Allow", "POST");
+  c.header("Cache-Control", "no-store");
+  return c.body(null, 405);
+});
 app.on("POST", ["/mcp/:invite?", "/api/:operation"], async (c) => {
   c.header("Cache-Control", "no-store");
   const origin = c.req.header("Origin");

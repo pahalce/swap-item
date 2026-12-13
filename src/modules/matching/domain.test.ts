@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { cycles } from "./domain.ts";
+import { searchSteps } from "./domain.ts";
 
 describe("循環交換の人数制限", () => {
   it.each([
@@ -17,7 +17,7 @@ describe("循環交換の人数制限", () => {
     }));
 
     // Act
-    const proposals = [...cycles(listings)];
+    const proposals = [...searchSteps(listings, null, () => true)].filter((step) => step.cycle);
 
     // Assert
     expect(proposals).toHaveLength(count);

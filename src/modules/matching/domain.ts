@@ -1,35 +1,79 @@
+import {
+  array,
+  integer,
+  maxLength,
+  maxValue,
+  minLength,
+  minValue,
+  number,
+  object,
+  pipe,
+  string,
+} from "valibot";
+import type { InferOutput } from "valibot";
 import type { Listing } from "../item/domain.ts";
+
+export const maxPendingPerItem = 3;
+const maxSize = 5;
+export const position = object({
+  size: pipe(number(), integer(), minValue(2), maxValue(maxSize)),
+  path: pipe(array(string()), minLength(1), maxLength(maxSize)),
+});
+export type Position = InferOutput<typeof position>;
 export type Cycle = ReturnType<typeof describeCycle>;
 
 function match(want: Listing, offer: Listing) {
   return want.criteria.find((group) => group.every((tag) => offer.tags.includes(tag)));
 }
 
-// Each edge points from the giver to the item they want to receive.
-// Start at the smallest ID to avoid emitting rotations of the same cycle.
-export function* cycles(listings: Array<Listing>) {
-  const edges = new Map(
-    listings.map((item) => [
-      item,
-      listings.filter((other) => item.owner !== other.owner && match(item, other)),
-    ]),
-  );
-  function* visit(first: Listing, path: Array<Listing>): Generator<Cycle> {
-    const last = path.at(-1) ?? first;
-    for (const next of edges.get(last) ?? []) {
-      if (next === first) {
-        yield describeCycle(path);
-      } else if (
-        next.id > first.id &&
-        path.length < 5 &&
-        !path.some((item) => item.owner === next.owner)
-      ) {
-        yield* visit(first, [...path, next]);
+type Step = { position: Position; cycle: Cycle | null };
+
+// Enumerate by size, then by item IDs. Each attempted extension is a step,
+// including dead ends. Resume by key so removed listings cannot shift offsets.
+export function* searchSteps(
+  items: ReadonlyArray<Listing>,
+  after: Position | null,
+  available: (id: string) => boolean,
+) {
+  const sorted = items
+    .filter((item) => available(item.id))
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  function* visit(
+    size: number,
+    path: Array<Listing>,
+    resume: ReadonlyArray<string>,
+  ): Generator<Step> {
+    const first = path[0];
+    const last = path.at(-1);
+    const boundary = resume[0];
+    for (const next of sorted) {
+      if (boundary && next.id < boundary) {
+        continue;
+      }
+      if (path.some((item) => !available(item.id))) {
+        break;
+      }
+      const continuing = next.id === boundary;
+      const candidate = [...path, next];
+      const valid =
+        available(next.id) &&
+        (!first || next.id > first.id) &&
+        !path.some((item) => item.owner === next.owner) &&
+        (!last || match(last, next));
+      if (!continuing) {
+        const complete = valid && candidate.length === size && first && match(next, first);
+        yield {
+          position: { size, path: candidate.map((item) => item.id) },
+          cycle: complete ? describeCycle(candidate) : null,
+        };
+      }
+      if (valid && candidate.length < size) {
+        yield* visit(size, candidate, continuing ? resume.slice(1) : []);
       }
     }
   }
-  for (const first of listings) {
-    yield* visit(first, [first]);
+  for (let size = after?.size ?? 2; size <= Math.min(maxSize, sorted.length); size++) {
+    yield* visit(size, [], size === after?.size ? after.path : []);
   }
 }
 
