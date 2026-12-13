@@ -1,6 +1,8 @@
 # swap-item
 
-不要になったものを登録すると、個人のAIエージェントが物々交換の相手を探し、本人は提案の中から交換したいものを選ぶだけで済むサービスを目指しています。
+MuseやChatGPTに手持ちのモノと交換条件を伝えると、AIエージェントが交換相手を探し、本人が提案を承認できる物々交換サービスを目指しています。Web UIは補助的な利用窓口です。
+
+[ユーザーストーリーと優先度](docs/user-stories.md)
 
 [公開環境のヘルスチェック](https://swap-item.peaceee-programming.workers.dev/health)
 
