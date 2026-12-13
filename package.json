@@ -7,7 +7,13 @@
     "build": "cf build",
     "deploy": "cf deploy",
     "typecheck": "cf workers types && tsc",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "lint": "vp lint",
+    "test": "vp test",
+    "knip": "knip",
+    "knip:production": "knip --production",
+    "knip:fix": "knip --fix",
+    "prepare": "vp config && cf workers types"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
@@ -17,6 +23,7 @@
     "@cloudflare/vite-plugin": "^2.0.3",
     "cf": "^1.1.0",
     "drizzle-kit": "^0.31.11",
+    "knip": "6.53.0",
     "typescript": "^7.0.2",
     "vite": "catalog:",
     "vite-plus": "catalog:"
