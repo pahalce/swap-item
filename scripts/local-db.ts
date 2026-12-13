@@ -1,5 +1,8 @@
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-export const databaseId = "79f97450-7cea-4b31-9721-43ca7fb31830";
+import { ENVIRONMENTS } from "../environments.ts";
+
+// Local development uses the production config, so its D1 ID names the local database.
+const databaseId = ENVIRONMENTS.production.database.id;
 export async function withLocalDatabase(run: (db: D1Database) => Promise<void>) {
   const mf = new Miniflare({
     ...convertV4MiniflareOptions({

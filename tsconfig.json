@@ -20,5 +20,5 @@
     "jsx": "react-jsx",
     "jsxImportSource": "hono/jsx"
   },
-  "include": ["src", "tests", "*.config.ts", ".cloudflare/types"]
+  "include": ["src", "tests", "*.config.ts", "environments.ts", ".cloudflare/types"]
 }
