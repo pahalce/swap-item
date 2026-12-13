@@ -26,6 +26,7 @@ type Seed = {
   id: string;
   owner: string;
   description: string;
+  photo: string;
   tags: Array<string>;
   criteria: Array<Array<string>>;
 };
@@ -36,6 +37,7 @@ const seeds: Array<Seed> = [
   {
     id: "5eed1000-0000-4000-8000-0000000000a1",
     owner: owners.camera,
+    photo: "/seed/camera.jpg",
     description: "フィルムカメラ。動作確認済みの美品",
     tags: ["カメラ", "フィルムカメラ", "美品"],
     criteria: [["本"]],
@@ -44,6 +46,7 @@ const seeds: Array<Seed> = [
   {
     id: "5eed1000-0000-4000-8000-0000000000b1",
     owner: owners.binoculars,
+    photo: "/seed/binoculars.jpg",
     description: "8倍の双眼鏡。バードウォッチング向け",
     tags: ["双眼鏡", "アウトドア"],
     criteria: [["ケトル"]],
@@ -51,6 +54,7 @@ const seeds: Array<Seed> = [
   {
     id: "5eed1000-0000-4000-8000-0000000000c1",
     owner: owners.kettle,
+    photo: "/seed/kettle.jpg",
     description: "キャンプ用のステンレスケトル",
     tags: ["ケトル", "アウトドア", "キャンプ"],
     criteria: [["ゲーム"]],
@@ -59,6 +63,7 @@ const seeds: Array<Seed> = [
   {
     id: "5eed1000-0000-4000-8000-0000000000d1",
     owner: owners.guitar,
+    photo: "/seed/guitar.jpg",
     description: "アコースティックギター。弦は張り替え済み",
     tags: ["ギター", "楽器"],
     criteria: [["本"]],
@@ -66,6 +71,7 @@ const seeds: Array<Seed> = [
   {
     id: "5eed1000-0000-4000-8000-0000000000e1",
     owner: owners.burner,
+    photo: "/seed/burner.jpg",
     description: "登山用のガスバーナー。お湯を沸かせる",
     tags: ["バーナー", "アウトドア", "キャンプ"],
     criteria: [["ゲーム"]],
@@ -85,14 +91,15 @@ const statements: Array<Statement> = [
     const searchText = [seed.description, ...tags].join(" ").normalize("NFKC").toLowerCase();
     // revisionを上げ、同じ循環でも次の探索で改めて提案されるようにする。
     return {
-      sql: `INSERT INTO items(id,owner,description,tags,criteria,search_text) VALUES (?,?,?,?,?,?)
-        ON CONFLICT(id) DO UPDATE SET owner=excluded.owner,description=excluded.description,photo=NULL,
+      sql: `INSERT INTO items(id,owner,description,photo,tags,criteria,search_text) VALUES (?,?,?,?,?,?,?)
+        ON CONFLICT(id) DO UPDATE SET owner=excluded.owner,description=excluded.description,photo=excluded.photo,
           tags=excluded.tags,criteria=excluded.criteria,search_text=excluded.search_text,
           exchanged=0,revision=items.revision+1`,
       params: [
         seed.id,
         seed.owner,
         seed.description,
+        target === "--local" ? seed.photo : new URL(seed.photo, ENVIRONMENTS.staging.origin).href,
         JSON.stringify(tags),
         JSON.stringify(normalizeCriteria(seed.criteria)),
         searchText,
@@ -116,7 +123,7 @@ if (target === "--local") {
 }
 
 process.stdout.write(`交換相手のダミーの品を${seeds.length}件投入しました（${target.slice(2)}）。
-自分の招待キーで次のように登録すると、次の定期探索（15分ごと、ローカルでは pnpm match:local）で提案が届きます。
+自分の招待キーで写真のHTTPS URLを添えて次のように登録すると、次の定期探索（15分ごと、ローカルでは pnpm match:local）で提案が届きます。
 - 2人: 「本」のタグの品を登録し、希望条件を「カメラ」にする
 - 3人: 「ゲーム」のタグの品を登録し、希望条件を「双眼鏡」にする
 - 検索: 「ギター」や「お湯を沸かせるもの」を検索し、本やゲームの品の個別候補に追加する

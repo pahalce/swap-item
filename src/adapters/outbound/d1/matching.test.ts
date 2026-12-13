@@ -9,7 +9,13 @@ const d1 = setupTestD1();
 async function prepareItems(owners: Array<string>) {
   const items = d1Items(d1.client);
   for (const owner of owners) {
-    await items.add({ id: owner, owner, tags: ["本"], description: "本", photo: null });
+    await items.add({
+      id: owner,
+      owner,
+      tags: ["本"],
+      description: "本",
+      photo: "https://example.org/item.jpg",
+    });
     await items.setCriteria(owner, owner, [["本"]]);
   }
   return items;

@@ -4,7 +4,7 @@ import type { inventoryItem, Listing } from "./domain.ts";
 type Item = InferOutput<typeof inventoryItem>;
 export type ItemRepository = {
   add: (
-    item: Omit<Item, "criteria" | "exchanged" | "searchable"> & { owner: string },
+    item: Omit<Item, "criteria" | "exchanged" | "searchable"> & { owner: string; photo: string },
   ) => Promise<boolean>;
   inventory: (owner: string) => Promise<Array<Item>>;
   // Changing criteria also invalidates pending proposals in the same transaction.

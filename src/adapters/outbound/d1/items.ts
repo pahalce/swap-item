@@ -1,7 +1,7 @@
 import type { Database } from "./client.ts";
 import { array, parse } from "valibot";
 
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, sql, isNotNull } from "drizzle-orm";
 import { items } from "./schema.ts";
 import { inventoryItem, maxActiveItems } from "../../../modules/item/domain.ts";
 import type { ItemRepository } from "../../../modules/item/ports.ts";
@@ -84,4 +84,31 @@ export function d1Items(db: Database): ItemRepository {
       return updated?.meta.changes === 1;
     },
   };
+}
+
+// The web catalog includes the viewer's public items and their photos.
+// Keep the MCP search response limited to id, description and tags.
+export function browseItems(db: Database, query: string, offset: number, limit: number) {
+  return db
+    .select({
+      id: items.id,
+      description: items.description,
+      photo: items.photo,
+      tags: items.tags,
+    })
+    .from(items)
+    .where(
+      and(
+        eq(items.exchanged, false),
+        isNotNull(items.criteria),
+        isNotNull(items.searchText),
+        query
+          ? sql`instr(${items.searchText}, ${query.normalize("NFKC").toLowerCase()}) > 0`
+          : undefined,
+      ),
+    )
+    .orderBy(items.id)
+    .limit(limit + 1)
+    .offset(offset)
+    .all();
 }

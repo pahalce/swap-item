@@ -7,9 +7,6 @@ import type { ItemRepository } from "./ports.ts";
 export function itemActions(repository: ItemRepository, newId: () => string, owner: string) {
   return {
     async register({ description, photo, tags }: InferOutput<typeof registerItem>) {
-      if (!description && !photo) {
-        return { error: "写真URLまたは説明が必要です" };
-      }
       const normalizedTags = normalize(tags);
       if (!is(listing.entries.tags, normalizedTags)) {
         return { error: "正規化後のタグが不正です" };
@@ -19,7 +16,7 @@ export function itemActions(repository: ItemRepository, newId: () => string, own
         id,
         owner,
         description: description?.trim() ?? null,
-        photo: photo ?? null,
+        photo,
         tags: normalizedTags,
       });
       return added ? { id } : { error: `未交換の品は1人${maxActiveItems}件までです` };

@@ -29,6 +29,13 @@
       "when": 1797141246324,
       "tag": "0003_onboarding",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797142970722,
+      "tag": "0004_item_sessions",
+      "breakpoints": true
     }
   ]
 }

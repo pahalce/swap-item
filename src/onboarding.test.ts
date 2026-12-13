@@ -79,7 +79,11 @@ describe("招待リンクからのオンボーディング", () => {
     expect(museUrl.pathname).toBe("/mcp");
     expect(page).toContain(`${ORIGIN}/openapi.json`);
     expect(page).toContain("owner-a");
-    await callTool(chatgpt.pathname, {}, "register_item", { description: "文庫本", tags: ["本"] });
+    await callTool(chatgpt.pathname, {}, "register_item", {
+      description: "文庫本",
+      photo: "https://example.org/book.jpg",
+      tags: ["本"],
+    });
     const listed = await callTool("/mcp", { Authorization: `Bearer ${museKey}` }, "list_items");
     expect(JSON.stringify(await listed.json())).toContain("文庫本");
   });
@@ -195,7 +199,11 @@ describe("招待なしで利用を始める", () => {
     expect(response.status).toBe(200);
     const page = await response.text();
     const chatgpt = new URL(copied(page, "chatgpt"));
-    await callTool(chatgpt.pathname, {}, "register_item", { description: "文庫本", tags: ["本"] });
+    await callTool(chatgpt.pathname, {}, "register_item", {
+      description: "文庫本",
+      photo: "https://example.org/book.jpg",
+      tags: ["本"],
+    });
     const listed = await callTool(
       "/mcp",
       { Authorization: `Bearer ${copied(page, "muse-key")}` },
@@ -209,6 +217,7 @@ describe("招待なしで利用を始める", () => {
     const first = await (await start()).text();
     await callTool(new URL(copied(first, "chatgpt")).pathname, {}, "register_item", {
       description: "文庫本",
+      photo: "https://example.org/book.jpg",
       tags: ["本"],
     });
 
