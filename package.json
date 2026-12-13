@@ -16,7 +16,9 @@
     "knip:fix": "knip --fix",
     "prepare": "vp config && cf workers types",
     "match:local": "node scripts/match.ts",
-    "invite": "node scripts/invite.ts"
+    "invite": "node scripts/invite.ts",
+    "seed:local": "node scripts/seed.ts --local",
+    "seed:stg": "node scripts/seed.ts --staging"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.5.0",
