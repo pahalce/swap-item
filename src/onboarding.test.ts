@@ -226,6 +226,25 @@ describe("招待なしで利用を始める", () => {
     expect(JSON.stringify(await listed.json())).not.toContain("文庫本");
   });
 
+  it("フォームのあるページを開いた時、同一オリジンへのPOSTでOriginを送らせ、他オリジンへはRefererを漏らさないこと", async () => {
+    // Act
+    const guide = await open("/guide");
+    const welcome = await open(await invite("owner-a"));
+
+    // Assert
+    // no-referrer だとブラウザはフォームPOSTで `Origin: null` を送り、403になってしまう。
+    expect(guide.headers.get("Referrer-Policy")).toBe("same-origin");
+    expect(welcome.headers.get("Referrer-Policy")).toBe("same-origin");
+  });
+
+  it("Origin: null で利用開始を要求された時、403を返すこと", async () => {
+    // Act
+    const response = await start("null");
+
+    // Assert
+    expect(response.status).toBe(403);
+  });
+
   it("別のオリジンから利用開始を要求された時、403を返し鍵を発行しないこと", async () => {
     // Act
     const response = await start("https://attacker.example");

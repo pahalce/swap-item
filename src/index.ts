@@ -29,9 +29,11 @@ function sameOrigin(c: Context) {
 }
 
 // Invitation pages carry secrets: never cache, index, frame or leak them via Referer.
+// "same-origin" rather than "no-referrer": under no-referrer browsers send `Origin: null`
+// on form POSTs, which sameOrigin() rejects with 403.
 function protect(c: Context, nonce = "") {
   c.header("Cache-Control", "no-store");
-  c.header("Referrer-Policy", "no-referrer");
+  c.header("Referrer-Policy", "same-origin");
   c.header("X-Robots-Tag", "noindex");
   c.header(
     "Content-Security-Policy",
