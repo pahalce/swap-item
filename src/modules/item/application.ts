@@ -24,6 +24,7 @@ export function itemActions(
   return {
     async register({
       description,
+      preference,
       photo,
       tags,
       alternatives,
@@ -43,6 +44,7 @@ export function itemActions(
       const item = {
         id: newId(),
         description: description?.trim() ?? null,
+        preference: preference?.trim() ?? null,
         photo,
         tags: normalizedTags,
         criteria,

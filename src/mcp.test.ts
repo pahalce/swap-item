@@ -310,7 +310,7 @@ describe("交換基盤", () => {
     expect(inventory).toMatchObject([{ description: "本" }]);
   });
 
-  it("専用URLでMCPツールを取得した時、HTTP APIと同じ12操作を利用できること", async () => {
+  it("専用URLでMCPツールを取得した時、HTTP APIと同じ13操作を利用できること", async () => {
     // Arrange
     const names = [
       "search_items",
@@ -323,6 +323,7 @@ describe("交換基盤", () => {
       "list_items",
       "set_conditions",
       "remove_item",
+      "matching_report",
       "list_proposals",
       "respond_to_proposal",
     ];
@@ -854,4 +855,30 @@ describe("品物の削除", () => {
     expect(result).toBe("error");
     expect(await call("a", "list_proposals")).toMatchObject([{ status: "accepted" }]);
   });
+});
+
+it("提案に自分だけが承認した時、次回の定期報告で自分と相手の回答待ちが区別されること", async () => {
+  // Arrange
+  await list("a", "本", "洗濯機");
+  await list("b", "洗濯機", "本");
+  await services(d1.db).findExchanges();
+  await vote("a", await proposal("a"));
+
+  // Act
+  await services(d1.db).findExchanges();
+  const mine = await call("a", "matching_report");
+  const theirs = await call("b", "matching_report");
+
+  // Assert
+  expect(mine).toEqual({
+    report: {
+      checkedAt: expect.any(Number),
+      searching: 1,
+      drafts: 0,
+      unanswered: 0,
+      waiting: 1,
+      exchanged: 0,
+    },
+  });
+  expect(theirs).toMatchObject({ report: { unanswered: 1, waiting: 0 } });
 });

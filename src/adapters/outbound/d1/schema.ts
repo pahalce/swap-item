@@ -8,6 +8,7 @@ export const items = sqliteTable(
     id: text().primaryKey(),
     owner: text().notNull(),
     description: text(),
+    preference: text(),
     searchText: text("search_text"),
     photo: text(),
     tags: text({ mode: "json" }).$type<Listing["tags"]>().notNull(),
@@ -89,4 +90,14 @@ export const itemSessions = sqliteTable("item_sessions", {
     .notNull()
     .references(() => invitations.digest, { onDelete: "cascade" }),
   expiresAt: integer("expires_at").notNull(),
+});
+
+export const matchingReports = sqliteTable("matching_reports", {
+  owner: text().primaryKey(),
+  checkedAt: integer("checked_at").notNull(),
+  searching: integer().notNull(),
+  drafts: integer().notNull(),
+  unanswered: integer().notNull(),
+  waiting: integer().notNull(),
+  exchanged: integer().notNull(),
 });

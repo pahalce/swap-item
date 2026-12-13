@@ -18,7 +18,7 @@ import {
 
 type Actions = ReturnType<typeof discoveryActions> &
   ReturnType<typeof itemActions> &
-  ReturnType<typeof exchangeActions>;
+  ReturnType<typeof exchangeActions> & { report: () => Promise<object | null> };
 function operation<T extends GenericSchema>(
   name: string,
   config: {
@@ -128,7 +128,7 @@ const operations = [
     "register_item",
     {
       description:
-        "本人の品を登録。本人が提供した公開可能なHTTPS画像URL（photo）が必須。チャットの添付画像だけの場合はWebの「自分の商品」から写真付きで登録できると案内する。AI経由で登録する場合は本人に画像URLを確認し、架空のURLを使わない。写真や説明から品名・特徴・状態を短い日本語タグ（1〜20個）に整理し、不明な特徴は推測しない。交換条件が会話で分かればalternatives（set_conditionsと同じ形式）も同時に指定する。タグは英語にせず日本語で付ける。条件を指定すると画像・説明・タグが他の利用者の検索と商品一覧に公開されるため、事前に本人へ伝え、公開を望まなければsearchable=falseにする。条件がない品はstatus=draftとなり、自動探索にも検索にも載らない。結果のstatusとnextActionsを本人に伝え、未完了の手順を確認する。warningsがあれば本人に伝える。",
+        "本人の品を登録。まず全体・傷・動作が分かる短い動画を撮り、Webの「自分の商品」で1枚切り出せると案内する。希望は「高価なもの」「洗濯機」など曖昧でもpreferenceに原文で保存する（本人専用、探索には使わない）。価値は推測せず、具体的な候補を示して本人と条件を決める。本人が提供した公開可能なHTTPS画像URL（photo）が必須。チャットの添付画像だけの場合はWebの「自分の商品」から写真付きで登録できると案内する。AI経由で登録する場合は本人に画像URLを確認し、架空のURLを使わない。写真や説明から品名・特徴・状態を短い日本語タグ（1〜20個）に整理し、不明な特徴は推測しない。交換条件が会話で分かればalternatives（set_conditionsと同じ形式）も同時に指定する。タグは英語にせず日本語で付ける。条件を指定すると画像・説明・タグが他の利用者の検索と商品一覧に公開されるため、事前に本人へ伝え、公開を望まなければsearchable=falseにする。条件がない品はstatus=draftとなり、自動探索にも検索にも載らない。結果のstatusとnextActionsを本人に伝え、未完了の手順を確認する。warningsがあれば本人に伝える。",
       inputSchema: registerItem,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
@@ -138,7 +138,7 @@ const operations = [
     "list_items",
     {
       description:
-        "本人の登録品・交換条件・成立状況を確認する。statusはdraft（条件未設定で探索・検索の対象外）、private（自動探索の対象だが検索非公開）、listed（自動探索と検索の対象）、exchanged（交換済み）。nextActionsは未完了の手順。",
+        "本人の登録品・交換条件・成立状況を確認する。preferenceは本人の希望メモ。探索条件と区別し、メモをもとに候補を提案する。statusはdraft（条件未設定で探索・検索の対象外）、private（自動探索の対象だが検索非公開）、listed（自動探索と検索の対象）、exchanged（交換済み）。nextActionsは未完了の手順。",
       inputSchema: strictObject({}),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -168,6 +168,16 @@ const operations = [
       },
     },
     (input, actions) => actions.removeItem(input),
+  ),
+  operation(
+    "matching_report",
+    {
+      description:
+        "15分ごとのマッチング定期報告。checkedAtは集計時刻（Unixミリ秒）。探索対象の品(searching)、条件未設定(drafts)、本人の未回答(unanswered)、相手の回答待ち(waiting)、交換済み(exchanged)を0件でも伝える。reportがnullなら初回集計前または未登録。list_itemsで次の手順、list_proposalsで最新の提案を確認する。",
+      inputSchema: strictObject({}),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async (_, actions) => ({ report: await actions.report() }),
   ),
   operation(
     "list_proposals",

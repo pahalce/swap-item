@@ -43,6 +43,13 @@
       "when": 1797144697004,
       "tag": "0005_item_created_at",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797151089157,
+      "tag": "0006_trade_guidance",
+      "breakpoints": true
     }
   ]
 }

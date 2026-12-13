@@ -9,12 +9,13 @@ export function d1Items(db: Database): ItemRepository {
   return {
     async add(item) {
       const result = await db.$client
-        .prepare(`INSERT INTO items(id,owner,description,photo,tags,criteria,search_text,created_at)
-      SELECT ?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM items WHERE owner=? AND exchanged=0)<?`)
+        .prepare(`INSERT INTO items(id,owner,description,preference,photo,tags,criteria,search_text,created_at)
+      SELECT ?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM items WHERE owner=? AND exchanged=0)<?`)
         .bind(
           item.id,
           item.owner,
           item.description,
+          item.preference ?? null,
           item.photo,
           JSON.stringify(item.tags),
           item.criteria && JSON.stringify(item.criteria),
@@ -31,6 +32,7 @@ export function d1Items(db: Database): ItemRepository {
         .select({
           id: items.id,
           description: items.description,
+          preference: items.preference,
           photo: items.photo,
           tags: items.tags,
           criteria: items.criteria,

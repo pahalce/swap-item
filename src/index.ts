@@ -9,7 +9,7 @@ import {
   welcomePage,
 } from "./adapters/inbound/onboarding.ts";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
-import { loginPage, catalogPage, inventoryPage } from "./adapters/inbound/catalog.ts";
+import { loginPage, catalogPage, reportPanel, inventoryPage } from "./adapters/inbound/catalog.ts";
 import { services, sessionSeconds } from "./composition.ts";
 import type { Context } from "hono";
 import { Hono } from "hono";
@@ -42,7 +42,7 @@ function protect(c: Context, nonce = "", images = false) {
   c.header("X-Robots-Tag", "noindex");
   c.header(
     "Content-Security-Policy",
-    `default-src 'none'; ${images ? "img-src 'self' https:;" : ""} style-src 'unsafe-inline'; script-src '${nonce ? "nonce-" + nonce : "none"}'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+    `default-src 'none'; ${images ? "img-src 'self' https: blob:; media-src blob:; connect-src 'self';" : ""} style-src 'unsafe-inline'; script-src '${nonce ? "nonce-" + nonce : "none"}'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
   );
 }
 
@@ -132,14 +132,26 @@ app.post(
     const result = parsed.value
       ? await photoStore(c.env.PHOTOS).register(parsed.value, pages.register)
       : parsed;
-    if ("error" in result && result.error) {
+    if (!("id" in result)) {
       const nonce = crypto.randomUUID();
       protect(c, nonce, true);
-      return c.html(inventoryPage(await pages.mine(), nonce, result.error), 400);
+      return c.html(
+        inventoryPage(await pages.mine(), nonce, await pages.report(), { error: result.error }),
+        400,
+      );
     }
-    return c.redirect("/items/mine", 303);
+    return c.redirect("/items/mine?registered=" + result.id, 303);
   },
 );
+
+app.get("/items/report", async (c) => {
+  const token = getCookie(c, cookieName);
+  const pages = token && (await services(c.env.DB).itemPages(token));
+  if (!pages) {
+    return c.body(null, 401);
+  }
+  return c.html(reportPanel(await pages.report()));
+});
 
 app.get("/items/photos/:id", async (c) => {
   const token = getCookie(c, cookieName);
@@ -176,7 +188,11 @@ app.on("GET", paths, async (c) => {
   if (c.req.path === "/items/mine") {
     const nonce = crypto.randomUUID();
     protect(c, nonce, true);
-    return c.html(inventoryPage(await pages.mine(), nonce));
+    return c.html(
+      inventoryPage(await pages.mine(), nonce, await pages.report(), {
+        registered: c.req.query("registered") ?? "",
+      }),
+    );
   }
   const query = c.req.query("q")?.trim().slice(0, 200) ?? "";
   const offset = Number(c.req.query("offset") ?? 0);

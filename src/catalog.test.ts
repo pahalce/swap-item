@@ -208,8 +208,15 @@ describe("一覧の閲覧セッション", () => {
   );
 });
 
-function upload(cookie: string, bytes: Uint8Array<ArrayBuffer>) {
+function upload(
+  cookie: string,
+  bytes: Uint8Array<ArrayBuffer>,
+  fields: Record<string, string> = {},
+) {
   const body = new FormData();
+  for (const [name, value] of Object.entries(fields)) {
+    body.set(name, value);
+  }
   body.set("tags", "本 文庫本");
   body.set("photo", new Blob([bytes], { type: "image/png" }), "book.png");
   return app.request(
@@ -223,6 +230,47 @@ describe("商品写真のアップロード", () => {
   const png = Uint8Array.fromBase64(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",
   );
+  it("希望メモと希望タグを付けて公開した時、メモは本人だけに表示されること", async () => {
+    // Arrange
+    const owner = await member();
+    const other = await member();
+    const preference = "高価なものなら相談したい";
+
+    // Act
+    const response = await upload(owner.cookie, png, {
+      preference,
+      wanted: "洗濯機 冷蔵庫",
+      publish: "yes",
+    });
+    const mine = await (
+      await request(response.headers.get("location") ?? "/", owner.cookie)
+    ).text();
+    const catalog = await (await request("/items", other.cookie)).text();
+
+    // Assert
+    expect(response.status).toBe(303);
+    expect(mine).toContain("を探索対象に登録しました");
+    expect(mine).toContain(preference);
+    expect(mine).toContain("冷蔵庫 または 洗濯機");
+    expect(catalog).toContain("文庫本");
+    expect(catalog).not.toContain(preference);
+  });
+  it("希望メモだけで登録した時、下書きとして本人の定期報告に反映されること", async () => {
+    // Arrange
+    const owner = await member();
+    const other = await member();
+    await upload(owner.cookie, png, { preference: "洗濯機が気になる" });
+
+    // Act
+    await services(d1.db).findExchanges();
+    const report = await (await request("/items/report", owner.cookie)).text();
+    const unrelated = await (await request("/items/report", other.cookie)).text();
+
+    // Assert
+    expect(report).toContain("条件未設定の品は探索が始まっていません");
+    expect(unrelated).toContain("初回の集計を待っています");
+    expect((await request("/items/report")).status).toBe(401);
+  });
   it("写真付きで登録した時、本人だけが非公開の写真を閲覧できること", async () => {
     // Arrange
     const owner = await member();
