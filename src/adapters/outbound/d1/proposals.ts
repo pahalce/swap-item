@@ -6,7 +6,7 @@ import type { ProposalRepository } from "../../../modules/exchange/ports.ts";
 
 export function d1Proposals(db: Database): ProposalRepository {
   return {
-    async offers(owner) {
+    async offers(owner, recommendationsOnly = false) {
       const { results } = await db.$client
         .prepare(`SELECT p.id,p.status,m.decision,m.reason,
     (SELECT count(*) FROM participants WHERE proposal=p.id) AS size,
@@ -14,8 +14,9 @@ export function d1Proposals(db: Database): ProposalRepository {
     json_object('id',r.id,'description',r.description,'photo',r.photo,'tags',json(r.tags)) receive
     FROM participants m JOIN proposals p ON p.id=m.proposal
     JOIN items g ON g.id=m.give JOIN items r ON r.id=m.receive
-    WHERE m.owner=? ORDER BY p.created_at DESC,p.id`)
-        .bind(owner)
+    WHERE m.owner=? AND (?=0 OR (p.status='pending' AND m.decision IS NULL))
+    ORDER BY p.created_at DESC,p.id LIMIT ?`)
+        .bind(owner, Number(recommendationsOnly), recommendationsOnly ? 3 : -1)
         .all<{ give: string; receive: string }>();
       return results.map((row) =>
         parse(offer, {

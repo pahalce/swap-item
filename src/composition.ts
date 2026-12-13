@@ -1,3 +1,5 @@
+import { d1Discovery } from "./adapters/outbound/d1/discovery.ts";
+import { discoveryActions } from "./modules/discovery/application.ts";
 import { createDb } from "./adapters/outbound/d1/client.ts";
 import { d1Items } from "./adapters/outbound/d1/items.ts";
 import { d1Matching } from "./adapters/outbound/d1/matching.ts";
@@ -22,6 +24,7 @@ export function services(binding: D1Database) {
         return null;
       }
       return {
+        ...discoveryActions(d1Discovery(db), owner, () => crypto.randomUUID()),
         ...itemActions(d1Items(db), () => crypto.randomUUID(), owner),
         ...exchangeActions(d1Proposals(db), owner),
       };

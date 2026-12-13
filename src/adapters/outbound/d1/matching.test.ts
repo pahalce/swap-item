@@ -1,3 +1,4 @@
+import { d1Discovery } from "./discovery.ts";
 import { describe, it, expect } from "vite-plus/test";
 import { setupTestD1 } from "../../../../tests/d1.ts";
 import { d1Items } from "./items.ts";
@@ -93,4 +94,25 @@ describe("D1の提案作成", () => {
     // Assert
     expect(cursor).toEqual(position);
   });
+});
+
+it("探索後に個別候補を解除して再登録した時、解除前の候補で提案を保存できないこと", async () => {
+  // Arrange
+  const items = await prepareItems(["a", "b"]);
+  await items.setCriteria("a", "a", [["時計"]]);
+  const discovery = d1Discovery(d1.client);
+  const target = { itemId: "a", targetId: "b" };
+  await discovery.register("a", target, "old");
+  const candidate = pair("a", "b").map((member) =>
+    member.owner === "a" ? { ...member, revision: 2, interestId: "old" } : member,
+  );
+  await discovery.remove("a", target);
+  await discovery.register("a", target, "new");
+
+  // Act
+  const saved = await d1Matching(d1.client).propose("stale", 1, candidate);
+
+  // Assert
+  expect(saved).toBe(false);
+  expect(await d1Proposals(d1.client).offers("a")).toEqual([]);
 });

@@ -23,7 +23,14 @@ export type Position = InferOutput<typeof position>;
 export type Cycle = ReturnType<typeof describeCycle>;
 
 function match(want: Listing, offer: Listing) {
-  return want.criteria.find((group) => group.every((tag) => offer.tags.includes(tag)));
+  const group = want.criteria.find((group) => group.every((tag) => offer.tags.includes(tag)));
+  if (group) {
+    return { reason: `希望条件「${group.join("・")}」を受け取る品がすべて満たしています。` };
+  }
+  const selected = want.interests?.find((entry) => entry.target === offer.id);
+  return selected
+    ? { interestId: selected.id, reason: "商品検索でこの品を交換候補に追加しています。" }
+    : null;
 }
 
 type Step = { position: Position; cycle: Cycle | null };
@@ -83,8 +90,8 @@ function describeCycle(cycle: Array<Listing>) {
     if (!receive) {
       throw new Error("Missing exchange item");
     }
-    const group = match(item, receive);
-    if (!group) {
+    const matched = match(item, receive);
+    if (!matched) {
       throw new Error("Missing matching condition");
     }
     return {
@@ -92,7 +99,7 @@ function describeCycle(cycle: Array<Listing>) {
       give: item.id,
       revision: item.revision,
       receive: receive.id,
-      reason: `希望条件「${group.join("・")}」を受け取る品がすべて満たしています。`,
+      ...matched,
     };
   });
 }

@@ -21,7 +21,14 @@ export function createSearch(
       steps++;
       if (cycle) {
         attempts++;
-        const id = await hash(cycle.map((item) => item.give + "." + item.revision).join("_"));
+        const id = await hash(
+          cycle
+            .map(
+              (item) =>
+                item.give + "." + item.revision + (item.interestId ? "." + item.interestId : ""),
+            )
+            .join("_"),
+        );
         if (await repository.propose(id, now(), cycle)) {
           added++;
           for (const { give } of cycle) {

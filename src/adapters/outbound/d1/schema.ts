@@ -8,6 +8,7 @@ export const items = sqliteTable(
     id: text().primaryKey(),
     owner: text().notNull(),
     description: text(),
+    searchText: text("search_text"),
     photo: text(),
     tags: text({ mode: "json" }).$type<Listing["tags"]>().notNull(),
     criteria: text({ mode: "json" }).$type<Listing["criteria"]>(),
@@ -37,6 +38,7 @@ export const participants = sqliteTable(
       .notNull()
       .references(() => items.id),
     reason: text().notNull(),
+    interestId: text("interest_id"),
     decision: text({ enum: decision.options }),
   },
   (table) => [
@@ -55,3 +57,20 @@ export const searchProgress = sqliteTable("search_progress", {
   id: integer().primaryKey(),
   cursor: text().notNull(),
 });
+
+export const interests = sqliteTable(
+  "interests",
+  {
+    id: text().notNull().unique(),
+    give: text()
+      .notNull()
+      .references(() => items.id),
+    target: text()
+      .notNull()
+      .references(() => items.id),
+  },
+  (table) => [
+    primaryKey({ columns: [table.give, table.target] }),
+    index("interests_target").on(table.target),
+  ],
+);

@@ -25,12 +25,12 @@ export function itemActions(repository: ItemRepository, newId: () => string, own
       return added ? { id } : { error: `未交換の品は1人${maxActiveItems}件までです` };
     },
     listItems: () => repository.inventory(owner),
-    async setConditions({ itemId, alternatives }: InferOutput<typeof setConditions>) {
+    async setConditions({ itemId, alternatives, searchable }: InferOutput<typeof setConditions>) {
       const criteria = normalizeCriteria(alternatives);
       if (!is(listing.entries.criteria, criteria)) {
         return { error: "正規化後の条件が不正です" };
       }
-      return (await repository.setCriteria(owner, itemId, criteria))
+      return (await repository.setCriteria(owner, itemId, criteria, searchable))
         ? { itemId, criteria }
         : { error: "変更できる品がありません" };
     },

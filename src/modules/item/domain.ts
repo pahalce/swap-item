@@ -30,6 +30,7 @@ export const registerItem = strictObject({
 export const setConditions = strictObject({
   itemId: pipe(string(), uuid()),
   alternatives: criteria,
+  searchable: optional(boolean()),
 });
 export const itemView = object({
   id: string(),
@@ -41,11 +42,13 @@ export const inventoryItem = object({
   tags,
   criteria: nullable(criteria),
   exchanged: boolean(),
+  searchable: boolean(),
 });
 export const listing = object({
   id: string(),
   owner: string(),
   revision: number(),
+  interests: optional(array(object({ target: string(), id: string() }))),
   tags,
   criteria,
 });

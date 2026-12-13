@@ -5,6 +5,7 @@ import type { ProposalRepository } from "./ports.ts";
 
 export function exchangeActions(repository: ProposalRepository, owner: string) {
   return {
+    recommendations: () => repository.offers(owner, true),
     listProposals: () => repository.offers(owner),
     async respond(input: InferOutput<typeof respondInput>) {
       // Votes are immutable. Each conflict consumes one remaining vote or closes the proposal.

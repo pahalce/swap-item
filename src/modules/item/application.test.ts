@@ -28,5 +28,5 @@ it("表記や順序の異なる同じ希望を指定した時、本人の品に�
   });
 
   // Assert
-  expect(saved).toEqual([["本人", "本", [["cd", "美品"]]]]);
+  expect(saved).toEqual([["本人", "本", [["cd", "美品"]], undefined]]);
 });
