@@ -310,7 +310,7 @@ describe("交換基盤", () => {
     expect(inventory).toMatchObject([{ description: "本" }]);
   });
 
-  it("専用URLでMCPツールを取得した時、HTTP APIと同じ12操作を利用できること", async () => {
+  it("専用URLでMCPツールを取得した時、HTTP APIと同じ15操作を利用できること", async () => {
     // Arrange
     const names = [
       "search_items",
@@ -323,6 +323,9 @@ describe("交換基盤", () => {
       "list_items",
       "set_conditions",
       "remove_item",
+      "prepare_item",
+      "prepare_matching_updates",
+      "matching_report",
       "list_proposals",
       "respond_to_proposal",
     ];
@@ -853,5 +856,124 @@ describe("品物の削除", () => {
     // Assert
     expect(result).toBe("error");
     expect(await call("a", "list_proposals")).toMatchObject([{ status: "accepted" }]);
+  });
+});
+
+it("提案に自分だけが承認した時、次回の定期報告で自分と相手の回答待ちが区別されること", async () => {
+  // Arrange
+  await list("a", "本", "洗濯機");
+  await list("b", "洗濯機", "本");
+  await services(d1.db).findExchanges();
+  await vote("a", await proposal("a"));
+
+  // Act
+  await services(d1.db).findExchanges();
+  const mine = await call("a", "matching_report");
+  const theirs = await call("b", "matching_report");
+
+  // Assert
+  expect(mine).toEqual({
+    report: {
+      checkedAt: expect.any(Number),
+      searching: 1,
+      drafts: 0,
+      unanswered: 0,
+      waiting: 1,
+      exchanged: 0,
+    },
+  });
+  expect(theirs).toMatchObject({ report: { unanswered: 1, waiting: 0 } });
+});
+
+async function prepareCapture() {
+  const response = await call("a", "prepare_item", {
+    tags: ["カメラ"],
+    description: "黒いカメラ",
+    preference: "洗濯機がほしい",
+    alternatives: [["洗濯機"]],
+  });
+  return parse(object({ captureUrl: string() }), response).captureUrl;
+}
+
+function sendPhoto(url: string) {
+  const body = new FormData();
+  body.set("tags", "別の品");
+  body.set("wanted", "時計");
+  body.set("publish", "yes");
+  body.set(
+    "photo",
+    new Blob(
+      [
+        Uint8Array.fromBase64(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",
+        ),
+      ],
+      { type: "image/png" },
+    ),
+    "photo.png",
+  );
+  return app.request(url, { method: "POST", body }, { DB: d1.db, PHOTOS: d1.photos });
+}
+
+describe("会話からの撮影と登録", () => {
+  it("ログインせずに撮影リンクから写真を送った時、会話で決めた条件で本人の品だけが登録されること", async () => {
+    // Arrange
+    const url = await prepareCapture();
+
+    // Act
+    const page = await (await app.request(url, {}, { DB: d1.db })).text();
+    const result = await sendPhoto(url);
+    const items = await call("a", "list_items");
+
+    // Assert
+    expect(url).toMatch(/^http:\/\/localhost\/capture\/[a-f0-9]{64}$/u);
+    expect(page).toContain("洗濯機がほしい");
+    expect(page).not.toMatch(/name="(?:tags|wanted|preference|key)"/u);
+    expect(result.status).toBe(200);
+    expect(items).toMatchObject([
+      { tags: ["カメラ"], preference: "洗濯機がほしい", criteria: [["洗濯機"]], status: "private" },
+    ]);
+    expect(await call("b", "list_items")).toEqual([]);
+  });
+
+  it("同じ撮影リンクに同時送信した時、1件だけ登録されて再利用できないこと", async () => {
+    // Arrange
+    const url = await prepareCapture();
+
+    // Act
+    const results = await Promise.all([sendPhoto(url), sendPhoto(url)]);
+    const used = await app.request(url, {}, { DB: d1.db });
+
+    // Assert
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(await call("a", "list_items")).toHaveLength(1);
+    expect(used.status).toBe(410);
+  });
+
+  it("撮影リンクの有効期限を過ぎた時、登録を拒否すること", async () => {
+    // Arrange
+    const url = await prepareCapture();
+    await d1.db.prepare("UPDATE captures SET expires_at=0").run();
+
+    // Act
+    const result = await sendPhoto(url);
+
+    // Assert
+    expect(result.status).toBe(410);
+    expect(await call("a", "list_items")).toEqual([]);
+  });
+});
+
+it("定期報告を準備した時、指定時刻と読み取り専用の依頼内容を返しクライアントでの予約前と分かること", async () => {
+  // Arrange
+  const schedule = "毎朝9時、日本時間";
+
+  // Act
+  const result = await call("a", "prepare_matching_updates", { schedule });
+
+  // Assert
+  expect(result).toMatchObject({
+    scheduled: false,
+    task: { schedule, prompt: expect.stringContaining("matching_report") },
   });
 });

@@ -5,16 +5,18 @@ import { eq, and, sql, isNotNull } from "drizzle-orm";
 import { items } from "./schema.ts";
 import { inventoryItem, maxActiveItems, searchText } from "../../../modules/item/domain.ts";
 import type { ItemRepository } from "../../../modules/item/ports.ts";
-export function d1Items(db: Database): ItemRepository {
+export function d1Items(db: Database, capture?: string): ItemRepository {
   return {
     async add(item) {
-      const result = await db.$client
-        .prepare(`INSERT INTO items(id,owner,description,photo,tags,criteria,search_text,created_at)
-      SELECT ?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM items WHERE owner=? AND exchanged=0)<?`)
+      const insert = db.$client
+        .prepare(`INSERT INTO items(id,owner,description,preference,photo,tags,criteria,search_text,created_at)
+      SELECT ?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM items WHERE owner=? AND exchanged=0)<?
+      ${capture ? "AND EXISTS (SELECT 1 FROM captures c JOIN invitations i ON c.invitation=i.digest WHERE c.digest=? AND i.owner=? AND c.expires_at>?)" : ""}`)
         .bind(
           item.id,
           item.owner,
           item.description,
+          item.preference ?? null,
           item.photo,
           JSON.stringify(item.tags),
           item.criteria && JSON.stringify(item.criteria),
@@ -22,15 +24,24 @@ export function d1Items(db: Database): ItemRepository {
           item.createdAt,
           item.owner,
           maxActiveItems,
-        )
-        .run();
-      return result.meta.changes === 1;
+          ...(capture ? [capture, item.owner, item.createdAt] : []),
+        );
+      if (!capture) {
+        return (await insert.run()).meta.changes === 1;
+      }
+      // Consume the link only if this same transaction created its item.
+      const [result] = await db.$client.batch([
+        insert,
+        db.$client.prepare("DELETE FROM captures WHERE digest=? AND changes()=1").bind(capture),
+      ]);
+      return result?.meta.changes === 1;
     },
     async inventory(owner) {
       const rows = await db
         .select({
           id: items.id,
           description: items.description,
+          preference: items.preference,
           photo: items.photo,
           tags: items.tags,
           criteria: items.criteria,

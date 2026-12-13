@@ -1,9 +1,11 @@
 import type { InferOutput } from "valibot";
-import type { registerItem } from "./modules/item/domain.ts";
+import { readCapture, storeCapture, expireCaptures } from "./adapters/outbound/d1/captures.ts";
+import type { prepareItem, registerItem } from "./modules/item/domain.ts";
 import { d1Discovery } from "./adapters/outbound/d1/discovery.ts";
 import { discoveryActions } from "./modules/discovery/application.ts";
 import { createDb } from "./adapters/outbound/d1/client.ts";
 import { browseItems, d1Items, canViewPhoto } from "./adapters/outbound/d1/items.ts";
+import { latestReport, publishReports } from "./adapters/outbound/d1/reports.ts";
 import { d1Matching } from "./adapters/outbound/d1/matching.ts";
 import { d1Proposals } from "./adapters/outbound/d1/proposals.ts";
 import {
@@ -60,17 +62,38 @@ export function services(binding: D1Database, photos?: R2Bucket) {
         register: (id: string, input: InferOutput<typeof registerItem>) =>
           itemActions(d1Items(db), () => id, owner, Date.now).register(input),
         canViewPhoto: (id: string, photo: string) => canViewPhoto(db, owner, id, photo),
+        report: () => latestReport(db, owner),
         mine: () => d1Items(db).inventory(owner),
         browse: (query: string, offset: number, limit: number) =>
           browseItems(db, query, offset, limit),
       };
     },
+    async capture(token: string) {
+      const digest = await hash(token);
+      const pending = await readCapture(db, digest, Date.now());
+      if (!pending) {
+        return null;
+      }
+      return {
+        draft: pending.draft,
+        register: (id: string, input: InferOutput<typeof registerItem>) =>
+          itemActions(d1Items(db, digest), () => id, pending.owner, Date.now).register(input),
+      };
+    },
     async authenticate(key: string) {
-      const owner = await lookupOwner(db, await hash(key));
+      const invitation = await hash(key);
+      const owner = await lookupOwner(db, invitation);
       if (!owner) {
         return null;
       }
       return {
+        report: () => latestReport(db, owner),
+        async prepare(input: InferOutput<typeof prepareItem>) {
+          const token = generateKey();
+          const expiresAt = Date.now() + 30 * 60_000;
+          await storeCapture(db, await hash(token), invitation, input, expiresAt);
+          return { token, expiresAt };
+        },
         ...discoveryActions(d1Discovery(db), owner, () => crypto.randomUUID()),
         ...itemActions(
           d1Items(db),
@@ -89,6 +112,10 @@ export function services(binding: D1Database, photos?: R2Bucket) {
       () => crypto.randomUUID(),
       Date.now,
     ),
-    findExchanges: createSearch(d1Matching(db), hash, Date.now),
+    async findExchanges() {
+      await createSearch(d1Matching(db), hash, Date.now)();
+      await publishReports(db, Date.now());
+      await expireCaptures(db, Date.now());
+    },
   };
 }

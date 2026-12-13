@@ -8,6 +8,7 @@ import {
   number,
   object,
   optional,
+  omit,
   pipe,
   regex,
   strictObject,
@@ -24,11 +25,13 @@ const criteria = pipe(array(tags), minLength(1), maxLength(10));
 const photo = pipe(string(), url(), regex(/^https:\/\//), maxLength(2048));
 export const registerItem = strictObject({
   description: optional(text(1000)),
+  preference: optional(text(500)),
   photo,
   tags,
   alternatives: optional(criteria),
   searchable: optional(boolean()),
 });
+export const prepareItem = omit(registerItem, ["photo"]);
 export const setConditions = strictObject({
   itemId: pipe(string(), uuid()),
   alternatives: criteria,
@@ -42,6 +45,7 @@ export const itemView = object({
 });
 export const inventoryItem = object({
   ...itemView.entries,
+  preference: optional(nullable(text(500))),
   tags,
   criteria: nullable(criteria),
   exchanged: boolean(),
@@ -86,7 +90,7 @@ export function describeStatus(item: Pick<Item, "criteria" | "exchanged" | "sear
         {
           action: "set_conditions",
           message:
-            "交換条件が未設定のため、自動探索と他の利用者の検索の対象外です。希望する品を本人に確認し、set_conditionsで設定してください。",
+            "交換条件が未設定のため、自動探索と他の利用者の検索の対象外です。希望メモを参考に、具体的な品や許容範囲を本人に確認し、set_conditionsで設定してください。",
         },
       ],
     } as const;

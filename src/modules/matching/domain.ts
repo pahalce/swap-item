@@ -106,3 +106,12 @@ function describeCycle(cycle: Array<Listing>) {
     };
   });
 }
+
+export type MatchingReport = {
+  checkedAt: number;
+  searching: number;
+  drafts: number;
+  unanswered: number;
+  waiting: number;
+  exchanged: number;
+};

@@ -1,6 +1,6 @@
 import { photoStore, photoPath } from "./edge/photos.ts";
 import { bodyLimit } from "hono/body-limit";
-import { maxPhotoBytes, parseUpload } from "./adapters/inbound/upload.ts";
+import { maxPhotoBytes, parsePhoto, parseUpload } from "./adapters/inbound/upload.ts";
 import { handleApi, handleMcp, specification } from "./adapters/inbound/tools.ts";
 import {
   guidePage,
@@ -9,7 +9,14 @@ import {
   welcomePage,
 } from "./adapters/inbound/onboarding.ts";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
-import { loginPage, catalogPage, inventoryPage } from "./adapters/inbound/catalog.ts";
+import {
+  capturePage,
+  captureDone,
+  loginPage,
+  catalogPage,
+  reportPanel,
+  inventoryPage,
+} from "./adapters/inbound/catalog.ts";
 import { services, sessionSeconds } from "./composition.ts";
 import type { Context } from "hono";
 import { Hono } from "hono";
@@ -42,7 +49,7 @@ function protect(c: Context, nonce = "", images = false) {
   c.header("X-Robots-Tag", "noindex");
   c.header(
     "Content-Security-Policy",
-    `default-src 'none'; ${images ? "img-src 'self' https:;" : ""} style-src 'unsafe-inline'; script-src '${nonce ? "nonce-" + nonce : "none"}'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+    `default-src 'none'; ${images ? "img-src 'self' https: blob:; media-src blob:; connect-src 'self';" : ""} style-src 'unsafe-inline'; script-src '${nonce ? "nonce-" + nonce : "none"}'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
   );
 }
 
@@ -83,6 +90,46 @@ app.post("/welcome/:code", async (c) => {
   return c.html(keysPage(new URL(c.req.url).origin, keys, nonce));
 });
 
+const uploadLimit = bodyLimit({
+  maxSize: maxPhotoBytes + 16_384,
+  onError: (c) => c.text("写真は1 MB以下にしてください。", 413),
+});
+
+app.on(["GET", "POST"], "/capture/:token", uploadLimit, async (c) => {
+  const nonce = crypto.randomUUID();
+  protect(c, nonce, true);
+  c.header("Referrer-Policy", "strict-origin");
+  if (c.req.method === "POST" && !sameOrigin(c)) {
+    return c.body(null, 403);
+  }
+  const pending = await services(c.env.DB).capture(c.req.param("token"));
+  if (!pending) {
+    return c.text(
+      "この撮影リンクは期限切れか使用済みです。元のチャットで登録状況を確認してください。",
+      410,
+    );
+  }
+  if (c.req.method === "GET") {
+    return c.html(capturePage(pending.draft, nonce));
+  }
+  const form = await c.req.raw.formData().catch(() => null);
+  const photo = await parsePhoto(form?.get("photo") ?? null);
+  if (!photo.value) {
+    return c.html(capturePage(pending.draft, nonce, photo.error), 400);
+  }
+  const result = await photoStore(c.env.PHOTOS).register(
+    { ...pending.draft, photo: photo.value },
+    pending.register,
+  );
+  if ("error" in result) {
+    return c.text(
+      "登録できませんでした。使用済みのリンクか登録上限の可能性があります。元のチャットで登録状況を確認してください。",
+      409,
+    );
+  }
+  return c.html(captureDone(Boolean(pending.draft.alternatives)));
+});
+
 const paths = ["/items", "/items/mine"];
 const cookieName = "item_session";
 app.use("/items/*", async (c: Context, next) => {
@@ -112,34 +159,39 @@ app.on("POST", paths, async (c) => {
   return c.redirect(c.req.path, 303);
 });
 
-app.post(
-  "/items/upload",
-  bodyLimit({
-    maxSize: maxPhotoBytes + 16_384,
-    onError: (c) => c.text("写真は1 MB以下にしてください。", 413),
-  }),
-  async (c) => {
-    const token = getCookie(c, cookieName);
-    const pages = token && (await services(c.env.DB).itemPages(token));
-    if (!pages) {
-      return c.html(loginPage("/items/mine"), 401);
-    }
-    const form = await c.req.raw.formData().catch(() => null);
-    if (!form) {
-      return c.text("フォームを確認してください。", 400);
-    }
-    const parsed = await parseUpload(form);
-    const result = parsed.value
-      ? await photoStore(c.env.PHOTOS).register(parsed.value, pages.register)
-      : parsed;
-    if ("error" in result && result.error) {
-      const nonce = crypto.randomUUID();
-      protect(c, nonce, true);
-      return c.html(inventoryPage(await pages.mine(), nonce, result.error), 400);
-    }
-    return c.redirect("/items/mine", 303);
-  },
-);
+app.post("/items/upload", uploadLimit, async (c) => {
+  const token = getCookie(c, cookieName);
+  const pages = token && (await services(c.env.DB).itemPages(token));
+  if (!pages) {
+    return c.html(loginPage("/items/mine"), 401);
+  }
+  const form = await c.req.raw.formData().catch(() => null);
+  if (!form) {
+    return c.text("フォームを確認してください。", 400);
+  }
+  const parsed = await parseUpload(form);
+  const result = parsed.value
+    ? await photoStore(c.env.PHOTOS).register(parsed.value, pages.register)
+    : parsed;
+  if (!("id" in result)) {
+    const nonce = crypto.randomUUID();
+    protect(c, nonce, true);
+    return c.html(
+      inventoryPage(await pages.mine(), nonce, await pages.report(), { error: result.error }),
+      400,
+    );
+  }
+  return c.redirect("/items/mine?registered=" + result.id, 303);
+});
+
+app.get("/items/report", async (c) => {
+  const token = getCookie(c, cookieName);
+  const pages = token && (await services(c.env.DB).itemPages(token));
+  if (!pages) {
+    return c.body(null, 401);
+  }
+  return c.html(reportPanel(await pages.report()));
+});
 
 app.get("/items/photos/:id", async (c) => {
   const token = getCookie(c, cookieName);
@@ -176,7 +228,11 @@ app.on("GET", paths, async (c) => {
   if (c.req.path === "/items/mine") {
     const nonce = crypto.randomUUID();
     protect(c, nonce, true);
-    return c.html(inventoryPage(await pages.mine(), nonce));
+    return c.html(
+      inventoryPage(await pages.mine(), nonce, await pages.report(), {
+        registered: c.req.query("registered") ?? "",
+      }),
+    );
   }
   const query = c.req.query("q")?.trim().slice(0, 200) ?? "";
   const offset = Number(c.req.query("offset") ?? 0);
@@ -221,10 +277,11 @@ app.on("POST", ["/mcp/:invite?", "/api/:operation"], async (c) => {
   const key =
     c.req.header("Authorization")?.match(/^Bearer ([a-f0-9]{64})$/iu)?.[1] ?? c.req.param("invite");
   const valid = key !== undefined && /^[a-f0-9]{64}$/u.test(key);
-  const actions = valid ? await services(c.env.DB, c.env.PHOTOS).authenticate(key) : null;
-  if (!actions) {
+  const authenticated = valid ? await services(c.env.DB, c.env.PHOTOS).authenticate(key) : null;
+  if (!authenticated) {
     return unauthorized(c, !c.req.header("Authorization") && !c.req.param("invite"));
   }
+  const actions = { ...authenticated, origin: new URL(c.req.url).origin };
   const operation = c.req.param("operation");
   return operation ? handleApi(operation, c.req.raw, actions) : handleMcp(c.req.raw, actions);
 });
