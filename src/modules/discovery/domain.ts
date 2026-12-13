@@ -58,6 +58,8 @@ export const interest = object({
 export type InterestInput = InferOutput<typeof interestInput>;
 
 const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
+// Words dropped from a query before matching: search data, not text shown to anyone.
+/* oxlint-disable review/no-user-text */
 const stopWords = new Set([
   "を",
   "に",
@@ -83,6 +85,7 @@ const stopWords = new Set([
   "用",
   "する",
 ]);
+/* oxlint-enable review/no-user-text */
 export function searchTerms({
   query,
   keywords,
