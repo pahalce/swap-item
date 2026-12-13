@@ -66,7 +66,7 @@ export function services(binding: D1Database) {
       }
       return {
         ...discoveryActions(d1Discovery(db), owner, () => crypto.randomUUID()),
-        ...itemActions(d1Items(db), () => crypto.randomUUID(), owner),
+        ...itemActions(d1Items(db), () => crypto.randomUUID(), owner, Date.now),
         ...exchangeActions(d1Proposals(db), owner),
       };
     },

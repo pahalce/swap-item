@@ -14,7 +14,7 @@ import type { InferOutput } from "valibot";
 import type { Listing } from "../item/domain.ts";
 
 export const maxPendingPerItem = 3;
-const maxSize = 5;
+export const maxSize = 5;
 export const position = object({
   size: pipe(number(), integer(), minValue(2), maxValue(maxSize)),
   path: pipe(array(string()), minLength(1), maxLength(maxSize)),
@@ -22,7 +22,10 @@ export const position = object({
 export type Position = InferOutput<typeof position>;
 export type Cycle = ReturnType<typeof describeCycle>;
 
-function match(want: Listing, offer: Listing) {
+export function match(
+  want: Pick<Listing, "criteria" | "interests">,
+  offer: Pick<Listing, "id" | "tags">,
+) {
   const group = want.criteria.find((group) => group.every((tag) => offer.tags.includes(tag)));
   if (group) {
     return { reason: `希望条件「${group.join("・")}」を受け取る品がすべて満たしています。` };

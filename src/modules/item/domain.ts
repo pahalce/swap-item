@@ -26,6 +26,8 @@ export const registerItem = strictObject({
   description: optional(text(1000)),
   photo,
   tags,
+  alternatives: optional(criteria),
+  searchable: optional(boolean()),
 });
 export const setConditions = strictObject({
   itemId: pipe(string(), uuid()),
@@ -63,4 +65,46 @@ export function normalizeCriteria(alternatives: Listing["criteria"]) {
     alternatives.map(normalize).map((group) => [JSON.stringify(group), group]),
   );
   return [...groups.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, group]) => group);
+}
+
+export function searchText(description: string | null, values: Listing["tags"]) {
+  return [description ?? "", ...values].join(" ").normalize("NFKC").toLowerCase();
+}
+
+type Item = InferOutput<typeof inventoryItem>;
+// Explain what the service will do with the item, so an agent can tell its user
+// whether registration is complete and which step is missing.
+export function describeStatus(item: Pick<Item, "criteria" | "exchanged" | "searchable">) {
+  if (item.exchanged) {
+    return { status: "exchanged", nextActions: [] } as const;
+  }
+  if (!item.criteria) {
+    return {
+      status: "draft",
+      nextActions: [
+        {
+          action: "set_conditions",
+          message:
+            "交換条件が未設定のため、自動探索と他の利用者の検索の対象外です。希望する品を本人に確認し、set_conditionsで設定してください。",
+        },
+      ],
+    } as const;
+  }
+  if (!item.searchable) {
+    return {
+      status: "private",
+      nextActions: [
+        {
+          action: "publish",
+          message:
+            "自動探索の対象ですが、他の利用者の検索には表示されません。公開する場合は本人の同意を得てset_conditionsでsearchable=trueを指定してください。",
+        },
+      ],
+    } as const;
+  }
+  return { status: "listed", nextActions: [] } as const;
+}
+
+export function withStatus(item: Item) {
+  return { ...item, ...describeStatus(item) };
 }

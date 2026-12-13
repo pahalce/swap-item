@@ -8,7 +8,17 @@ it("表記や順序の異なる同じ希望を指定した時、本人の品に�
   const actions = itemActions(
     {
       add: async () => true,
-      inventory: async () => [],
+      inventory: async () => [
+        {
+          id: "本",
+          description: null,
+          photo: null,
+          tags: ["本"],
+          criteria: [["cd", "美品"]],
+          exchanged: false,
+          searchable: true,
+        },
+      ],
       setCriteria: async (...args) => {
         saved.push(args);
         return true;
@@ -16,6 +26,7 @@ it("表記や順序の異なる同じ希望を指定した時、本人の品に�
     },
     () => "unused",
     "本人",
+    () => 0,
   );
 
   // Act
