@@ -18,3 +18,22 @@ describe("GET /health", () => {
     expect(await response.json()).toEqual({ status: "ok", database: "ok" });
   });
 });
+
+describe("ステートレスMCPの未対応メソッド", () => {
+  it.each(["GET", "DELETE"])(
+    "%s でアクセスした時、405と許可されたメソッドを返すこと",
+    async (method) => {
+      // Arrange
+      const paths = ["/mcp", "/mcp/" + "a".repeat(64)];
+
+      // Act
+      const responses = await Promise.all(paths.map((path) => app.request(path, { method })));
+
+      // Assert
+      for (const response of responses) {
+        expect(response.status).toBe(405);
+        expect(response.headers.get("Allow")).toBe("POST");
+      }
+    },
+  );
+});

@@ -14,11 +14,16 @@
     "knip": "knip",
     "knip:production": "knip --production",
     "knip:fix": "knip --fix",
-    "prepare": "vp config && cf workers types"
+    "prepare": "vp config && cf workers types",
+    "match:local": "node scripts/match.ts",
+    "invite": "node scripts/invite.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "^2.5.0",
+    "@valibot/to-json-schema": "^1.8.1",
     "drizzle-orm": "^0.45.4",
-    "hono": "^5.0.0"
+    "hono": "^5.0.0",
+    "valibot": "^1.6.0"
   },
   "devDependencies": {
     "@cloudflare/oxlint-config": "0.3.0",
