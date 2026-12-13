@@ -1,4 +1,5 @@
-import type { Listing } from "../../../modules/item/domain.ts";
+import type { Draft } from "../../../modules/capture/domain.ts";
+import type { Criteria, Tags } from "../../../modules/item/domain.ts";
 import { decision, status } from "../../../modules/exchange/domain.ts";
 import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
@@ -13,8 +14,8 @@ export const items = sqliteTable(
     searchText: text("search_text"),
     photo: text(),
     video: text(),
-    tags: text({ mode: "json" }).$type<Listing["tags"]>().notNull(),
-    criteria: text({ mode: "json" }).$type<Listing["criteria"]>(),
+    tags: text({ mode: "json" }).$type<Tags>().notNull(),
+    criteria: text({ mode: "json" }).$type<Criteria>(),
     revision: integer().notNull().default(0),
     exchanged: integer({ mode: "boolean" }).notNull().default(false),
     createdAt: integer("created_at").notNull().default(0),
@@ -41,7 +42,10 @@ export const participants = sqliteTable(
     receive: text()
       .notNull()
       .references(() => items.id),
+    // The sentence shown for proposals created before matched_tags existed.
+    // Newer rows leave it empty and are explained from matched_tags or interest_id.
     reason: text().notNull(),
+    matchedTags: text("matched_tags", { mode: "json" }).$type<Tags>(),
     interestId: text("interest_id"),
     decision: text({ enum: decision.options }),
   },
@@ -109,7 +113,8 @@ export const captures = sqliteTable("captures", {
   invitation: text()
     .notNull()
     .references(() => invitations.digest, { onDelete: "cascade" }),
-  draft: text({ mode: "json" }).notNull(),
+  // An empty object until the first review stores a draft.
+  draft: text({ mode: "json" }).$type<Draft | Record<string, never>>().notNull(),
   expiresAt: integer("expires_at").notNull(),
 });
 

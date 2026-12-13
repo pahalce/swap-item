@@ -14,11 +14,10 @@ import {
   regex,
   strictObject,
   string,
-  uuid,
 } from "valibot";
 import type { InferOutput } from "valibot";
-import { describeStatus, listing, itemView, normalize } from "../item/domain.ts";
-import type { Listing } from "../item/domain.ts";
+import { itemId, itemIdInput, itemView, normalize, tags, tagsInput } from "../item/domain.ts";
+import type { Criteria, ItemId, Listing } from "../item/domain.ts";
 import { match, maxSize } from "../matching/domain.ts";
 
 const pageSize = optional(pipe(number(), integer(), minValue(1), maxValue(20)));
@@ -26,36 +25,35 @@ const text = (size: number) => pipe(string(), minLength(1), maxLength(size), reg
 export const searchInput = strictObject({
   query: optional(text(200)),
   keywords: optional(pipe(array(text(64)), minLength(1), maxLength(10))),
-  tags: optional(listing.entries.tags),
+  tags: optional(tagsInput),
   limit: pageSize,
   offset: optional(pipe(number(), integer(), minValue(0), maxValue(1_000_000))),
 });
-const id = pipe(string(), uuid());
-const excludeItemIds = optional(pipe(array(id), maxLength(200)));
-export const interestInput = strictObject({ itemId: id, targetId: id });
+const excludeItemIds = optional(pipe(array(itemIdInput), maxLength(200)));
+export const interestInput = strictObject({ itemId: itemIdInput, targetId: itemIdInput });
 export const browseInput = strictObject({
   sort: optional(picklist(["newest", "random"])),
   limit: pageSize,
   excludeItemIds,
 });
 export const candidatesInput = strictObject({
-  itemId: id,
+  itemId: itemIdInput,
   includeMultiParty: optional(boolean()),
   limit: pageSize,
   excludeItemIds,
 });
 export const resultItem = object({
-  id: string(),
+  id: itemId,
   title: itemView.entries.title,
   description: itemView.entries.description,
-  tags: listing.entries.tags,
+  tags,
 });
 export const interest = object({
-  itemId: string(),
-  targetId: string(),
+  itemId,
+  targetId: itemId,
   title: itemView.entries.title,
   description: itemView.entries.description,
-  tags: listing.entries.tags,
+  tags,
 });
 export type InterestInput = InferOutput<typeof interestInput>;
 
@@ -106,19 +104,17 @@ export function searchTerms({
   };
 }
 
-export function searchHint(query: ReturnType<typeof searchTerms>, listingsExist: boolean) {
+// An empty result is ambiguous to the searcher: nothing is published at all, or
+// the wording does not match. Name which, and what about the query may be the cause.
+export function emptySearch(query: ReturnType<typeof searchTerms>, listingsExist: boolean) {
   if (!listingsExist) {
-    return "現在、他の利用者の公開中の品はありません。時間をおいて再検索するか、本人の品を登録して自動探索を待ってください。";
+    return { cause: "no_listings" } as const;
   }
-  const ascii = query.terms.some((term) => /^[\u0020-\u007e]+$/u.test(term));
-  return [
-    "他の利用者の公開中の品はありますが、語句またはタグが一致しませんでした。",
-    ascii
-      ? "説明とタグは主に日本語で登録されているため、英語の語句は日本語やカタカナに言い換えてkeywordsに追加してください（例: kettle→ケトル、camera→カメラ）。"
-      : "類義語や表記ゆれ（ひらがな・カタカナ・漢字）をkeywordsに追加して再検索してください。",
-    query.tags.length ? "tagsは完全一致の必須条件なので、外して試してください。" : "",
-    "条件なしで一覧する場合はbrowse_itemsを使います。",
-  ].join("");
+  return {
+    cause: "no_match",
+    asciiTerms: query.terms.some((term) => /^[\u0020-\u007e]+$/u.test(term)),
+    requiredTags: query.tags.length > 0,
+  } as const;
 }
 
 export function browseTerms({ sort, limit, excludeItemIds }: InferOutput<typeof browseInput>) {
@@ -126,13 +122,12 @@ export function browseTerms({ sort, limit, excludeItemIds }: InferOutput<typeof 
 }
 
 type Node = Pick<Listing, "id" | "owner" | "tags" | "criteria" | "interests">;
-export type Mine = Omit<Node, "criteria"> & {
-  criteria: Listing["criteria"] | null;
-  searchable: boolean;
-};
+// The user's own unexchanged item. A draft has no conditions of its own yet.
+export type Mine = Pick<Node, "id" | "owner" | "tags" | "interests"> &
+  ({ status: "draft" } | { status: "private" | "listed"; criteria: Criteria });
 export type Candidate = Node &
   Pick<InferOutput<typeof resultItem>, "title" | "description"> & {
-    searchable: boolean;
+    status: "private" | "listed";
   };
 
 // Walk the "wants" graph backwards from the user's item. Reaching listing X in
@@ -146,8 +141,8 @@ export function exchangeCandidates(
   { includeMultiParty, limit, excludeItemIds }: Omit<InferOutput<typeof candidatesInput>, "itemId">,
 ) {
   const largest = includeMultiParty === false ? 2 : maxSize;
-  const reached = new Map<string, number>();
-  let frontier: Array<{ item: Pick<Node, "id" | "tags">; owners: Array<string> }> = [
+  const reached = new Map<ItemId, number>();
+  let frontier: Array<{ item: Pick<Node, "id" | "tags">; owners: Array<Listing["owner"]> }> = [
     { item: mine, owners: [mine.owner] },
   ];
   for (let participants = 2; participants <= largest && frontier.length; participants++) {
@@ -169,14 +164,16 @@ export function exchangeCandidates(
     frontier = next;
   }
   const excluded = new Set(excludeItemIds);
-  const wanted = { criteria: mine.criteria ?? [], interests: mine.interests };
+  const wanted = {
+    criteria: mine.status === "draft" ? [] : mine.criteria,
+    interests: mine.interests,
+  };
   const ranked = listings
     .flatMap((item) => {
       const participants = reached.get(item.id);
-      if (!participants || !item.searchable || excluded.has(item.id)) {
+      if (!participants || item.status !== "listed" || excluded.has(item.id)) {
         return [];
       }
-      const yours = match(wanted, item);
       return {
         id: item.id,
         title: item.title,
@@ -186,14 +183,7 @@ export function exchangeCandidates(
           type: participants === 2 ? "direct" : "multi_party",
           participants,
           wantsYourItem: participants === 2,
-          matchesYourConditions: yours !== null,
-          reason:
-            (participants === 2
-              ? "相手の希望条件にあなたの品が合います。"
-              : `あなたを含む${participants}人の希望条件がつながります。`) +
-            (yours
-              ? "この品はあなたの条件にも合うため、自動探索で提案される見込みです。"
-              : "本人が希望すればregister_interestで交換候補に追加できます。"),
+          matchesYourConditions: match(wanted, item) !== null,
         },
       } as const;
     })
@@ -205,13 +195,8 @@ export function exchangeCandidates(
     );
   const size = limit ?? 10;
   return {
-    item: { id: mine.id, ...describeStatus({ ...mine, exchanged: false }) },
+    item: { id: mine.id, status: mine.status },
     candidates: ranked.slice(0, size),
     hasMore: ranked.length > size,
-    ...(ranked.length
-      ? null
-      : {
-          hint: "この品と交換が成立し得る公開中の品は見つかりませんでした。他の利用者の希望条件は日本語タグの完全一致で照合するため、この品のタグが相手の希望と表記違い（英語、カタカナと漢字など）だと一致しません。browse_itemsで他の品のタグを確認し、気に入った品があればregister_interestで交換候補に追加できます。",
-        }),
   };
 }

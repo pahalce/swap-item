@@ -96,7 +96,7 @@ app.get("/analysis-video/:token", async (c) => {
   }
   const response = await streamVideo(c.env.PHOTOS, video.id, c.req.header("Range"));
   if (response.ok && c.req.method === "GET") {
-    await video.markRead();
+    await video.markViewed();
   }
   return response;
 });
@@ -108,18 +108,18 @@ app.on(["GET", "POST"], "/capture/:token", async (c) => {
   if (c.req.method === "POST" && !sameOrigin(c)) {
     return c.body(null, 403);
   }
-  const capture = await services(c.env.DB).capture(c.req.param("token"));
-  if (!capture) {
-    return c.text("このリンクは使えません。チャットでもう一度リンクをもらってください。", 410);
-  }
-  if (capture.uploaded) {
+  const upload = await services(c.env.DB).captureUpload(c.req.param("token"));
+  if (!upload.ok) {
+    if (upload.error === "capture_unavailable") {
+      return c.text("このリンクは使えません。チャットでもう一度リンクをもらってください。", 410);
+    }
     const error = "撮影済みです。チャットに戻って「撮影したよ」と送ってください。";
     return c.req.method === "GET" ? c.text(error, 410) : c.json({ error }, 410);
   }
   if (c.req.method === "GET") {
     return c.html(capturePage(nonce));
   }
-  return uploadVideo(c.env.PHOTOS, c.req.raw, capture.attach);
+  return uploadVideo(c.env.PHOTOS, c.req.raw, upload.value.attach);
 });
 
 const paths = ["/items", "/items/mine", "/items/watch/:id"];

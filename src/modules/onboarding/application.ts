@@ -1,12 +1,13 @@
 import { is } from "valibot";
+import type { Digest, OwnerId } from "../shared/domain.ts";
 import { secret } from "./domain.ts";
 import type { OnboardingStore } from "./ports.ts";
 
 export function onboardingActions(
   store: OnboardingStore,
-  hash: (text: string) => Promise<string>,
+  hash: (text: string) => Promise<Digest>,
   generateKey: () => string,
-  generateId: () => string,
+  generateId: () => OwnerId,
   now: () => number,
 ) {
   // Keys are returned only once; the store keeps their digests.

@@ -1,0 +1,1 @@
+ALTER TABLE `participants` ADD `matched_tags` text;

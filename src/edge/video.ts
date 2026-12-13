@@ -1,4 +1,5 @@
 export const videoPath = (id: string) => "/items/videos/" + id;
+const videoKey = (id: string) => "videos/" + id;
 const videoLimit = 80_000_000;
 
 const formats = new Set(["video/mp4", "video/quicktime", "video/webm"]);
@@ -55,7 +56,7 @@ export async function uploadVideo(
     return Response.json({ error: "80 MB以下の動画を選んでください。" }, { status: 413 });
   }
   const id = crypto.randomUUID();
-  const key = "videos/" + id;
+  const key = videoKey(id);
   const stored = await bucket.put(key, req.body, { httpMetadata: { contentType: mime } });
   let saved = false;
   try {
@@ -77,8 +78,12 @@ export async function uploadVideo(
   }
 }
 
+export async function discardVideos(bucket: Pick<R2Bucket, "delete">, ids: Array<string>) {
+  await bucket.delete(ids.map(videoKey));
+}
+
 export async function streamVideo(bucket: R2Bucket, id: string, range: string | undefined) {
-  const key = "videos/" + id;
+  const key = videoKey(id);
   const info = await bucket.head(key);
   if (!info) {
     return new Response(null, { status: 404 });

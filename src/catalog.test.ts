@@ -1,4 +1,6 @@
-import { captureStore } from "./adapters/outbound/d1/captures.ts";
+import { d1Captures } from "./adapters/outbound/d1/captures.ts";
+import { discardVideos } from "./edge/video.ts";
+import { captureActions } from "./modules/capture/application.ts";
 import { finishVideo, api, postVideo, videoBytes } from "../tests/video.ts";
 import { parse, object, string } from "valibot";
 import { describe, expect, it } from "vite-plus/test";
@@ -313,7 +315,13 @@ describe("動画の投稿と閲覧", () => {
       await d1.db.prepare("SELECT id FROM pending_videos").first(),
     );
     await d1.db.prepare("UPDATE captures SET expires_at=0").run();
-    await captureStore(d1.client).expire(d1.photos);
+    await captureActions(
+      d1Captures(d1.client),
+      () => Promise.reject(new Error("unused")),
+      () => "unused",
+      Date.now,
+      (ids) => discardVideos(d1.photos, ids),
+    ).cleanup();
     // Assert
     expect(response.status).toBe(400);
     expect(await d1.photos.get("videos/" + id)).toBeNull();

@@ -8,32 +8,32 @@ import {
   number,
   object,
   pipe,
-  string,
 } from "valibot";
 import type { InferOutput } from "valibot";
-import type { Listing } from "../item/domain.ts";
+import { itemId } from "../item/domain.ts";
+import type { ItemId, Listing, Tags } from "../item/domain.ts";
 
 export const maxPendingPerItem = 3;
 export const maxSize = 5;
 export const position = object({
   size: pipe(number(), integer(), minValue(2), maxValue(maxSize)),
-  path: pipe(array(string()), minLength(1), maxLength(maxSize)),
+  path: pipe(array(itemId), minLength(1), maxLength(maxSize)),
 });
 export type Position = InferOutput<typeof position>;
 export type Cycle = ReturnType<typeof describeCycle>;
 
+// Why `offer` satisfies `want`: one alternative whose tags it all has, or the
+// owner picked this very item. Tag conditions win when both apply.
 export function match(
-  want: Pick<Listing, "criteria" | "interests">,
+  want: { criteria: ReadonlyArray<Tags>; interests?: Listing["interests"] },
   offer: Pick<Listing, "id" | "tags">,
 ) {
   const group = want.criteria.find((group) => group.every((tag) => offer.tags.includes(tag)));
   if (group) {
-    return { reason: `希望条件「${group.join("・")}」を受け取る品がすべて満たしています。` };
+    return { kind: "criteria", tags: group } as const;
   }
   const selected = want.interests?.find((entry) => entry.target === offer.id);
-  return selected
-    ? { interestId: selected.id, reason: "商品検索でこの品を交換候補に追加しています。" }
-    : null;
+  return selected ? ({ kind: "interest", interestId: selected.id } as const) : null;
 }
 
 type Step = { position: Position; cycle: Cycle | null };
@@ -43,7 +43,7 @@ type Step = { position: Position; cycle: Cycle | null };
 export function* searchSteps(
   items: ReadonlyArray<Listing>,
   after: Position | null,
-  available: (id: string) => boolean,
+  available: (id: ItemId) => boolean,
 ) {
   const sorted = items
     .filter((item) => available(item.id))
@@ -51,7 +51,7 @@ export function* searchSteps(
   function* visit(
     size: number,
     path: Array<Listing>,
-    resume: ReadonlyArray<string>,
+    resume: ReadonlyArray<ItemId>,
   ): Generator<Step> {
     const first = path[0];
     const last = path.at(-1);
@@ -102,7 +102,7 @@ function describeCycle(cycle: Array<Listing>) {
       give: item.id,
       revision: item.revision,
       receive: receive.id,
-      ...matched,
+      matched,
     };
   });
 }

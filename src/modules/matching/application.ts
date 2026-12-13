@@ -1,3 +1,5 @@
+import type { ProposalId } from "../exchange/domain.ts";
+import type { ItemId } from "../item/domain.ts";
 import { maxPendingPerItem, searchSteps } from "./domain.ts";
 import type { MatchingRepository } from "./ports.ts";
 
@@ -5,7 +7,7 @@ const limits = { steps: 10_000, attempts: 40, created: 30 };
 
 export function createSearch(
   repository: MatchingRepository,
-  hash: (signature: string) => Promise<string>,
+  hash: (signature: string) => Promise<ProposalId>,
   now: () => number,
   budget = limits,
 ) {
@@ -13,7 +15,7 @@ export function createSearch(
     const after = await repository.loadPosition();
     const listings = await repository.listings();
     const pending = new Map(listings.map((item) => [item.id, item.pending]));
-    const available = (id: string) => (pending.get(id) ?? 0) < maxPendingPerItem;
+    const available = (id: ItemId) => (pending.get(id) ?? 0) < maxPendingPerItem;
     let steps = 0;
     let attempts = 0;
     let added = 0;
@@ -25,7 +27,10 @@ export function createSearch(
           cycle
             .map(
               (item) =>
-                item.give + "." + item.revision + (item.interestId ? "." + item.interestId : ""),
+                item.give +
+                "." +
+                item.revision +
+                (item.matched.kind === "interest" ? "." + item.matched.interestId : ""),
             )
             .join("_"),
         );

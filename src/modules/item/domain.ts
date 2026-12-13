@@ -2,81 +2,116 @@ import type { InferOutput } from "valibot";
 import {
   array,
   boolean,
+  brand,
+  literal,
   maxLength,
   minLength,
   nullable,
   number,
   object,
   optional,
+  picklist,
   pipe,
   regex,
+  safeParse,
   strictObject,
   string,
   uuid,
+  variant,
 } from "valibot";
+import { err, ok, ownerId } from "../shared/domain.ts";
+import type { Result } from "../shared/domain.ts";
 
 export const maxActiveItems = 20;
 
+// IDs restored from the store are trusted as they are; IDs from a client must be UUIDs.
+export const itemId = pipe(string(), minLength(1), brand("ItemId"));
+export const itemIdInput = pipe(string(), uuid(), brand("ItemId"));
+export type ItemId = InferOutput<typeof itemId>;
+
 const text = (max: number) => pipe(string(), minLength(1), maxLength(max), regex(/\S/));
-const tags = pipe(array(text(64)), minLength(1), maxLength(20));
-const criteria = pipe(array(tags), minLength(1), maxLength(10));
+// What a client sends. Matching compares normalized values only, so these become
+// Tags and Criteria through toTags and toCriteria before they are stored or compared.
+export const tagsInput = pipe(array(text(64)), minLength(1), maxLength(20));
+const criteriaInput = pipe(array(tagsInput), minLength(1), maxLength(10));
+export const tags = pipe(tagsInput, brand("Tags"));
+const criteria = pipe(array(tags), minLength(1), maxLength(10), brand("Criteria"));
+export type Tags = InferOutput<typeof tags>;
+export type Criteria = InferOutput<typeof criteria>;
+
 export const registerItem = strictObject({
   videoAnalysis: strictObject({
     title: pipe(string(), maxLength(120), regex(/^[^\r\n]*\S[^\r\n]*$/)),
     description: text(1000),
-    tags,
+    tags: tagsInput,
   }),
   preference: optional(text(500)),
-  alternatives: optional(criteria),
+  alternatives: optional(criteriaInput),
   searchable: optional(boolean()),
 });
 export const setConditions = strictObject({
-  itemId: pipe(string(), uuid()),
-  alternatives: criteria,
+  itemId: itemIdInput,
+  alternatives: criteriaInput,
   searchable: optional(boolean()),
 });
-export const removeItem = strictObject({ itemId: pipe(string(), uuid()) });
-export const itemView = object({
-  id: string(),
-  title: optional(nullable(string())),
+export const removeItem = strictObject({ itemId: itemIdInput });
+
+const view = {
+  id: itemId,
+  title: nullable(string()),
   description: nullable(string()),
   photo: nullable(string()),
-  video: optional(nullable(string())),
-});
-export const inventoryItem = object({
-  ...itemView.entries,
-  preference: optional(nullable(text(500))),
-  tags,
-  criteria: nullable(criteria),
-  exchanged: boolean(),
-  searchable: boolean(),
-});
+  video: nullable(string()),
+};
+export const itemView = object(view);
+const owned = { ...view, preference: nullable(text(500)), tags };
+// draft: no conditions yet, so neither matched nor shown to others.
+// private: matched automatically, hidden from other users' search.
+// listed: matched automatically and shown in search.
+// exchanged: given away in an accepted proposal.
+export const inventoryItem = variant("status", [
+  object({ ...owned, status: literal("draft") }),
+  object({ ...owned, status: picklist(["private", "listed"]), criteria }),
+  object({ ...owned, status: literal("exchanged"), criteria: nullable(criteria) }),
+]);
+export type Item = InferOutput<typeof inventoryItem>;
+export type ActiveItem = Exclude<Item, { status: "exchanged" }>;
+
 export const listing = object({
-  id: string(),
-  owner: string(),
+  id: itemId,
+  owner: ownerId,
   revision: number(),
-  interests: optional(array(object({ target: string(), id: string() }))),
+  interests: optional(array(object({ target: itemId, id: string() }))),
   tags,
   criteria,
 });
 export type Listing = InferOutput<typeof listing>;
 
-export function normalize(values: Listing["tags"]) {
+export function normalize(values: ReadonlyArray<string>) {
   return [...new Set(values.map((value) => value.normalize("NFKC").trim().toLowerCase()))].sort();
 }
 
-export function normalizeCriteria(alternatives: Listing["criteria"]) {
+function normalizeCriteria(alternatives: ReadonlyArray<ReadonlyArray<string>>) {
   const groups = new Map(
     alternatives.map(normalize).map((group) => [JSON.stringify(group), group]),
   );
   return [...groups.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, group]) => group);
 }
 
-export function searchText(
-  description: string | null,
-  values: Listing["tags"],
-  title?: string | null,
-) {
+// Normalizing can break a limit the raw input met (NFKC may lengthen a tag).
+function toTags(values: ReadonlyArray<string>): Result<Tags, "invalid_tags"> {
+  const parsed = safeParse(tags, normalize(values));
+  return parsed.success ? ok(parsed.output) : err("invalid_tags");
+}
+
+export function toCriteria(
+  alternatives: ReadonlyArray<ReadonlyArray<string>>,
+): Result<Criteria, "invalid_criteria"> {
+  const parsed = safeParse(criteria, normalizeCriteria(alternatives));
+  return parsed.success ? ok(parsed.output) : err("invalid_criteria");
+}
+
+export function searchText(description: string | null, values: Tags, title: string | null) {
   return [title, description ?? "", ...values]
     .filter(Boolean)
     .join(" ")
@@ -84,59 +119,44 @@ export function searchText(
     .toLowerCase();
 }
 
-type Item = InferOutput<typeof inventoryItem>;
-// Explain what the service will do with the item, so an agent can tell its user
-// whether registration is complete and which step is missing.
-export function describeStatus(item: Pick<Item, "criteria" | "exchanged" | "searchable">) {
-  if (item.exchanged) {
-    return { status: "exchanged", nextActions: [] } as const;
+// Decide what a registration creates. Conditions publish the item unless the
+// user opts out; publishing without conditions is not a state an item can be in.
+export function draftItem(
+  { videoAnalysis, preference, alternatives, searchable }: InferOutput<typeof registerItem>,
+  source: { id: ItemId; video: string },
+): Result<ActiveItem, "publish_requires_conditions" | "invalid_tags" | "invalid_criteria"> {
+  if (searchable !== undefined && !alternatives) {
+    return err("publish_requires_conditions");
   }
-  if (!item.criteria) {
-    return {
-      status: "draft",
-      nextActions: [
-        {
-          action: "set_conditions",
-          message:
-            "交換条件が未設定のため、自動探索と他の利用者の検索の対象外です。希望メモを参考に、具体的な品や許容範囲を本人に確認し、set_conditionsで設定してください。",
-        },
-      ],
-    } as const;
+  const normalized = toTags(videoAnalysis.tags);
+  if (!normalized.ok) {
+    return normalized;
   }
-  if (!item.searchable) {
-    return {
-      status: "private",
-      nextActions: [
-        {
-          action: "publish",
-          message:
-            "自動探索の対象ですが、他の利用者の検索には表示されません。公開する場合は本人の同意を得てset_conditionsでsearchable=trueを指定してください。",
-        },
-      ],
-    } as const;
+  const item = {
+    id: source.id,
+    title: videoAnalysis.title.trim(),
+    description: videoAnalysis.description.trim(),
+    preference: preference?.trim() ?? null,
+    photo: null,
+    video: source.video,
+    tags: normalized.value,
+  };
+  if (!alternatives) {
+    return ok({ ...item, status: "draft" });
   }
-  return { status: "listed", nextActions: [] } as const;
-}
-
-export function withStatus(item: Item) {
-  return { ...item, ...describeStatus(item) };
+  const wanted = toCriteria(alternatives);
+  if (!wanted.ok) {
+    return wanted;
+  }
+  return ok({
+    ...item,
+    status: searchable === false ? "private" : "listed",
+    criteria: wanted.value,
+  });
 }
 
 // Matching is exact on normalized tags, so an English or differently spelled tag
-// silently never matches. Name the alternatives no published item satisfies today.
-export function conditionWarnings(criteria: Listing["criteria"], offered: ReadonlyArray<boolean>) {
-  const unmatched = criteria.filter((_, i) => !offered[i]);
-  if (!unmatched.length) {
-    return {};
-  }
-  return {
-    warnings: [
-      {
-        code: "no_matching_listings",
-        alternatives: unmatched,
-        message:
-          "次の希望に一致する他の利用者の公開中の品は現在ありません。条件は日本語タグの完全一致で照合するため、英語や表記ゆれのタグは一致しません。browse_itemsやsearch_itemsで実際のタグを確認し、本人に確認したうえでset_conditionsで見直してください。非公開の品や今後登録される品には一致する可能性があります。",
-      },
-    ],
-  };
+// silently never matches. Pick the alternatives no published item satisfies today.
+export function unmatchedAlternatives(wanted: Criteria, offered: ReadonlyArray<boolean>) {
+  return wanted.filter((_, i) => !offered[i]);
 }

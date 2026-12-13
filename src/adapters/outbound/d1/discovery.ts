@@ -1,4 +1,4 @@
-import { array, boolean, nullable, object, parse } from "valibot";
+import { array, literal, object, parse, picklist, variant } from "valibot";
 import { interest, resultItem } from "../../../modules/discovery/domain.ts";
 import { listing } from "../../../modules/item/domain.ts";
 import type { DiscoveryRepository } from "../../../modules/discovery/ports.ts";
@@ -6,26 +6,33 @@ import type { Database } from "./client.ts";
 
 const interestsOf = (item: string) =>
   `(SELECT json_group_array(json_object('target',f.target,'id',f.id)) FROM interests f WHERE f.give=${item}.id)`;
-const node = object({
+const node = {
   id: listing.entries.id,
   owner: listing.entries.owner,
   tags: listing.entries.tags,
   interests: listing.entries.interests,
-  searchable: boolean(),
-});
-const mine = object({ ...node.entries, criteria: nullable(listing.entries.criteria) });
+};
+const mine = variant("status", [
+  object({ ...node, status: literal("draft") }),
+  object({ ...node, status: picklist(["private", "listed"]), criteria: listing.entries.criteria }),
+]);
 const candidate = object({
-  ...node.entries,
+  ...node,
+  status: picklist(["private", "listed"]),
   criteria: listing.entries.criteria,
   title: resultItem.entries.title,
   description: resultItem.entries.description,
 });
 type Row = { tags: string; criteria: string | null; interests: string; searchable: number };
-const decode = (row: Row) => ({
+const decode = ({ searchable, criteria, ...row }: Row) => ({
   ...row,
-  searchable: row.searchable === 1,
+  ...(criteria === null
+    ? { status: "draft" }
+    : {
+        status: searchable === 1 ? "listed" : "private",
+        criteria: JSON.parse(criteria) as unknown,
+      }),
   tags: JSON.parse(row.tags) as unknown,
-  criteria: row.criteria === null ? null : (JSON.parse(row.criteria) as unknown),
   interests: JSON.parse(row.interests) as unknown,
 });
 

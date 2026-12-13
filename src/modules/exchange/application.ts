@@ -1,9 +1,11 @@
 import type { InferOutput } from "valibot";
+import { err, ok } from "../shared/domain.ts";
+import type { OwnerId } from "../shared/domain.ts";
 import { recordDecision } from "./domain.ts";
 import type { respondInput } from "./domain.ts";
 import type { ProposalRepository } from "./ports.ts";
 
-export function exchangeActions(repository: ProposalRepository, owner: string) {
+export function exchangeActions(repository: ProposalRepository, owner: OwnerId) {
   return {
     recommendations: () => repository.offers(owner, true),
     listProposals: () => repository.offers(owner),
@@ -13,13 +15,16 @@ export function exchangeActions(repository: ProposalRepository, owner: string) {
       for (;;) {
         const participants = await repository.pendingParticipants(input.proposalId);
         const change = recordDecision(participants, owner, input);
-        if (!change || change.expectedVotes <= previousVotes) {
-          return { error: "回答できる提案がありません" };
+        if (!change.ok) {
+          return change;
         }
-        if (await repository.saveDecision(change)) {
-          return { status: change.status };
+        if (change.value.expectedVotes <= previousVotes) {
+          return err("proposal_unavailable");
         }
-        previousVotes = change.expectedVotes;
+        if (await repository.saveDecision(change.value)) {
+          return ok({ status: change.value.status });
+        }
+        previousVotes = change.value.expectedVotes;
       }
     },
   };
