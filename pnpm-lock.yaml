@@ -210,6 +210,9 @@ importers:
       '@cloudflare/vite-plugin':
         specifier: ^2.0.3
         version: 2.0.3(@types/node@26.6.12)(@voidzero-dev/vite-plus-core@8.4.2000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1))(workerd@1.20261208.1)
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
       cf:
         specifier: ^1.1.0
         version: 1.1.0(@types/node@26.6.12)
@@ -219,6 +222,9 @@ importers:
       knip:
         specifier: 6.53.0
         version: 6.53.0
+      miniflare:
+        specifier: 5.20261208.1
+        version: 5.20261208.1(@types/node@26.6.12)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2

@@ -41,7 +41,8 @@ export default defineConfig({
   },
   // lazyPlugins returns undefined when plugins are skipped; exactOptionalPropertyTypes
   // rejects an explicit undefined, so fall back to an empty list.
-  plugins: lazyPlugins(() => [cloudflarePlugin()]) ?? [],
+  // Tests run in Node with Miniflare (tests/d1.ts), so the Workers runtime plugin stays out of Vitest.
+  plugins: lazyPlugins(() => (process.env.VITEST ? [] : [cloudflarePlugin()])) ?? [],
   build: {
     minify: true,
   },

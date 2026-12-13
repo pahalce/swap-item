@@ -1,0 +1,62 @@
+import { drizzle } from "drizzle-orm/d1";
+import { migrate } from "drizzle-orm/d1/migrator";
+import { convertV4MiniflareOptions, Miniflare } from "miniflare";
+import { afterAll, beforeAll, beforeEach } from "vite-plus/test";
+
+const MIGRATIONS_FOLDER = "./migrations";
+
+/**
+ * テストファイルごとにインメモリのD1（Miniflare）を起動し、各テストの前に空のスキーマへ戻す。
+ * 永続化しないため、worktreeやテストworkerの間で状態を共有しない。
+ */
+export function setupTestD1(): { readonly db: D1Database } {
+  let miniflare: Miniflare | undefined;
+  let database: D1Database | undefined;
+
+  beforeAll(async () => {
+    miniflare = new Miniflare(
+      convertV4MiniflareOptions({
+        modules: true,
+        script: "export default { fetch: () => new Response(null, { status: 404 }) };",
+        compatibilityDate: "2026-12-08",
+        d1Databases: { DB: "test" },
+      }),
+    );
+    database = await miniflare.getD1Database("DB");
+  });
+
+  beforeEach(async () => {
+    if (database === undefined) {
+      throw new Error("Test D1 has not started");
+    }
+    await resetDatabase(database);
+  });
+
+  afterAll(async () => {
+    await miniflare?.dispose();
+  });
+
+  return {
+    get db() {
+      if (database === undefined) {
+        throw new Error("Test D1 has not started");
+      }
+      return database;
+    },
+  };
+}
+
+async function resetDatabase(database: D1Database): Promise<void> {
+  const { results } = await database
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'",
+    )
+    .all<{ name: string }>();
+  if (results.length > 0) {
+    await database.batch([
+      database.prepare("PRAGMA defer_foreign_keys = ON"),
+      ...results.map(({ name }) => database.prepare(`DROP TABLE "${name.replaceAll('"', '""')}"`)),
+    ]);
+  }
+  await migrate(drizzle(database), { migrationsFolder: MIGRATIONS_FOLDER });
+}

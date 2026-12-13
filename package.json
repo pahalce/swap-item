@@ -10,6 +10,8 @@
     "db:generate": "drizzle-kit generate",
     "lint": "vp lint",
     "test": "vp test",
+    "db:migrate:local": "cf d1 migrations apply 79f97450-7cea-4b31-9721-43ca7fb31830 --local",
+    "worktree:setup": "vpx ./scripts/setup-worktree.ts",
     "knip": "knip",
     "knip:production": "knip --production",
     "knip:fix": "knip --fix",
@@ -22,9 +24,11 @@
   "devDependencies": {
     "@cloudflare/oxlint-config": "0.3.0",
     "@cloudflare/vite-plugin": "^2.0.3",
+    "@types/node": "26.6.12",
     "cf": "^1.1.0",
     "drizzle-kit": "^0.31.11",
     "knip": "6.53.0",
+    "miniflare": "5.20261208.1",
     "typescript": "^7.0.2",
     "vite": "catalog:",
     "vite-plus": "catalog:"

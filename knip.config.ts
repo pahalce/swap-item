@@ -3,7 +3,7 @@ import type { KnipConfig } from "knip";
 const config = {
   // The worker entry is reached through cloudflare.config.ts; `!` keeps it in
   // production analysis.
-  entry: ["cloudflare.config.ts!", "src/index.ts!"],
+  entry: ["cloudflare.config.ts!", "src/index.ts!", "scripts/*.ts"],
   // Knip replaces its default issue set when `include` is present, so keep the
   // defaults explicit when adding cycle detection.
   include: [
@@ -23,7 +23,8 @@ const config = {
     "catalogReferences",
     "cycles",
   ],
-  project: ["**/*.{js,cjs,mjs,ts,cts,mts,tsx}!"],
+  // Test helpers only matter outside production analysis.
+  project: ["**/*.{js,cjs,mjs,ts,cts,mts,tsx}!", "!tests/**!"],
   rules: {
     cycles: "warn",
   },
