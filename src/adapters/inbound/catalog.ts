@@ -33,7 +33,8 @@ input{min-width:0;border:0;background:white;padding:6px;width:215px;font-size:14
 .primary{background:#166950;color:white;border-radius:8px;padding:8px 20px;font-weight:bold;font-size:14px}
 .primary:hover{background:#10523e}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
-article,.panel{border-radius:17px;border:1px solid #dee5de;background:white;overflow:hidden;overflow-wrap:anywhere;box-shadow:0 2px 4px #1f452608}
+article,details.panel{margin:0 0 24px;padding:18px 22px}summary{cursor:pointer;color:#166950;font-weight:bold}details form{margin-top:16px}
+.panel{border-radius:17px;border:1px solid #dee5de;background:white;overflow:hidden;overflow-wrap:anywhere;box-shadow:0 2px 4px #1f452608}
 .photo{width:100%;aspect-ratio:3/2;display:grid;place-items:center;background:#edf1ed;color:#607069}
 .photo img{display:block;width:100%;height:100%;object-fit:cover;min-height:0;min-width:0}
 .info{padding:18px 20px 21px}
@@ -140,7 +141,7 @@ function card(item: Item | OwnItem) {
   </article>`;
 }
 
-export function inventoryPage(items: Array<OwnItem>) {
+export function inventoryPage(items: Array<OwnItem>, nonce: string, error = "") {
   const title = "自分の商品";
   return layout(
     title,
@@ -150,6 +151,36 @@ export function inventoryPage(items: Array<OwnItem>) {
           <p>登録商品 ${items.length}件の公開状態と交換条件です。</p>
         </div>
       </div>
+      <details class="panel" ${error || !items.length ? "open" : ""}>
+        <summary>写真から商品を登録</summary>
+        ${error ? html`<p role="alert">${error}</p>` : ""}
+        <form action="/items/upload" method="post" enctype="multipart/form-data">
+          <label
+            >商品写真（JPEG・PNG・WebP）<input
+              required
+              type="file"
+              name="photo"
+              accept="image/jpeg,image/png,image/webp"
+          /></label>
+          <label
+            >タグ（空白区切り、20個まで）<input
+              required
+              name="tags"
+              placeholder="例　本 文庫本 美品"
+              maxlength="1300"
+          /></label>
+          <label>説明（任意）<input name="description" maxlength="1000" /></label>
+          <p>
+            1
+            MBを超える写真は送信前に縮小します。位置情報などを削除してから登録してください。交換条件は登録後にAIで設定できます。
+          </p>
+          <button class="primary">商品を登録</button>
+          <p role="status"></p>
+        </form>
+        <script nonce="${nonce}">
+          ${raw(resizePhoto)};
+        </script>
+      </details>
       ${items.length ? html`<div class="grid">${items.map(card)}</div>` : html`<p>まだ商品がありません。<a href="/guide">使い方ガイド</a>を参考に、AIに商品の登録を依頼してください。</p>`}`,
   );
 }
@@ -195,3 +226,50 @@ export function catalogPage(rows: Array<Item>, query: string, offset: number, li
       </footer>`,
   );
 }
+
+const resizePhoto = `
+const form = document.currentScript.previousElementSibling;
+const input = form.elements.photo;
+const button = form.querySelector("button");
+const statusLine = form.querySelector('[role="status"]');
+form.addEventListener("submit", async event => {
+  const file = input.files[0];
+  if (!file || file.size <= 1000000) return;
+  event.preventDefault();
+  if (button.disabled) return;
+  button.disabled = true;
+  statusLine.textContent = "写真を縮小しています…";
+  try {
+    const bitmap = await createImageBitmap(file);
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, 1440 / Math.max(bitmap.width, bitmap.height));
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d");
+    context.fillStyle = "white";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    for (const quality of [0.85, 0.65, 0.45]) {
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
+      if (input.files[0] !== file) {
+        statusLine.textContent = "写真が変更されました。もう一度登録してください。";
+        return;
+      }
+      if (blob && blob.size <= 1000000) {
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([blob], "photo.jpg", {type: blob.type}));
+        input.files = transfer.files;
+        statusLine.textContent = "";
+        form.requestSubmit();
+        return;
+      }
+    }
+  } catch {
+    // The browser may not support decoding or replacing the selected file.
+  } finally {
+    button.disabled = false;
+  }
+  statusLine.textContent = "縮小できませんでした。1 MB以下の写真を選択してください。";
+});
+`;

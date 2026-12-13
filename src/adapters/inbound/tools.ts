@@ -99,7 +99,7 @@ const operations = [
     "register_item",
     {
       description:
-        "本人の品を登録。本人が提供した公開可能なHTTPS画像URL（photo）が必須。添付だけの場合は画像URLを本人に確認し、架空のURLを使わない。写真や説明から品名・特徴・状態を短い日本語タグに整理し、不明な特徴は推測しない。検索公開時は画像と説明が登録者の一覧に表示される。",
+        "本人の品を登録。本人が提供した公開可能なHTTPS画像URL（photo）が必須。添付だけの場合はWebの「自分の商品」から写真付きで登録できると案内し、架空のURLを使わない。写真や説明から品名・特徴・状態を短い日本語タグに整理し、不明な特徴は推測しない。検索公開時は画像と説明が登録者の一覧に表示される。",
       inputSchema: registerItem,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },

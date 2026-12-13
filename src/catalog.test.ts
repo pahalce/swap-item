@@ -5,7 +5,7 @@ import app from "./index.ts";
 
 const d1 = setupTestD1();
 function request(path: string, cookie = "", method = "GET") {
-  return app.request(path, { method, headers: { cookie } }, { DB: d1.db });
+  return app.request(path, { method, headers: { cookie } }, { DB: d1.db, PHOTOS: d1.photos });
 }
 async function login(key: string, origin = "https://localhost") {
   return app.request(
@@ -15,7 +15,7 @@ async function login(key: string, origin = "https://localhost") {
       headers: { origin },
       body: new URLSearchParams({ key }),
     },
-    { DB: d1.db },
+    { DB: d1.db, PHOTOS: d1.photos },
   );
 }
 async function member() {
@@ -129,7 +129,7 @@ describe("商品の閲覧", () => {
 });
 
 describe("一覧の閲覧セッション", () => {
-  it("接続URLでログインした時、鍵を含まない閲覧専用Cookieが発行されること", async () => {
+  it("接続URLでログインした時、鍵を含まないセッションCookieが発行されること", async () => {
     // Arrange
     const { chatgpt } = await services(d1.db).onboarding.signUp();
 
@@ -206,4 +206,87 @@ describe("一覧の閲覧セッション", () => {
       expect(await response.text()).toContain("ログイン");
     },
   );
+});
+
+function upload(cookie: string, bytes: Uint8Array<ArrayBuffer>) {
+  const body = new FormData();
+  body.set("tags", "本 文庫本");
+  body.set("photo", new Blob([bytes], { type: "image/png" }), "book.png");
+  return app.request(
+    "/items/upload",
+    { method: "POST", headers: { cookie }, body },
+    { DB: d1.db, PHOTOS: d1.photos },
+  );
+}
+
+describe("商品写真のアップロード", () => {
+  const png = Uint8Array.fromBase64(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",
+  );
+  it("写真付きで登録した時、本人だけが非公開の写真を閲覧できること", async () => {
+    // Arrange
+    const owner = await member();
+    const other = await member();
+
+    // Act
+    const response = await upload(owner.cookie, png);
+    const page = await (await request("/items/mine", owner.cookie)).text();
+    const path = page.match(/src="(\/items\/photos\/[^"]+)"/u)?.[1] ?? "/";
+    const photo = await request(path, owner.cookie);
+    const denied = await request(path, other.cookie);
+    const stored = await d1.photos.get(path.slice("/items/photos/".length));
+
+    // Assert
+    expect(response.status).toBe(303);
+    expect(photo.headers.get("content-type")).toBe("image/png");
+    expect(new Uint8Array(await photo.arrayBuffer())).toEqual(png);
+    expect(denied.status).toBe(404);
+    expect(new Uint8Array(await stored!.arrayBuffer())).toEqual(png);
+  });
+  it("登録上限に達した時、R2に写真が残らないこと", async () => {
+    // Arrange
+    const { owner, cookie } = await member();
+    for (let i = 0; i < 20; i++) {
+      await add(owner, String(i));
+    }
+    const before = await d1.photos.list();
+
+    // Act
+    const response = await upload(cookie, png);
+
+    // Assert
+    expect(response.status).toBe(400);
+    expect((await d1.photos.list()).objects.map((o) => o.key)).toEqual(
+      before.objects.map((o) => o.key),
+    );
+  });
+  it("商品を検索公開した時、他の登録者も写真を閲覧できること", async () => {
+    // Arrange
+    const owner = await member();
+    const other = await member();
+    await upload(owner.cookie, png);
+    const actions = await services(d1.db).authenticate(owner.muse);
+    const item = (await actions!.listItems())[0]!;
+    await actions!.setConditions({ itemId: item.id, alternatives: [["時計"]] });
+
+    // Act
+    const photo = await request(item.photo!, other.cookie);
+
+    // Assert
+    expect(photo.status).toBe(200);
+    expect(new Uint8Array(await photo.arrayBuffer())).toEqual(png);
+  });
+  it.each([
+    ["偽装したPNG", new Uint8Array([1, 2])],
+    ["1 MBを超える写真", new Uint8Array(1_000_001)],
+  ] as const)("%sを送信した時、登録を拒否すること", async (_, bytes) => {
+    // Arrange
+    const { cookie } = await member();
+
+    // Act
+    const response = await upload(cookie, bytes);
+
+    // Assert
+    expect(response.status).toBe(400);
+  });
 });

@@ -1,3 +1,6 @@
+import { photoStore, photoPath } from "./edge/photos.ts";
+import { bodyLimit } from "hono/body-limit";
+import { maxPhotoBytes, parseUpload } from "./adapters/inbound/upload.ts";
 import { handleApi, handleMcp, specification } from "./adapters/inbound/tools.ts";
 import {
   guidePage,
@@ -107,6 +110,52 @@ app.on("POST", paths, async (c) => {
   return c.redirect(c.req.path, 303);
 });
 
+app.post(
+  "/items/upload",
+  bodyLimit({
+    maxSize: maxPhotoBytes + 16_384,
+    onError: (c) => c.text("写真は1 MB以下にしてください。", 413),
+  }),
+  async (c) => {
+    const token = getCookie(c, cookieName);
+    const pages = token && (await services(c.env.DB).itemPages(token));
+    if (!pages) {
+      return c.html(loginPage("/items/mine"), 401);
+    }
+    const form = await c.req.raw.formData().catch(() => null);
+    if (!form) {
+      return c.text("フォームを確認してください。", 400);
+    }
+    const parsed = await parseUpload(form);
+    const result = parsed.value
+      ? await photoStore(c.env.PHOTOS).register(parsed.value, pages.register)
+      : parsed;
+    if ("error" in result && result.error) {
+      const nonce = crypto.randomUUID();
+      protect(c, nonce, true);
+      return c.html(inventoryPage(await pages.mine(), nonce, result.error), 400);
+    }
+    return c.redirect("/items/mine", 303);
+  },
+);
+
+app.get("/items/photos/:id", async (c) => {
+  const token = getCookie(c, cookieName);
+  const pages = token && (await services(c.env.DB).itemPages(token));
+  const key = c.req.param("id");
+  if (!pages || !(await pages.canViewPhoto(key, photoPath(key)))) {
+    return c.body(null, 404);
+  }
+  const photo = await photoStore(c.env.PHOTOS).get(key);
+  if (!photo) {
+    return c.body(null, 404);
+  }
+  c.header("Content-Type", photo.httpMetadata?.contentType ?? "application/octet-stream");
+  c.header("X-Content-Type-Options", "nosniff");
+  c.header("Cross-Origin-Resource-Policy", "same-origin");
+  return c.body(photo.body);
+});
+
 app.post("/items/logout", async (c) => {
   const token = getCookie(c, cookieName);
   if (token) {
@@ -123,7 +172,9 @@ app.on("GET", paths, async (c) => {
     return c.html(loginPage(c.req.path));
   }
   if (c.req.path === "/items/mine") {
-    return c.html(inventoryPage(await pages.mine()));
+    const nonce = crypto.randomUUID();
+    protect(c, nonce, true);
+    return c.html(inventoryPage(await pages.mine(), nonce));
   }
   const query = c.req.query("q")?.trim().slice(0, 200) ?? "";
   const offset = Number(c.req.query("offset") ?? 0);
