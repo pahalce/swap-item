@@ -46,3 +46,7 @@ gh release create v0.1.0 --target main --generate-notes
 2. GitHub の Settings → Environments に`staging`と`production`を作り、それぞれ（またはリポジトリのSecretsに）`CLOUDFLARE_API_TOKEN`と`CLOUDFLARE_ACCOUNT_ID`を登録する。
 3. `production` Environment の Deployment branches and tags で、`v*`タグだけを許可する。
 4. Rulesets で`main`を保護し（PR必須、`Check, test, and build`を必須チェック）、`v*`タグの作成と削除を管理者に限定する。
+
+## 商品写真用のR2
+
+初回デプロイ前に、staging は `swap-item-stg-photos`、production は `swap-item-photos` を非公開バケットとして用意する。Worker の `PHOTOS` バインディングは環境ごとの Worker 名から決まる。公開アクセスは有効にしない。ローカル開発ではエミュレーターを使用する。画像用のD1マイグレーションは不要。

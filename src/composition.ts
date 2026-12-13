@@ -1,7 +1,9 @@
+import type { InferOutput } from "valibot";
+import type { registerItem } from "./modules/item/domain.ts";
 import { d1Discovery } from "./adapters/outbound/d1/discovery.ts";
 import { discoveryActions } from "./modules/discovery/application.ts";
 import { createDb } from "./adapters/outbound/d1/client.ts";
-import { browseItems, d1Items } from "./adapters/outbound/d1/items.ts";
+import { browseItems, d1Items, canViewPhoto } from "./adapters/outbound/d1/items.ts";
 import { d1Matching } from "./adapters/outbound/d1/matching.ts";
 import { d1Proposals } from "./adapters/outbound/d1/proposals.ts";
 import {
@@ -54,6 +56,9 @@ export function services(binding: D1Database) {
         return null;
       }
       return {
+        register: (id: string, input: InferOutput<typeof registerItem>) =>
+          itemActions(d1Items(db), () => id, owner, Date.now).register(input),
+        canViewPhoto: (id: string, photo: string) => canViewPhoto(db, owner, id, photo),
         mine: () => d1Items(db).inventory(owner),
         browse: (query: string, offset: number, limit: number) =>
           browseItems(db, query, offset, limit),

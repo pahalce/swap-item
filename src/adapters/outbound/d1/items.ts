@@ -113,3 +113,13 @@ export function browseItems(db: Database, query: string, offset: number, limit: 
     .offset(offset)
     .all();
 }
+
+export async function canViewPhoto(db: Database, owner: string, id: string, photo: string) {
+  const row = await db.$client
+    .prepare(`SELECT 1 FROM items i WHERE i.id=? AND i.photo=? AND
+    (i.owner=? OR (i.exchanged=0 AND i.criteria IS NOT NULL AND i.search_text IS NOT NULL)
+    OR EXISTS (SELECT 1 FROM participants WHERE owner=? AND receive=i.id)) LIMIT 1`)
+    .bind(id, photo, owner, owner)
+    .first();
+  return row !== null;
+}

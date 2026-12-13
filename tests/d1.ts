@@ -10,8 +10,13 @@ const MIGRATIONS_FOLDER = "./migrations";
  * テストファイルごとにインメモリのD1（Miniflare）を起動し、各テストの前に空のスキーマへ戻す。
  * 永続化しないため、worktreeやテストworkerの間で状態を共有しない。
  */
-export function setupTestD1(): { readonly db: D1Database; readonly client: Database } {
+export function setupTestD1(): {
+  readonly photos: Awaited<ReturnType<Miniflare["getR2Bucket"]>>;
+  readonly db: D1Database;
+  readonly client: Database;
+} {
   let miniflare: Miniflare | undefined;
+  let photos: Awaited<ReturnType<Miniflare["getR2Bucket"]>> | undefined;
   let database: D1Database | undefined;
 
   beforeAll(async () => {
@@ -20,9 +25,11 @@ export function setupTestD1(): { readonly db: D1Database; readonly client: Datab
         modules: true,
         script: "export default { fetch: () => new Response(null, { status: 404 }) };",
         compatibilityDate: "2026-12-08",
+        r2Buckets: ["PHOTOS"],
         d1Databases: { DB: "test" },
       }),
     );
+    photos = await miniflare.getR2Bucket("PHOTOS");
     database = await miniflare.getD1Database("DB");
   });
 
@@ -38,6 +45,12 @@ export function setupTestD1(): { readonly db: D1Database; readonly client: Datab
   });
 
   return {
+    get photos() {
+      if (!photos) {
+        throw new Error("R2 has not started");
+      }
+      return photos;
+    },
     get client() {
       return createDb(this.db);
     },

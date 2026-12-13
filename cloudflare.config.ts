@@ -13,7 +13,10 @@ export default defineConfig(({ mode }) => {
       compatibilityDate: "2026-12-08",
       entrypoint,
       triggers: [triggers.scheduled({ schedule: "*/15 * * * *" })],
-      env: { DB: bindings.d1(environment.database) },
+      env: {
+        DB: bindings.d1(environment.database),
+        PHOTOS: bindings.r2({ name: environment.workerName + "-photos" }),
+      },
     },
   };
 });
