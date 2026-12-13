@@ -4,14 +4,16 @@ on:
   pull_request:
     branches:
       - main
-      - develop
+  # デプロイ前の検証として deploy-staging.yml と deploy-production.yml からも呼ばれる。
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # 古いコミットの PR 検証だけを止め、デプロイ前の検証は止めない。
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify:
