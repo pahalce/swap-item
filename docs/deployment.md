@@ -12,6 +12,10 @@
 - staging: <https://swap-item-stg.peaceee-programming.workers.dev/health>
 - production: <https://swap-item.peaceee-programming.workers.dev/health>
 
+## stagingの検証用データ
+
+交換提案を試すためのダミーの交換相手の品は、Actions の「Seed staging」（`.github/workflows/seed-staging.yml`）を Run workflow で手動実行して投入する。内容は`scripts/seed.ts`にあり、再実行するとダミーの品を元に戻し、それらを含む未回答の提案を無効にする。デプロイのたびには実行しない。
+
 ## 本番へのリリース
 
 stagingで動作を確認したら、`main`のコミットにタグを打つ。
