@@ -1,52 +1,75 @@
 import type { Database } from "./client.ts";
-import { array, parse } from "valibot";
+import { array, object, parse } from "valibot";
 
 import { eq, and, sql, isNotNull } from "drizzle-orm";
 import { items } from "./schema.ts";
-import { inventoryItem, maxActiveItems, searchText } from "../../../modules/item/domain.ts";
+import {
+  inventoryItem,
+  itemView,
+  maxActiveItems,
+  searchText,
+  tags,
+} from "../../../modules/item/domain.ts";
 import type { ItemRepository } from "../../../modules/item/ports.ts";
-export function d1Items(
-  db: Database,
-  capture?: { digest: string; approval: string },
-): ItemRepository {
+import type { OwnerId } from "../../../modules/shared/domain.ts";
+
+// The table keeps a status as three columns: `exchanged`, a nullable `criteria`,
+// and `search_text`, which is filled only while the item is shown in search.
+function status(row: { exchanged: boolean; criteria: unknown; searchable: boolean }) {
+  if (row.exchanged) {
+    return "exchanged";
+  }
+  if (row.criteria === null) {
+    return "draft";
+  }
+  return row.searchable ? "listed" : "private";
+}
+
+export function d1Items(db: Database): ItemRepository {
   return {
-    async add(item) {
+    async add(item, gate) {
       const insert = db.$client
         .prepare(`INSERT INTO items(id,owner,title,description,preference,photo,video,tags,criteria,search_text,created_at)
       SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM items WHERE owner=? AND exchanged=0)<?
-      ${capture ? "AND EXISTS (SELECT 1 FROM captures c JOIN invitations i ON c.invitation=i.digest JOIN pending_videos v ON v.capture=c.digest WHERE c.digest=? AND i.owner=? AND c.expires_at>? AND v.approval=? AND v.id=?)" : ""}`)
+      ${gate ? "AND EXISTS (SELECT 1 FROM captures c JOIN invitations i ON c.invitation=i.digest JOIN pending_videos v ON v.capture=c.digest WHERE c.digest=? AND i.owner=? AND c.expires_at>? AND v.approval=? AND v.id=?)" : ""}`)
         .bind(
           item.id,
           item.owner,
-          item.title ?? null,
+          item.title,
           item.description,
-          item.preference ?? null,
+          item.preference,
           item.photo,
-          item.video ?? null,
+          item.video,
           JSON.stringify(item.tags),
-          item.criteria && JSON.stringify(item.criteria),
-          item.searchText,
+          item.status === "draft" ? null : JSON.stringify(item.criteria),
+          item.status === "listed" ? searchText(item.description, item.tags, item.title) : null,
           item.createdAt,
           item.owner,
           maxActiveItems,
-          ...(capture
-            ? [capture.digest, item.owner, item.createdAt, capture.approval, item.id]
-            : []),
+          ...(gate ? [gate.capture, item.owner, item.createdAt, gate.approval, item.id] : []),
         );
-      if (!capture) {
-        return (await insert.run()).meta.changes === 1;
+      if (!gate) {
+        return (await insert.run()).meta.changes === 1 ? "added" : "limit_reached";
       }
       // Consume the link only if this same transaction created its item.
       const [result] = await db.$client.batch([
         insert,
         db.$client
           .prepare("DELETE FROM captures WHERE digest=? AND changes()=1")
-          .bind(capture.digest),
+          .bind(gate.capture),
         db.$client
           .prepare("DELETE FROM pending_videos WHERE capture=? AND changes()=1")
-          .bind(capture.digest),
+          .bind(gate.capture),
       ]);
-      return result?.meta.changes === 1;
+      if (result?.meta.changes === 1) {
+        return "added";
+      }
+      // The insert has two conditions; read which one most likely refused it.
+      const held = await db.$client
+        .prepare("SELECT count(*) AS held FROM items WHERE owner=? AND exchanged=0")
+        .bind(item.owner)
+        .first<number>("held");
+      return (held ?? 0) >= maxActiveItems ? "limit_reached" : "gate_closed";
     },
     async inventory(owner) {
       const rows = await db
@@ -66,7 +89,13 @@ export function d1Items(
         .where(eq(items.owner, owner))
         .orderBy(items.createdAt, items.id)
         .all();
-      return parse(array(inventoryItem), rows);
+      return parse(
+        array(inventoryItem),
+        rows.map(({ exchanged, searchable, ...row }) => ({
+          ...row,
+          status: status({ exchanged, searchable, criteria: row.criteria }),
+        })),
+      );
     },
     async setCriteria(owner, id, criteria, searchable) {
       const current = await db
@@ -81,7 +110,7 @@ export function d1Items(
       if (!current) {
         return false;
       }
-      const text = searchText(current.description, current.tags, current.title);
+      const text = searchText(current.description, parse(tags, current.tags), current.title);
       const encoded = JSON.stringify(criteria);
       // Decide visibility under the write lock so a concurrent opt-out cannot be undone by an edit.
       const [updated] = await db.$client.batch([
@@ -167,8 +196,8 @@ export function d1Items(
 
 // The web catalog includes the viewer's public items and their photos.
 // Keep the MCP search response limited to id, description and tags.
-export function browseItems(db: Database, query: string, offset: number, limit: number) {
-  return db
+export async function browseItems(db: Database, query: string, offset: number, limit: number) {
+  const rows = await db
     .select({
       id: items.id,
       title: items.title,
@@ -192,9 +221,10 @@ export function browseItems(db: Database, query: string, offset: number, limit: 
     .limit(limit + 1)
     .offset(offset)
     .all();
+  return parse(array(object({ ...itemView.entries, tags })), rows);
 }
 
-export async function canViewPhoto(db: Database, owner: string, id: string, photo: string) {
+export async function canViewPhoto(db: Database, owner: OwnerId, id: string, photo: string) {
   const row = await db.$client
     .prepare(`SELECT 1 FROM items i WHERE i.id=? AND i.photo=? AND
     (i.owner=? OR (i.exchanged=0 AND i.criteria IS NOT NULL AND i.search_text IS NOT NULL)
@@ -204,7 +234,7 @@ export async function canViewPhoto(db: Database, owner: string, id: string, phot
   return row !== null;
 }
 
-export async function canViewVideo(db: Database, owner: string, id: string, path: string) {
+export async function canViewVideo(db: Database, owner: OwnerId, id: string, path: string) {
   const row = await db.$client
     .prepare(`SELECT 1 FROM items i WHERE i.id=? AND i.video=? AND
     (i.owner=? OR (i.exchanged=0 AND i.criteria IS NOT NULL AND i.search_text IS NOT NULL)

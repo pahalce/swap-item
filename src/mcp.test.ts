@@ -1,4 +1,4 @@
-import { finishVideo, postVideo } from "../tests/video.ts";
+import { api, finishVideo, postVideo } from "../tests/video.ts";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vite-plus/test";
 import {
   array,
@@ -959,6 +959,87 @@ describe("チャットでの動画解析", () => {
       { ...videoAnalysis, photo: null, preference: "洗濯機がほしい", criteria: [["洗濯機"]] },
     ]);
   });
+});
+
+const env = () => ({ DB: d1.db, PHOTOS: d1.photos });
+async function message(operation: string, input: object) {
+  const response = await api(env(), "a".repeat(64), operation, input);
+  return { status: response.status, message: parse(string(), await response.json()) };
+}
+
+describe("操作できない理由の案内", () => {
+  it("撮影前に元動画を求めた時、撮影の確定を促す理由を返すこと", async () => {
+    // Arrange
+    const { captureId } = parse(object({ captureId: string() }), await call("a", "prepare_item"));
+
+    // Act
+    const result = await message("get_capture_video", { captureId });
+
+    // Assert
+    expect(result).toEqual({ status: 400, message: expect.stringContaining("撮影がまだ確定") });
+  });
+
+  it("撮影した動画を取得する前に登録案を出した時、動画の確認を促す理由を返すこと", async () => {
+    // Arrange
+    const { captureId, captureUrl } = parse(
+      object({ captureId: string(), captureUrl: string() }),
+      await call("a", "prepare_item"),
+    );
+    await postVideo(env(), captureUrl);
+
+    // Act
+    const result = await message("review_item", { captureId, videoAnalysis: book });
+
+    // Assert
+    expect(result).toEqual({ status: 400, message: expect.stringContaining("get_capture_video") });
+  });
+
+  it("交換済みの品の条件を変更した時、存在しない品とは別の理由を返すこと", async () => {
+    // Arrange
+    const mine = await list("a", "本", "時計");
+    await list("b", "時計", "本");
+    await services(d1.db).findExchanges();
+    await vote("a", await proposal("a"));
+    await vote("b", await proposal("b"));
+    const terms = { alternatives: [["靴"]] };
+
+    // Act
+    const exchanged = await message("set_conditions", { itemId: mine, ...terms });
+    const unknown = await message("set_conditions", { itemId: crypto.randomUUID(), ...terms });
+
+    // Assert
+    expect(exchanged.message).toContain("交換済み");
+    expect(unknown.message).toContain("見つかりません");
+  });
+
+  it("回答済みの提案にもう一度回答した時、回答済みで変更できない理由を返すこと", async () => {
+    // Arrange
+    await list("a", "本", "時計");
+    await list("b", "時計", "本");
+    await services(d1.db).findExchanges();
+    const proposalId = await proposal("a");
+    await vote("a", proposalId);
+
+    // Act
+    const result = await message("respond_to_proposal", { proposalId, decision: "decline" });
+
+    // Assert
+    expect(result).toEqual({ status: 400, message: expect.stringContaining("回答済み") });
+  });
+});
+
+it("一致したタグを保存する前に作られた提案がある時、当時の理由をそのまま表示すること", async () => {
+  // Arrange
+  await list("a", "本", "時計");
+  await list("b", "時計", "本");
+  await services(d1.db).findExchanges();
+  await d1.db.prepare("UPDATE participants SET matched_tags=NULL, reason='以前の形式の理由'").run();
+
+  // Act
+  const offers = await call("a", "list_proposals");
+
+  // Assert
+  expect(offers).toMatchObject([{ reason: "以前の形式の理由" }]);
 });
 
 it("定期報告を準備した時、指定時刻と読み取り専用の依頼内容を返しクライアントでの予約前と分かること", async () => {

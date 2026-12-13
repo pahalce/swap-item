@@ -1,8 +1,10 @@
+import type { Digest, OwnerId } from "../shared/domain.ts";
+
 export type OnboardingStore = {
-  pending: (digest: string, now: number) => Promise<boolean>;
+  pending: (digest: Digest, now: number) => Promise<boolean>;
   // Consume the invitation and register the key digests for its owner atomically.
   // Return the owner, or null when the invitation is unknown, expired or already used.
-  redeem: (digest: string, keyDigests: Array<string>, now: number) => Promise<string | null>;
+  redeem: (digest: Digest, keyDigests: Array<Digest>, now: number) => Promise<OwnerId | null>;
   // Register the key digests for a new owner.
-  register: (owner: string, keyDigests: Array<string>) => Promise<void>;
+  register: (owner: OwnerId, keyDigests: Array<Digest>) => Promise<void>;
 };

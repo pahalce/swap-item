@@ -1,29 +1,30 @@
-import type { InferOutput } from "valibot";
-import type { inventoryItem, Listing } from "./domain.ts";
+import type { CaptureGate } from "../capture/domain.ts";
+import type { OwnerId } from "../shared/domain.ts";
+import type { ActiveItem, Criteria, Item, ItemId } from "./domain.ts";
 
-type Item = InferOutput<typeof inventoryItem>;
 export type ItemRepository = {
+  // Insert unless the owner already holds maxActiveItems unexchanged items.
+  // With a gate, insert only while that capture's approval is current, and consume
+  // the capture in the same transaction; "gate_closed" means it no longer was.
   add: (
-    item: Omit<Item, "exchanged" | "searchable"> & {
-      owner: string;
-      searchText: string | null;
-      createdAt: number;
-    },
-  ) => Promise<boolean>;
-  inventory: (owner: string) => Promise<Array<Item>>;
+    item: ActiveItem & { owner: OwnerId; createdAt: number },
+    gate?: CaptureGate,
+  ) => Promise<"added" | "limit_reached" | "gate_closed">;
+  inventory: (owner: OwnerId) => Promise<Array<Item>>;
   // Changing criteria also invalidates pending proposals in the same transaction.
+  // False when the item is not the owner's or is already exchanged.
   setCriteria: (
-    owner: string,
-    id: string,
-    criteria: Listing["criteria"],
+    owner: OwnerId,
+    id: ItemId,
+    criteria: Criteria,
     searchable?: boolean,
   ) => Promise<boolean>;
   // For each alternative, whether another owner's published, unexchanged item has all its tags.
-  offered: (owner: string, criteria: Listing["criteria"]) => Promise<Array<boolean>>;
+  offered: (owner: OwnerId, criteria: Criteria) => Promise<Array<boolean>>;
   // Deletes the owner's unexchanged item, every proposal it appears in and its interests,
   // atomically. Returns the removed item's media references, or null if nothing was removed.
   remove: (
-    owner: string,
-    id: string,
-  ) => Promise<{ photo: string | null; video?: string | null } | null>;
+    owner: OwnerId,
+    id: ItemId,
+  ) => Promise<{ photo: string | null; video: string | null } | null>;
 };

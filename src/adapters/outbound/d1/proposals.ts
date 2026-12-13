@@ -4,11 +4,19 @@ import { array, parse } from "valibot";
 import { offer, participant } from "../../../modules/exchange/domain.ts";
 import type { ProposalRepository } from "../../../modules/exchange/ports.ts";
 
+type Row = {
+  give: string;
+  receive: string;
+  reason: string;
+  matched_tags: string | null;
+  interest_id: string | null;
+};
+
 export function d1Proposals(db: Database): ProposalRepository {
   return {
     async offers(owner, recommendationsOnly = false) {
       const { results } = await db.$client
-        .prepare(`SELECT p.id,p.status,m.decision,m.reason,
+        .prepare(`SELECT p.id,p.status,m.decision,m.reason,m.matched_tags,m.interest_id,
     (SELECT count(*) FROM participants WHERE proposal=p.id) AS size,
     json_object('id',g.id,'title',g.title,'description',g.description,'photo',g.photo,'video',g.video) give,
     json_object('id',r.id,'title',r.title,'description',r.description,'photo',r.photo,'video',r.video,'tags',json(r.tags)) receive
@@ -17,10 +25,16 @@ export function d1Proposals(db: Database): ProposalRepository {
     WHERE m.owner=? AND (?=0 OR (p.status='pending' AND m.decision IS NULL))
     ORDER BY p.created_at DESC,p.id LIMIT ?`)
         .bind(owner, Number(recommendationsOnly), recommendationsOnly ? 3 : -1)
-        .all<{ give: string; receive: string }>();
-      return results.map((row) =>
+        .all<Row>();
+      return results.map(({ reason, matched_tags, interest_id, ...row }) =>
         parse(offer, {
           ...row,
+          matched:
+            interest_id !== null
+              ? { kind: "interest" }
+              : matched_tags === null
+                ? { kind: "legacy", text: reason }
+                : { kind: "criteria", tags: JSON.parse(matched_tags) as unknown },
           give: JSON.parse(row.give) as unknown,
           receive: JSON.parse(row.receive) as unknown,
         }),

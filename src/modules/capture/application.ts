@@ -1,0 +1,106 @@
+import { parse } from "valibot";
+import { itemId } from "../item/domain.ts";
+import type { ItemId } from "../item/domain.ts";
+import { err, ok } from "../shared/domain.ts";
+import type { Digest, Result } from "../shared/domain.ts";
+import {
+  acceptVideo,
+  approvedDraft,
+  captureLifetimeMs,
+  reviewDraft,
+  uploadedVideo,
+  videoAccessLifetimeMs,
+} from "./domain.ts";
+import type { CaptureGate, Draft } from "./domain.ts";
+import type { CaptureStore } from "./ports.ts";
+
+export function captureActions(
+  store: CaptureStore,
+  hash: (text: string) => Promise<Digest>,
+  generateKey: () => string,
+  now: () => number,
+  discardVideos?: (ids: Array<ItemId>) => Promise<void>,
+) {
+  return {
+    // The capture page is opened by whoever holds the link, without a key.
+    async upload(token: string) {
+      const id = await hash(token);
+      const accepted = acceptVideo(await store.find(id, now()));
+      return accepted.ok
+        ? ok({ attach: (videoId: string) => store.attach(id, parse(itemId, videoId), now()) })
+        : accepted;
+    },
+    async analysisVideo(token: string) {
+      const access = await hash(token);
+      const id = await store.resolve(access, now());
+      return id ? { id, markViewed: () => store.markViewed(access) } : null;
+    },
+    async cleanup() {
+      await store.expire(now());
+      if (!discardVideos) {
+        return;
+      }
+      const abandoned = await store.abandoned(100);
+      if (abandoned.length) {
+        await discardVideos(abandoned.map((video) => video.videoId));
+        await store.forget(abandoned.map((video) => video.capture));
+      }
+    },
+    // Operations of the connection that started the capture.
+    forKey<T, E>(
+      key: Digest,
+      register: (draft: Draft, source: { id: ItemId; gate: CaptureGate }) => Promise<Result<T, E>>,
+    ) {
+      return {
+        async prepare() {
+          const token = generateKey();
+          const captureId = await hash(token);
+          const expiresAt = now() + captureLifetimeMs;
+          await store.create({ id: captureId, key, expiresAt });
+          return { token, captureId, expiresAt };
+        },
+        async video(captureId: Digest) {
+          const uploaded = uploadedVideo(await store.find(captureId, now(), key));
+          if (!uploaded.ok) {
+            return uploaded;
+          }
+          const token = generateKey();
+          const granted = await store.grant({
+            capture: captureId,
+            key,
+            access: await hash(token),
+            validUntil: now() + videoAccessLifetimeMs,
+            now: now(),
+          });
+          return granted ? ok(token) : err("capture_unavailable");
+        },
+        async review(captureId: Digest, input: Draft) {
+          const draft = reviewDraft(await store.find(captureId, now(), key), input);
+          if (!draft.ok) {
+            return draft;
+          }
+          const confirmationId = generateKey();
+          const saved = await store.saveReview({
+            capture: captureId,
+            key,
+            draft: draft.value,
+            approval: await hash(confirmationId),
+            now: now(),
+          });
+          return saved ? ok({ confirmationId, draft: draft.value }) : err("capture_unavailable");
+        },
+        async confirm(captureId: Digest, confirmationId: string) {
+          const approval = await hash(confirmationId);
+          const approved = approvedDraft(await store.find(captureId, now(), key), approval);
+          if (!approved.ok) {
+            return approved;
+          }
+          return register(approved.value.draft, {
+            id: approved.value.videoId,
+            gate: { capture: captureId, approval },
+          });
+        },
+      };
+    },
+  };
+}

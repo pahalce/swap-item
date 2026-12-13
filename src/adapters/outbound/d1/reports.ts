@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import type { OwnerId } from "../../../modules/shared/domain.ts";
 import type { Database } from "./client.ts";
 import { matchingReports } from "./schema.ts";
 
@@ -21,7 +22,7 @@ export async function publishReports(db: Database, now: number) {
   ]);
 }
 
-export async function latestReport(db: Database, owner: string) {
+export async function latestReport(db: Database, owner: OwnerId) {
   const row = await db.select().from(matchingReports).where(eq(matchingReports.owner, owner)).get();
   if (!row) {
     return null;

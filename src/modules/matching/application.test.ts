@@ -1,17 +1,23 @@
+import { array, number, object, parse } from "valibot";
 import { expect, it } from "vite-plus/test";
+import { proposalId } from "../exchange/domain.ts";
+import { listing } from "../item/domain.ts";
 import { createSearch } from "./application.ts";
 import type { Position } from "./domain.ts";
 import type { MatchingRepository } from "./ports.ts";
 
 function fixture(count: number) {
-  const items = Array.from({ length: count }, (_, i) => ({
-    id: String(i),
-    owner: String(i),
-    revision: 1,
-    pending: 0,
-    tags: ["本"],
-    criteria: [["本"]],
-  }));
+  const items = parse(
+    array(object({ ...listing.entries, pending: number() })),
+    Array.from({ length: count }, (_, i) => ({
+      id: String(i),
+      owner: String(i),
+      revision: 1,
+      pending: 0,
+      tags: ["本"],
+      criteria: [["本"]],
+    })),
+  );
   const saved: Array<string> = [];
   let cursor: Position | null = null;
   const repository: MatchingRepository = {
@@ -27,7 +33,7 @@ function fixture(count: number) {
   };
   return { repository, saved };
 }
-const hash = async (signature: string) => signature;
+const hash = async (signature: string) => parse(proposalId, signature);
 const now = () => 1;
 
 it("保存直前に候補が無効になった時、新規提案の上限まで次の候補を保存すること", async () => {

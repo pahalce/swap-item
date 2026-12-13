@@ -3,7 +3,7 @@
 import { execFileSync } from "node:child_process";
 
 import { ENVIRONMENTS } from "../environments.ts";
-import { normalize, normalizeCriteria } from "../src/modules/item/domain.ts";
+import { normalize, toCriteria } from "../src/modules/item/domain.ts";
 import { withLocalDatabase } from "./local-db.ts";
 
 const stagingDatabaseId = ENVIRONMENTS.staging.database.id;
@@ -88,6 +88,10 @@ const statements: Array<Statement> = [
   },
   ...seeds.map((seed) => {
     const tags = normalize(seed.tags);
+    const criteria = toCriteria(seed.criteria);
+    if (!criteria.ok) {
+      throw new Error(`${seed.id}: ${criteria.error}`);
+    }
     const searchText = [seed.description, ...tags].join(" ").normalize("NFKC").toLowerCase();
     // revisionを上げ、同じ循環でも次の探索で改めて提案されるようにする。
     return {
@@ -101,7 +105,7 @@ const statements: Array<Statement> = [
         seed.description,
         target === "--local" ? seed.photo : new URL(seed.photo, ENVIRONMENTS.staging.origin).href,
         JSON.stringify(tags),
-        JSON.stringify(normalizeCriteria(seed.criteria)),
+        JSON.stringify(criteria.value),
         searchText,
       ],
     };

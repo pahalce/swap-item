@@ -46,7 +46,13 @@ export function d1Matching(db: Database): MatchingRepository {
         .onConflictDoUpdate({ target: searchProgress.id, set: { cursor } });
     },
     async propose(id, createdAt, members) {
-      const data = JSON.stringify(members);
+      const data = JSON.stringify(
+        members.map(({ matched, ...member }) => ({
+          ...member,
+          interestId: matched.kind === "interest" ? matched.interestId : null,
+          tags: matched.kind === "criteria" ? JSON.stringify(matched.tags) : null,
+        })),
+      );
       // Recheck every revision and pending count inside the write transaction.
       const [insert] = await db.$client.batch([
         db.$client
@@ -59,8 +65,8 @@ export function d1Matching(db: Database): MatchingRepository {
           ON CONFLICT(id) DO NOTHING`)
           .bind(id, createdAt, data, maxPendingPerItem, members.length),
         db.$client
-          .prepare(`INSERT INTO participants(proposal,owner,give,receive,reason,interest_id)
-          SELECT ?,value->>'owner',value->>'give',value->>'receive',value->>'reason',value->>'interestId'
+          .prepare(`INSERT INTO participants(proposal,owner,give,receive,reason,matched_tags,interest_id)
+          SELECT ?,value->>'owner',value->>'give',value->>'receive','',value->>'tags',value->>'interestId'
           FROM json_each(?) WHERE changes()=1`)
           .bind(id, data),
       ]);

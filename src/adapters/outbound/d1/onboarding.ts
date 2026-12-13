@@ -1,3 +1,5 @@
+import { parse } from "valibot";
+import { ownerId } from "../../../modules/shared/domain.ts";
 import type { Database } from "./client.ts";
 import type { OnboardingStore } from "../../../modules/onboarding/ports.ts";
 
@@ -23,7 +25,8 @@ export function d1Onboarding(db: Database): OnboardingStore {
         ),
         db.$client.prepare("DELETE FROM onboardings WHERE digest=?").bind(digest),
       ]);
-      return results[0]?.results[0]?.owner ?? null;
+      const owner = results[0]?.results[0]?.owner;
+      return owner === undefined ? null : parse(ownerId, owner);
     },
     async register(owner, keyDigests) {
       await db.$client.batch(
