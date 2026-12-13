@@ -17,19 +17,20 @@ export function itemActions(
   newId: () => string,
   owner: string,
   now: () => number,
-  discardPhoto: (photo: string) => Promise<void> = async () => {},
+  discardMedia: (photo: string) => Promise<void> = async () => {},
 ) {
   const warn = async (criteria: Parameters<typeof conditionWarnings>[0] | null) =>
     criteria ? conditionWarnings(criteria, await repository.offered(owner, criteria)) : {};
   return {
-    async register({
-      description,
-      preference,
-      photo,
-      tags,
-      alternatives,
-      searchable,
-    }: InferOutput<typeof registerItem>) {
+    async register(
+      {
+        videoAnalysis: { title, description, tags },
+        preference,
+        alternatives,
+        searchable,
+      }: InferOutput<typeof registerItem>,
+      video: string,
+    ) {
       if (searchable !== undefined && !alternatives) {
         return { error: "検索への公開を指定するには交換条件(alternatives)も指定してください" };
       }
@@ -43,9 +44,11 @@ export function itemActions(
       }
       const item = {
         id: newId(),
-        description: description?.trim() ?? null,
+        title: title.trim(),
+        description: description.trim(),
         preference: preference?.trim() ?? null,
-        photo,
+        photo: null,
+        video,
         tags: normalizedTags,
         criteria,
       };
@@ -54,7 +57,7 @@ export function itemActions(
       const added = await repository.add({
         ...item,
         owner,
-        searchText: listed ? searchText(item.description, item.tags) : null,
+        searchText: listed ? searchText(item.description, item.tags, item.title) : null,
         createdAt: now(),
       });
       if (!added) {
@@ -85,7 +88,10 @@ export function itemActions(
         return { error: "削除できる品がありません。本人の未交換の品のIDを指定してください" };
       }
       if (removed.photo) {
-        await discardPhoto(removed.photo);
+        await discardMedia(removed.photo);
+      }
+      if (removed.video) {
+        await discardMedia(removed.video);
       }
       return { id: itemId, removed: true };
     },

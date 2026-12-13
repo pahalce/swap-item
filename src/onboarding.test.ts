@@ -1,3 +1,5 @@
+import { finishVideo } from "../tests/video.ts";
+
 import { describe, expect, it } from "vite-plus/test";
 
 import { setupTestD1 } from "../tests/d1.ts";
@@ -53,6 +55,12 @@ function callTool(path: string, headers: Record<string, string>, name: string, a
   );
 }
 
+async function registerBook(path: string) {
+  await finishVideo({ DB: d1.db, PHOTOS: d1.photos }, path.split("/").at(-1)!, {
+    videoAnalysis: { title: "文庫本", description: "青い表紙", tags: ["本"] },
+  });
+}
+
 async function keyCount() {
   return d1.db.prepare("SELECT count(*) AS n FROM invitations").first<number>("n");
 }
@@ -79,11 +87,7 @@ describe("招待リンクからのオンボーディング", () => {
     expect(museUrl.pathname).toBe("/mcp");
     expect(page).toContain(`${ORIGIN}/openapi.json`);
     expect(page).toContain("owner-a");
-    await callTool(chatgpt.pathname, {}, "register_item", {
-      description: "文庫本",
-      photo: "https://example.org/book.jpg",
-      tags: ["本"],
-    });
+    await registerBook(chatgpt.pathname);
     const listed = await callTool("/mcp", { Authorization: `Bearer ${museKey}` }, "list_items");
     expect(JSON.stringify(await listed.json())).toContain("文庫本");
   });
@@ -210,11 +214,7 @@ describe("招待なしで利用を始める", () => {
     expect(response.status).toBe(200);
     const page = await response.text();
     const chatgpt = new URL(copied(page, "chatgpt"));
-    await callTool(chatgpt.pathname, {}, "register_item", {
-      description: "文庫本",
-      photo: "https://example.org/book.jpg",
-      tags: ["本"],
-    });
+    await registerBook(chatgpt.pathname);
     const listed = await callTool(
       "/mcp",
       { Authorization: `Bearer ${copied(page, "muse-key")}` },
@@ -226,11 +226,7 @@ describe("招待なしで利用を始める", () => {
   it("2回利用を始めた時、それぞれ別の利用者として登録されること", async () => {
     // Arrange
     const first = await (await start()).text();
-    await callTool(new URL(copied(first, "chatgpt")).pathname, {}, "register_item", {
-      description: "文庫本",
-      photo: "https://example.org/book.jpg",
-      tags: ["本"],
-    });
+    await registerBook(new URL(copied(first, "chatgpt")).pathname);
 
     // Act
     const second = await (await start()).text();

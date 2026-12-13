@@ -6,7 +6,6 @@ export type ItemRepository = {
   add: (
     item: Omit<Item, "exchanged" | "searchable"> & {
       owner: string;
-      photo: string;
       searchText: string | null;
       createdAt: number;
     },
@@ -22,6 +21,9 @@ export type ItemRepository = {
   // For each alternative, whether another owner's published, unexchanged item has all its tags.
   offered: (owner: string, criteria: Listing["criteria"]) => Promise<Array<boolean>>;
   // Deletes the owner's unexchanged item, every proposal it appears in and its interests,
-  // atomically. Returns the removed item's photo reference, or null if nothing was removed.
-  remove: (owner: string, id: string) => Promise<{ photo: string | null } | null>;
+  // atomically. Returns the removed item's media references, or null if nothing was removed.
+  remove: (
+    owner: string,
+    id: string,
+  ) => Promise<{ photo: string | null; video?: string | null } | null>;
 };

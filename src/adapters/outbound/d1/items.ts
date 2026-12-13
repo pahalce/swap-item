@@ -5,26 +5,33 @@ import { eq, and, sql, isNotNull } from "drizzle-orm";
 import { items } from "./schema.ts";
 import { inventoryItem, maxActiveItems, searchText } from "../../../modules/item/domain.ts";
 import type { ItemRepository } from "../../../modules/item/ports.ts";
-export function d1Items(db: Database, capture?: string): ItemRepository {
+export function d1Items(
+  db: Database,
+  capture?: { digest: string; approval: string },
+): ItemRepository {
   return {
     async add(item) {
       const insert = db.$client
-        .prepare(`INSERT INTO items(id,owner,description,preference,photo,tags,criteria,search_text,created_at)
-      SELECT ?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM items WHERE owner=? AND exchanged=0)<?
-      ${capture ? "AND EXISTS (SELECT 1 FROM captures c JOIN invitations i ON c.invitation=i.digest WHERE c.digest=? AND i.owner=? AND c.expires_at>?)" : ""}`)
+        .prepare(`INSERT INTO items(id,owner,title,description,preference,photo,video,tags,criteria,search_text,created_at)
+      SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM items WHERE owner=? AND exchanged=0)<?
+      ${capture ? "AND EXISTS (SELECT 1 FROM captures c JOIN invitations i ON c.invitation=i.digest JOIN pending_videos v ON v.capture=c.digest WHERE c.digest=? AND i.owner=? AND c.expires_at>? AND v.approval=? AND v.id=?)" : ""}`)
         .bind(
           item.id,
           item.owner,
+          item.title ?? null,
           item.description,
           item.preference ?? null,
           item.photo,
+          item.video ?? null,
           JSON.stringify(item.tags),
           item.criteria && JSON.stringify(item.criteria),
           item.searchText,
           item.createdAt,
           item.owner,
           maxActiveItems,
-          ...(capture ? [capture, item.owner, item.createdAt] : []),
+          ...(capture
+            ? [capture.digest, item.owner, item.createdAt, capture.approval, item.id]
+            : []),
         );
       if (!capture) {
         return (await insert.run()).meta.changes === 1;
@@ -32,7 +39,12 @@ export function d1Items(db: Database, capture?: string): ItemRepository {
       // Consume the link only if this same transaction created its item.
       const [result] = await db.$client.batch([
         insert,
-        db.$client.prepare("DELETE FROM captures WHERE digest=? AND changes()=1").bind(capture),
+        db.$client
+          .prepare("DELETE FROM captures WHERE digest=? AND changes()=1")
+          .bind(capture.digest),
+        db.$client
+          .prepare("DELETE FROM pending_videos WHERE capture=? AND changes()=1")
+          .bind(capture.digest),
       ]);
       return result?.meta.changes === 1;
     },
@@ -40,9 +52,11 @@ export function d1Items(db: Database, capture?: string): ItemRepository {
       const rows = await db
         .select({
           id: items.id,
+          title: items.title,
           description: items.description,
           preference: items.preference,
           photo: items.photo,
+          video: items.video,
           tags: items.tags,
           criteria: items.criteria,
           exchanged: items.exchanged,
@@ -57,6 +71,7 @@ export function d1Items(db: Database, capture?: string): ItemRepository {
     async setCriteria(owner, id, criteria, searchable) {
       const current = await db
         .select({
+          title: items.title,
           description: items.description,
           tags: items.tags,
         })
@@ -66,7 +81,7 @@ export function d1Items(db: Database, capture?: string): ItemRepository {
       if (!current) {
         return false;
       }
-      const text = searchText(current.description, current.tags);
+      const text = searchText(current.description, current.tags, current.title);
       const encoded = JSON.stringify(criteria);
       // Decide visibility under the write lock so a concurrent opt-out cannot be undone by an edit.
       const [updated] = await db.$client.batch([
@@ -108,11 +123,11 @@ export function d1Items(db: Database, capture?: string): ItemRepository {
     },
     async remove(owner, id) {
       const current = await db.$client
-        .prepare(`SELECT photo,(SELECT json_group_array(DISTINCT proposal) FROM participants
+        .prepare(`SELECT photo,video,(SELECT json_group_array(DISTINCT proposal) FROM participants
           WHERE give=items.id OR receive=items.id) AS proposals
           FROM items WHERE id=? AND owner=? AND exchanged=0`)
         .bind(id, owner)
-        .first<{ photo: string | null; proposals: string }>();
+        .first<{ photo: string | null; video: string | null; proposals: string }>();
       if (!current) {
         return null;
       }
@@ -143,7 +158,9 @@ export function d1Items(db: Database, capture?: string): ItemRepository {
           console.error("Item removal failed", error);
           return null;
         });
-      return batch?.at(-1)?.meta.changes === 1 ? { photo: current.photo } : null;
+      return batch?.at(-1)?.meta.changes === 1
+        ? { photo: current.photo, video: current.video }
+        : null;
     },
   };
 }
@@ -154,8 +171,10 @@ export function browseItems(db: Database, query: string, offset: number, limit: 
   return db
     .select({
       id: items.id,
+      title: items.title,
       description: items.description,
       photo: items.photo,
+      video: items.video,
       tags: items.tags,
     })
     .from(items)
@@ -181,6 +200,17 @@ export async function canViewPhoto(db: Database, owner: string, id: string, phot
     (i.owner=? OR (i.exchanged=0 AND i.criteria IS NOT NULL AND i.search_text IS NOT NULL)
     OR EXISTS (SELECT 1 FROM participants WHERE owner=? AND receive=i.id)) LIMIT 1`)
     .bind(id, photo, owner, owner)
+    .first();
+  return row !== null;
+}
+
+export async function canViewVideo(db: Database, owner: string, id: string, path: string) {
+  const row = await db.$client
+    .prepare(`SELECT 1 FROM items i WHERE i.id=? AND i.video=? AND
+    (i.owner=? OR (i.exchanged=0 AND i.criteria IS NOT NULL AND i.search_text IS NOT NULL)
+    OR EXISTS (SELECT 1 FROM participants t JOIN proposals p ON p.id=t.proposal
+      WHERE t.owner=? AND t.receive=i.id AND p.status IN ('pending','accepted'))) LIMIT 1`)
+    .bind(id, path, owner, owner)
     .first();
   return row !== null;
 }

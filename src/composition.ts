@@ -1,10 +1,11 @@
 import type { InferOutput } from "valibot";
-import { readCapture, storeCapture, expireCaptures } from "./adapters/outbound/d1/captures.ts";
-import type { prepareItem, registerItem } from "./modules/item/domain.ts";
+import type { registerItem } from "./modules/item/domain.ts";
+import { captureStore } from "./adapters/outbound/d1/captures.ts";
+import { videoPath } from "./edge/video.ts";
 import { d1Discovery } from "./adapters/outbound/d1/discovery.ts";
 import { discoveryActions } from "./modules/discovery/application.ts";
 import { createDb } from "./adapters/outbound/d1/client.ts";
-import { browseItems, d1Items, canViewPhoto } from "./adapters/outbound/d1/items.ts";
+import { browseItems, d1Items, canViewPhoto, canViewVideo } from "./adapters/outbound/d1/items.ts";
 import { latestReport, publishReports } from "./adapters/outbound/d1/reports.ts";
 import { d1Matching } from "./adapters/outbound/d1/matching.ts";
 import { d1Proposals } from "./adapters/outbound/d1/proposals.ts";
@@ -35,6 +36,7 @@ export const sessionSeconds = 30 * 60;
 
 export function services(binding: D1Database, photos?: R2Bucket) {
   const db = createDb(binding);
+  const captures = captureStore(db);
   return {
     healthy: () => healthy(db),
     async login(key: string) {
@@ -59,8 +61,7 @@ export function services(binding: D1Database, photos?: R2Bucket) {
         return null;
       }
       return {
-        register: (id: string, input: InferOutput<typeof registerItem>) =>
-          itemActions(d1Items(db), () => id, owner, Date.now).register(input),
+        canViewVideo: (id: string) => canViewVideo(db, owner, id, videoPath(id)),
         canViewPhoto: (id: string, photo: string) => canViewPhoto(db, owner, id, photo),
         report: () => latestReport(db, owner),
         mine: () => d1Items(db).inventory(owner),
@@ -68,17 +69,18 @@ export function services(binding: D1Database, photos?: R2Bucket) {
           browseItems(db, query, offset, limit),
       };
     },
+    async analysisVideo(token: string) {
+      const access = await hash(token);
+      const row = await captures.resolve(access);
+      return row ? { ...row, markRead: () => captures.markRead(access) } : null;
+    },
     async capture(token: string) {
       const digest = await hash(token);
-      const pending = await readCapture(db, digest, Date.now());
-      if (!pending) {
+      const state = await captures.available(digest);
+      if (!state) {
         return null;
       }
-      return {
-        draft: pending.draft,
-        register: (id: string, input: InferOutput<typeof registerItem>) =>
-          itemActions(d1Items(db, digest), () => id, pending.owner, Date.now).register(input),
-      };
+      return { uploaded: state.uploaded, attach: (id: string) => captures.attach(digest, id) };
     },
     async authenticate(key: string) {
       const invitation = await hash(key);
@@ -88,11 +90,50 @@ export function services(binding: D1Database, photos?: R2Bucket) {
       }
       return {
         report: () => latestReport(db, owner),
-        async prepare(input: InferOutput<typeof prepareItem>) {
+        async prepare() {
+          const token = generateKey(),
+            captureId = await hash(token),
+            expiresAt = Date.now() + 30 * 60_000;
+          await captures.create(captureId, invitation, expiresAt);
+          return { token, captureId, expiresAt };
+        },
+        async video(captureId: string) {
           const token = generateKey();
-          const expiresAt = Date.now() + 30 * 60_000;
-          await storeCapture(db, await hash(token), invitation, input, expiresAt);
-          return { token, expiresAt };
+          return (await captures.grant(
+            captureId,
+            invitation,
+            await hash(token),
+            Date.now() + 10 * 60_000,
+          ))
+            ? token
+            : null;
+        },
+        async review(captureId: string, draft: InferOutput<typeof registerItem>) {
+          const confirmationId = generateKey();
+          return (await captures.review(captureId, invitation, draft, await hash(confirmationId)))
+            ? confirmationId
+            : null;
+        },
+        async confirm(digest: string, confirmationId: string) {
+          const approval = await hash(confirmationId);
+          const stale = {
+            error: "確認内容が古いか期限切れです。最新の登録案と本人の同意を確認してください。",
+          };
+          const row = await captures.approved(digest, invitation, approval);
+          if (!row) {
+            return stale;
+          }
+          const result = await itemActions(
+            d1Items(db, { digest, approval }),
+            () => row.id,
+            owner,
+            Date.now,
+          ).register(row.draft, videoPath(row.id));
+          // The capture-gated insert also fails when the draft changed or expired meanwhile.
+          if ("error" in result && !(await captures.approved(digest, invitation, approval))) {
+            return stale;
+          }
+          return result;
         },
         ...discoveryActions(d1Discovery(db), owner, () => crypto.randomUUID()),
         ...itemActions(
@@ -115,7 +156,7 @@ export function services(binding: D1Database, photos?: R2Bucket) {
     async findExchanges() {
       await createSearch(d1Matching(db), hash, Date.now)();
       await publishReports(db, Date.now());
-      await expireCaptures(db, Date.now());
+      await captures.expire(photos);
     },
   };
 }

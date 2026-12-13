@@ -46,12 +46,14 @@ export const candidatesInput = strictObject({
 });
 export const resultItem = object({
   id: string(),
+  title: itemView.entries.title,
   description: itemView.entries.description,
   tags: listing.entries.tags,
 });
 export const interest = object({
   itemId: string(),
   targetId: string(),
+  title: itemView.entries.title,
   description: itemView.entries.description,
   tags: listing.entries.tags,
 });
@@ -129,7 +131,7 @@ export type Mine = Omit<Node, "criteria"> & {
   searchable: boolean;
 };
 export type Candidate = Node &
-  Pick<InferOutput<typeof resultItem>, "description"> & {
+  Pick<InferOutput<typeof resultItem>, "title" | "description"> & {
     searchable: boolean;
   };
 
@@ -177,6 +179,7 @@ export function exchangeCandidates(
       const yours = match(wanted, item);
       return {
         id: item.id,
+        title: item.title,
         description: item.description,
         tags: item.tags,
         match: {

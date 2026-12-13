@@ -8,12 +8,10 @@ import {
   number,
   object,
   optional,
-  omit,
   pipe,
   regex,
   strictObject,
   string,
-  url,
   uuid,
 } from "valibot";
 
@@ -22,16 +20,16 @@ export const maxActiveItems = 20;
 const text = (max: number) => pipe(string(), minLength(1), maxLength(max), regex(/\S/));
 const tags = pipe(array(text(64)), minLength(1), maxLength(20));
 const criteria = pipe(array(tags), minLength(1), maxLength(10));
-const photo = pipe(string(), url(), regex(/^https:\/\//), maxLength(2048));
 export const registerItem = strictObject({
-  description: optional(text(1000)),
+  videoAnalysis: strictObject({
+    title: pipe(string(), maxLength(120), regex(/^[^\r\n]*\S[^\r\n]*$/)),
+    description: text(1000),
+    tags,
+  }),
   preference: optional(text(500)),
-  photo,
-  tags,
   alternatives: optional(criteria),
   searchable: optional(boolean()),
 });
-export const prepareItem = omit(registerItem, ["photo"]);
 export const setConditions = strictObject({
   itemId: pipe(string(), uuid()),
   alternatives: criteria,
@@ -40,8 +38,10 @@ export const setConditions = strictObject({
 export const removeItem = strictObject({ itemId: pipe(string(), uuid()) });
 export const itemView = object({
   id: string(),
+  title: optional(nullable(string())),
   description: nullable(string()),
   photo: nullable(string()),
+  video: optional(nullable(string())),
 });
 export const inventoryItem = object({
   ...itemView.entries,
@@ -72,8 +72,16 @@ export function normalizeCriteria(alternatives: Listing["criteria"]) {
   return [...groups.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, group]) => group);
 }
 
-export function searchText(description: string | null, values: Listing["tags"]) {
-  return [description ?? "", ...values].join(" ").normalize("NFKC").toLowerCase();
+export function searchText(
+  description: string | null,
+  values: Listing["tags"],
+  title?: string | null,
+) {
+  return [title, description ?? "", ...values]
+    .filter(Boolean)
+    .join(" ")
+    .normalize("NFKC")
+    .toLowerCase();
 }
 
 type Item = InferOutput<typeof inventoryItem>;

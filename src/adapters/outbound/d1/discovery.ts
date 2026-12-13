@@ -17,6 +17,7 @@ const mine = object({ ...node.entries, criteria: nullable(listing.entries.criter
 const candidate = object({
   ...node.entries,
   criteria: listing.entries.criteria,
+  title: resultItem.entries.title,
   description: resultItem.entries.description,
 });
 type Row = { tags: string; criteria: string | null; interests: string; searchable: number };
@@ -34,7 +35,7 @@ export function d1Discovery(db: Database): DiscoveryRepository {
     async browse(owner, { sort, limit, exclude }) {
       const order = sort === "random" ? "random()" : "created_at DESC,id DESC";
       const { results } = await client
-        .prepare(`SELECT id,description,tags FROM items
+        .prepare(`SELECT id,title,description,tags FROM items
        WHERE owner<>? AND exchanged=0 AND criteria IS NOT NULL AND search_text IS NOT NULL
        AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY ${order} LIMIT ?`)
         .bind(owner, JSON.stringify(exclude), limit + 1)
@@ -51,7 +52,7 @@ export function d1Discovery(db: Database): DiscoveryRepository {
        FROM items i WHERE id=? AND owner=? AND exchanged=0`)
           .bind(itemId, owner),
         client
-          .prepare(`SELECT id,owner,description,tags,criteria,search_text IS NOT NULL searchable,${interestsOf("i")} interests
+          .prepare(`SELECT id,owner,title,description,tags,criteria,search_text IS NOT NULL searchable,${interestsOf("i")} interests
        FROM items i WHERE exchanged=0 AND criteria IS NOT NULL AND id<>? ORDER BY id`)
           .bind(itemId),
       ]);
@@ -66,8 +67,8 @@ export function d1Discovery(db: Database): DiscoveryRepository {
     },
     async search(owner, { terms, tags, limit, offset }) {
       const { results } = await client
-        .prepare(`SELECT id,description,tags FROM (
-       SELECT id,description,tags,
+        .prepare(`SELECT id,title,description,tags FROM (
+       SELECT id,title,description,tags,
          (SELECT count(*) FROM json_each(?) term WHERE instr(i.search_text,term.value)>0) AS score
        FROM items i
        WHERE i.owner<>? AND i.exchanged=0 AND i.criteria IS NOT NULL AND i.search_text IS NOT NULL
@@ -107,7 +108,7 @@ export function d1Discovery(db: Database): DiscoveryRepository {
     },
     async interests(owner) {
       const { results } = await client
-        .prepare(`SELECT g.id itemId,t.id targetId,t.description,t.tags
+        .prepare(`SELECT g.id itemId,t.id targetId,t.title,t.description,t.tags
        FROM interests f JOIN items g ON g.id=f.give JOIN items t ON t.id=f.target
        WHERE g.owner=? AND g.exchanged=0 AND t.exchanged=0 AND t.search_text IS NOT NULL ORDER BY g.id,t.id`)
         .bind(owner)
