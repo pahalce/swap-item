@@ -65,13 +65,18 @@ async function call(user: string, name: string, args: unknown = {}) {
 async function list(user: string, description: string, want: string) {
   const { id } = parse(
     object({ id: string() }),
-    await call(user, "register_item", { description, tags: [description] }),
+    await call(user, "register_item", {
+      description,
+      photo: "https://example.org/item.jpg",
+      tags: [description],
+    }),
   );
   await call(user, "set_conditions", { itemId: id, alternatives: [[want]] });
   return id;
 }
+const photo = "https://example.org/item.jpg";
 async function register(user: string, input: object) {
-  return parse(object({ id: string() }), await call(user, "register_item", input)).id;
+  return parse(object({ id: string() }), await call(user, "register_item", { photo, ...input })).id;
 }
 async function proposal(user: string) {
   return parse(array(object({ id: string() })), await call(user, "list_proposals"))[0]?.id;
@@ -264,7 +269,11 @@ describe("交換基盤", () => {
       {
         method: "POST",
         headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-        body: JSON.stringify({ description: "本", tags: ["本"] }),
+        body: JSON.stringify({
+          description: "本",
+          photo: "https://example.org/book.jpg",
+          tags: ["本"],
+        }),
       },
       { DB: d1.db },
     );
@@ -318,9 +327,11 @@ describe("交換基盤", () => {
 
   it.each([
     { tags: ["本"] },
-    { description: "本", tags: [] },
+    { description: "本", tags: ["本"] },
+    { photo: "http://example.org/book.jpg", tags: ["本"] },
+    { photo: "https://example.org/book.jpg", tags: [] },
     { photo: "file:///private", tags: ["本"] },
-    { description: "本", tags: ["本"], owner: "b" },
+    { photo: "https://example.org/book.jpg", tags: ["本"], owner: "b" },
   ])("登録内容が不正な時、品を保存しないこと（%j）", async (input) => {
     // Arrange
     const user = "a";
@@ -496,17 +507,23 @@ describe("自由探索と交換可能性", () => {
   });
   it.each([
     {
-      input: { description: "文庫本", tags: ["本"] },
+      input: { description: "文庫本", photo, tags: ["本"] },
       expected: { status: "draft", searchable: false, nextActions: [{ action: "set_conditions" }] },
       found: false,
     },
     {
-      input: { description: "文庫本", tags: ["本"], alternatives: [["時計"]], searchable: false },
+      input: {
+        description: "文庫本",
+        photo,
+        tags: ["本"],
+        alternatives: [["時計"]],
+        searchable: false,
+      },
       expected: { status: "private", searchable: false, nextActions: [{ action: "publish" }] },
       found: false,
     },
     {
-      input: { description: "文庫本", tags: ["本"], alternatives: [["時計"]] },
+      input: { description: "文庫本", photo, tags: ["本"], alternatives: [["時計"]] },
       expected: { status: "listed", searchable: true, nextActions: [] },
       found: true,
     },
@@ -529,7 +546,7 @@ describe("自由探索と交換可能性", () => {
 
   it("条件なしで公開を指定した時、登録しないこと", async () => {
     // Arrange
-    const input = { description: "文庫本", tags: ["本"], searchable: true };
+    const input = { description: "文庫本", photo, tags: ["本"], searchable: true };
 
     // Act
     const result = await call("a", "register_item", input);

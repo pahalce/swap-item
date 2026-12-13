@@ -128,7 +128,7 @@ const operations = [
     "register_item",
     {
       description:
-        "本人の品を登録。写真または説明から品名・特徴・状態を短い日本語タグ（1〜20個）に整理し、不明な特徴は推測しない。photoは公開されたHTTPSのURLのみで、チャットの添付画像は登録できないため内容を説明にする。交換条件が会話で分かればalternatives（set_conditionsと同じ形式）も同時に指定する。条件を指定すると説明とタグが他の利用者の検索に公開されるため、事前に本人へ伝え、公開を望まなければsearchable=falseにする。条件がない品はstatus=draftとなり、自動探索にも検索にも載らない。結果のstatusとnextActionsを本人に伝え、未完了の手順を確認する。",
+        "本人の品を登録。本人が提供した公開可能なHTTPS画像URL（photo）が必須。チャットの添付画像だけの場合は画像URLを本人に確認し、架空のURLを使わない。写真や説明から品名・特徴・状態を短い日本語タグ（1〜20個）に整理し、不明な特徴は推測しない。交換条件が会話で分かればalternatives（set_conditionsと同じ形式）も同時に指定する。条件を指定すると画像・説明・タグが他の利用者の検索と商品一覧に公開されるため、事前に本人へ伝え、公開を望まなければsearchable=falseにする。条件がない品はstatus=draftとなり、自動探索にも検索にも載らない。結果のstatusとnextActionsを本人に伝え、未完了の手順を確認する。",
       inputSchema: registerItem,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
@@ -148,7 +148,7 @@ const operations = [
     "set_conditions",
     {
       description:
-        '希望を日本語タグの完全一致で表現。例 [["カメラ","美品"],["双眼鏡"]] は美品のカメラまたは双眼鏡。表せない条件は省略せず本人に確認する。変更すると未成立の関連提案は無効になる。初回は説明とタグを招待利用者の検索に公開することを伝える。searchable=falseで検索非公開、以後は省略すると公開設定を維持。個別候補は別途管理。結果は品の状態(status, nextActions)。',
+        '希望を日本語タグの完全一致で表現。例 [["カメラ","美品"],["双眼鏡"]] は美品のカメラまたは双眼鏡。表せない条件は省略せず本人に確認する。変更すると未成立の関連提案は無効になる。初回は画像・説明・タグを登録者の商品一覧に公開することを伝える。searchable=falseで検索非公開、以後は省略すると公開設定を維持。個別候補は別途管理。結果は品の状態(status, nextActions)。',
       inputSchema: setConditions,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },

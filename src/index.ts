@@ -5,7 +5,9 @@ import {
   unavailablePage,
   welcomePage,
 } from "./adapters/inbound/onboarding.ts";
-import { services } from "./composition.ts";
+import { getCookie, setCookie, deleteCookie } from "hono/cookie";
+import { loginPage, catalogPage, inventoryPage } from "./adapters/inbound/catalog.ts";
+import { services, sessionSeconds } from "./composition.ts";
 import type { Context } from "hono";
 import { Hono } from "hono";
 
@@ -31,13 +33,13 @@ function sameOrigin(c: Context) {
 // Invitation pages carry secrets: never cache, index, frame or leak them via Referer.
 // "same-origin" rather than "no-referrer": under no-referrer browsers send `Origin: null`
 // on form POSTs, which sameOrigin() rejects with 403.
-function protect(c: Context, nonce = "") {
+function protect(c: Context, nonce = "", images = false) {
   c.header("Cache-Control", "no-store");
   c.header("Referrer-Policy", "same-origin");
   c.header("X-Robots-Tag", "noindex");
   c.header(
     "Content-Security-Policy",
-    `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+    `default-src 'none'; ${images ? "img-src 'self' https:;" : ""} style-src 'unsafe-inline'; script-src '${nonce ? "nonce-" + nonce : "none"}'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
   );
 }
 
@@ -74,6 +76,63 @@ app.post("/welcome/:code", async (c) => {
     return c.html(unavailablePage(), 410);
   }
   return c.html(keysPage(new URL(c.req.url).origin, keys, nonce));
+});
+
+const paths = ["/items", "/items/mine"];
+const cookieName = "item_session";
+app.use("/items/*", async (c: Context, next) => {
+  protect(c, "", true);
+  if (c.req.method === "POST" && !sameOrigin(c)) {
+    return c.body(null, 403);
+  }
+  await next();
+});
+
+app.on("POST", paths, async (c) => {
+  const { key } = await c.req.parseBody();
+  const value = typeof key === "string" ? key.trim() : "";
+  const prefix = new URL(c.req.url).origin + "/mcp/";
+  const secret = value.startsWith(prefix) ? value.slice(prefix.length) : value;
+  const token = /^[a-f0-9]{64}$/u.test(secret) ? await services(c.env.DB).login(secret) : null;
+  if (!token) {
+    return c.html(loginPage(c.req.path, true), 401);
+  }
+  setCookie(c, cookieName, token, {
+    path: "/items",
+    httpOnly: true,
+    sameSite: "Strict",
+    secure: c.req.url.startsWith("https:"),
+    maxAge: sessionSeconds,
+  });
+  return c.redirect(c.req.path, 303);
+});
+
+app.post("/items/logout", async (c) => {
+  const token = getCookie(c, cookieName);
+  if (token) {
+    await services(c.env.DB).logout(token);
+  }
+  deleteCookie(c, cookieName, { path: "/items" });
+  return c.redirect("/items", 303);
+});
+
+app.on("GET", paths, async (c) => {
+  const token = getCookie(c, cookieName);
+  const pages = token && (await services(c.env.DB).itemPages(token));
+  if (!pages) {
+    return c.html(loginPage(c.req.path));
+  }
+  if (c.req.path === "/items/mine") {
+    return c.html(inventoryPage(await pages.mine()));
+  }
+  const query = c.req.query("q")?.trim().slice(0, 200) ?? "";
+  const offset = Number(c.req.query("offset") ?? 0);
+  if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1_000_000) {
+    return c.body(null, 400);
+  }
+  const limit = 12;
+  const rows = await pages.browse(query, offset, limit);
+  return c.html(catalogPage(rows, query, offset, limit));
 });
 
 app.get("/openapi.json", (c) => c.json(specification(new URL(c.req.url).origin)));

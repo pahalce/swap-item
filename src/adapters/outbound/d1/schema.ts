@@ -82,3 +82,11 @@ export const interests = sqliteTable(
     index("interests_target").on(table.target),
   ],
 );
+
+export const itemSessions = sqliteTable("item_sessions", {
+  digest: text().primaryKey(),
+  invitation: text()
+    .notNull()
+    .references(() => invitations.digest, { onDelete: "cascade" }),
+  expiresAt: integer("expires_at").notNull(),
+});

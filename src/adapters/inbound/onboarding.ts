@@ -91,7 +91,7 @@ export function welcomePage() {
       <ol>
         <li>この画面で、あなた専用の接続用の鍵を発行する</li>
         <li>ChatGPTかMuse（両方でも可）に、表示された接続情報を登録する</li>
-        <li>AIに品物の写真や説明と、交換したい条件を伝える</li>
+        <li>AIに品物の写真のHTTPS URLと、交換したい条件を伝える</li>
         <li>届いた交換の提案を確認し、承認または辞退する</li>
       </ol>
 
@@ -136,6 +136,7 @@ export function keysPage(
         ),
         muse: copyField("muse-key", "Bearerトークン（Muse用の鍵）", keys.muse),
       })}
+      <p><a href="/items">みんなの商品</a>　<a href="/items/mine">自分の商品</a></p>
       ${usageGuide()}
       <p class="note">
         あなたの利用者ID: <code>${keys.owner}</code><br />
@@ -152,6 +153,7 @@ export function guidePage(origin: string, nonce: string) {
   return page(
     "swap-itemの使い方",
     html`<h1>swap-itemの使い方</h1>
+      <p><a href="/items">みんなの商品</a>　<a href="/items/mine">自分の商品</a></p>
       <p class="lead">
         ChatGPTやMuseに手持ちの品と「何となら交換したいか」を伝えるだけで、AIが他の利用者との交換を探します。2人の直接交換だけでなく、3人以上で品物が一巡する交換も探します。交換するかどうかは、提案を見てあなたが決めます。
       </p>
@@ -254,7 +256,9 @@ function connectionSteps(origin: string, fields: { chatgpt: unknown; muse: unkno
 function usageGuide() {
   return html` <h2>使ってみる</h2>
     <p>接続できたら、AIに次のように話しかけてみてください。</p>
-    <blockquote>（写真を添えて）この本を登録して。美品のカメラか双眼鏡なら交換したい</blockquote>
+    <blockquote>
+      （写真のHTTPS URLを添えて）この本を登録して。美品のカメラか双眼鏡なら交換したい
+    </blockquote>
     <blockquote>キャンプでお湯を沸かせるものを探して</blockquote>
     <blockquote>交換の提案を見せて</blockquote>
     <ul>
@@ -265,7 +269,8 @@ function usageGuide() {
         提案には渡す品・受け取る品・人数・条件に合う理由が示されます。承認するかどうかは、内容を確かめてからあなたが明示的に伝えてください。回答は取り消せません。
       </li>
       <li>
-        品物の写真URL・説明・タグは交換候補の利用者に表示されます。氏名や住所などの個人情報を含めないでください。
+        登録には直接表示できる写真のHTTPS
+        URLが必要です。写真・説明・タグは検索公開すると登録者の商品一覧に表示されます。氏名や住所などの個人情報を含めないでください。
       </li>
     </ul>
 

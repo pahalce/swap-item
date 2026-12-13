@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "029e4a37-5d49-437c-954c-5dfe7a1ba113",
+  "id": "09d585d2-f94a-48fe-aff7-c5599536af6d",
   "prevId": "7425ebed-2d8e-4893-9425-7357368cb76a",
   "tables": {
     "interests": {
@@ -109,6 +109,51 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "item_sessions": {
+      "name": "item_sessions",
+      "columns": {
+        "digest": {
+          "name": "digest",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "invitation": {
+          "name": "invitation",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "item_sessions_invitation_invitations_digest_fk": {
+          "name": "item_sessions_invitation_invitations_digest_fk",
+          "tableFrom": "item_sessions",
+          "tableTo": "invitations",
+          "columnsFrom": [
+            "invitation"
+          ],
+          "columnsTo": [
+            "digest"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "items": {
       "name": "items",
       "columns": {
@@ -176,14 +221,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
         }
       },
       "indexes": {

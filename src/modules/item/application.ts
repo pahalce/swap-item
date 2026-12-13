@@ -25,9 +25,6 @@ export function itemActions(
       alternatives,
       searchable,
     }: InferOutput<typeof registerItem>) {
-      if (!description && !photo) {
-        return { error: "写真URLまたは説明が必要です" };
-      }
       if (searchable !== undefined && !alternatives) {
         return { error: "検索への公開を指定するには交換条件(alternatives)も指定してください" };
       }
@@ -42,7 +39,7 @@ export function itemActions(
       const item = {
         id: newId(),
         description: description?.trim() ?? null,
-        photo: photo ?? null,
+        photo,
         tags: normalizedTags,
         criteria,
       };

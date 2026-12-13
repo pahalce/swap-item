@@ -6,6 +6,7 @@ export type ItemRepository = {
   add: (
     item: Omit<Item, "exchanged" | "searchable"> & {
       owner: string;
+      photo: string;
       searchText: string | null;
       createdAt: number;
     },

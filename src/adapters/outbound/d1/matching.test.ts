@@ -15,7 +15,7 @@ async function prepareItems(owners: Array<string>) {
       owner,
       tags: ["本"],
       description: "本",
-      photo: null,
+      photo: "https://example.org/item.jpg",
       ...unlisted,
     });
     await items.setCriteria(owner, owner, [["本"]]);

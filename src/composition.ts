@@ -1,10 +1,16 @@
 import { d1Discovery } from "./adapters/outbound/d1/discovery.ts";
 import { discoveryActions } from "./modules/discovery/application.ts";
 import { createDb } from "./adapters/outbound/d1/client.ts";
-import { d1Items } from "./adapters/outbound/d1/items.ts";
+import { browseItems, d1Items } from "./adapters/outbound/d1/items.ts";
 import { d1Matching } from "./adapters/outbound/d1/matching.ts";
 import { d1Proposals } from "./adapters/outbound/d1/proposals.ts";
-import { healthy, lookupOwner } from "./adapters/outbound/d1/access.ts";
+import {
+  healthy,
+  lookupOwner,
+  startSession,
+  sessionOwner,
+  endSession,
+} from "./adapters/outbound/d1/access.ts";
 import { d1Onboarding } from "./adapters/outbound/d1/onboarding.ts";
 import { onboardingActions } from "./modules/onboarding/application.ts";
 import { itemActions } from "./modules/item/application.ts";
@@ -20,10 +26,39 @@ function generateKey() {
   return crypto.getRandomValues(new Uint8Array(32)).toHex();
 }
 
+export const sessionSeconds = 30 * 60;
+
 export function services(binding: D1Database) {
   const db = createDb(binding);
   return {
     healthy: () => healthy(db),
+    async login(key: string) {
+      const token = generateKey();
+      const now = Date.now();
+      return (await startSession(
+        db,
+        await hash(key),
+        await hash(token),
+        now,
+        now + sessionSeconds * 1000,
+      ))
+        ? token
+        : null;
+    },
+    async logout(token: string) {
+      await endSession(db, await hash(token));
+    },
+    async itemPages(token: string) {
+      const owner = await sessionOwner(db, await hash(token), Date.now());
+      if (!owner) {
+        return null;
+      }
+      return {
+        mine: () => d1Items(db).inventory(owner),
+        browse: (query: string, offset: number, limit: number) =>
+          browseItems(db, query, offset, limit),
+      };
+    },
     async authenticate(key: string) {
       const owner = await lookupOwner(db, await hash(key));
       if (!owner) {
