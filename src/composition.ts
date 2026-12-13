@@ -1,3 +1,4 @@
+import { createDb } from "./adapters/outbound/d1/client.ts";
 import { d1Items } from "./adapters/outbound/d1/items.ts";
 import { d1Matching } from "./adapters/outbound/d1/matching.ts";
 import { d1Proposals } from "./adapters/outbound/d1/proposals.ts";
@@ -11,7 +12,8 @@ async function hash(text: string) {
   return new Uint8Array(digest).toHex();
 }
 
-export function services(db: D1Database) {
+export function services(binding: D1Database) {
+  const db = createDb(binding);
   return {
     healthy: () => healthy(db),
     async authenticate(key: string) {

@@ -5,7 +5,7 @@ import { d1Items } from "./items.ts";
 const d1 = setupTestD1();
 it("未交換の品が19件の時、同時登録しても本人の品は20件までに収まること", async () => {
   // Arrange
-  const items = d1Items(d1.db);
+  const items = d1Items(d1.client);
   const add = (id: string, owner = "a") =>
     items.add({ owner, id, tags: ["本"], description: "本", photo: null });
   for (let i = 0; i < 19; i++) {

@@ -1,4 +1,5 @@
-import { drizzle } from "drizzle-orm/d1";
+import { createDb } from "../src/adapters/outbound/d1/client.ts";
+import type { Database } from "../src/adapters/outbound/d1/client.ts";
 import { migrate } from "drizzle-orm/d1/migrator";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { afterAll, beforeAll, beforeEach } from "vite-plus/test";
@@ -9,7 +10,7 @@ const MIGRATIONS_FOLDER = "./migrations";
  * テストファイルごとにインメモリのD1（Miniflare）を起動し、各テストの前に空のスキーマへ戻す。
  * 永続化しないため、worktreeやテストworkerの間で状態を共有しない。
  */
-export function setupTestD1(): { readonly db: D1Database } {
+export function setupTestD1(): { readonly db: D1Database; readonly client: Database } {
   let miniflare: Miniflare | undefined;
   let database: D1Database | undefined;
 
@@ -37,6 +38,9 @@ export function setupTestD1(): { readonly db: D1Database } {
   });
 
   return {
+    get client() {
+      return createDb(this.db);
+    },
     get db() {
       if (database === undefined) {
         throw new Error("Test D1 has not started");
@@ -58,5 +62,5 @@ async function resetDatabase(database: D1Database): Promise<void> {
       ...results.map(({ name }) => database.prepare(`DROP TABLE "${name.replaceAll('"', '""')}"`)),
     ]);
   }
-  await migrate(drizzle(database), { migrationsFolder: MIGRATIONS_FOLDER });
+  await migrate(createDb(database), { migrationsFolder: MIGRATIONS_FOLDER });
 }
