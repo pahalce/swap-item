@@ -1,4 +1,5 @@
-import { cloudflare } from "@cloudflare/vite-plugin";
+import cloudflare from "@cloudflare/oxlint-config/vite-plus";
+import { cloudflare as cloudflarePlugin } from "@cloudflare/vite-plugin";
 import { defineConfig, lazyPlugins } from "vite-plus";
 
 export default defineConfig({
@@ -9,30 +10,38 @@ export default defineConfig({
     ignorePatterns: ["migrations/**"],
   },
   lint: {
-    plugins: ["oxc", "typescript", "unicorn"],
-    categories: {
-      correctness: "error",
-    },
-    env: {
-      builtin: true,
-      worker: true,
-    },
-    ignorePatterns: ["dist/**", ".cloudflare/**", ".wrangler/**", "migrations/**"],
+    extends: [cloudflare],
+    // Oxlint reads env and ignorePatterns only from the root lint config.
+    env: { ...cloudflare.env, worker: true },
+    ignorePatterns: [
+      ...cloudflare.ignorePatterns,
+      "dist/**",
+      ".cloudflare/**",
+      ".wrangler/**",
+      "migrations/**",
+    ],
+    jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
     rules: {
-      "typescript/ban-ts-comment": "error",
-      "typescript/no-explicit-any": "error",
-      "typescript/no-non-null-assertion": "error",
       "vite-plus/prefer-vite-plus-imports": "error",
     },
-    options: {
-      typeAware: true,
-      typeCheck: true,
-    },
-    jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
+    overrides: [
+      {
+        // Workers send console output to Workers Logs, so error and warn
+        // calls are the logging mechanism here.
+        files: ["src/**"],
+        rules: { "no-console": ["error", { allow: ["error", "warn"] }] },
+      },
+      {
+        // `cf/config` takes the worker entrypoint as a module namespace
+        // (`import * as … with { type: "cf-worker" }`).
+        files: ["cloudflare.config.ts"],
+        rules: { "import/no-namespace": "off" },
+      },
+    ],
   },
   // lazyPlugins returns undefined when plugins are skipped; exactOptionalPropertyTypes
   // rejects an explicit undefined, so fall back to an empty list.
-  plugins: lazyPlugins(() => [cloudflare()]) ?? [],
+  plugins: lazyPlugins(() => [cloudflarePlugin()]) ?? [],
   build: {
     minify: true,
   },
