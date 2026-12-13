@@ -6,10 +6,18 @@ import { d1Matching } from "./matching.ts";
 import { d1Proposals } from "./proposals.ts";
 
 const d1 = setupTestD1();
+const unlisted = { criteria: null, searchText: null, createdAt: 0 };
 async function prepareItems(owners: Array<string>) {
   const items = d1Items(d1.client);
   for (const owner of owners) {
-    await items.add({ id: owner, owner, tags: ["本"], description: "本", photo: null });
+    await items.add({
+      id: owner,
+      owner,
+      tags: ["本"],
+      description: "本",
+      photo: null,
+      ...unlisted,
+    });
     await items.setCriteria(owner, owner, [["本"]]);
   }
   return items;

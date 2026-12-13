@@ -3,20 +3,23 @@ import { array, parse } from "valibot";
 
 import { eq, and, sql } from "drizzle-orm";
 import { items } from "./schema.ts";
-import { inventoryItem, maxActiveItems } from "../../../modules/item/domain.ts";
+import { inventoryItem, maxActiveItems, searchText } from "../../../modules/item/domain.ts";
 import type { ItemRepository } from "../../../modules/item/ports.ts";
 export function d1Items(db: Database): ItemRepository {
   return {
     async add(item) {
       const result = await db.$client
-        .prepare(`INSERT INTO items(id,owner,description,photo,tags)
-      SELECT ?,?,?,?,? WHERE (SELECT count(*) FROM items WHERE owner=? AND exchanged=0)<?`)
+        .prepare(`INSERT INTO items(id,owner,description,photo,tags,criteria,search_text,created_at)
+      SELECT ?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM items WHERE owner=? AND exchanged=0)<?`)
         .bind(
           item.id,
           item.owner,
           item.description,
           item.photo,
           JSON.stringify(item.tags),
+          item.criteria && JSON.stringify(item.criteria),
+          item.searchText,
+          item.createdAt,
           item.owner,
           maxActiveItems,
         )
@@ -36,6 +39,7 @@ export function d1Items(db: Database): ItemRepository {
         })
         .from(items)
         .where(eq(items.owner, owner))
+        .orderBy(items.createdAt, items.id)
         .all();
       return parse(array(inventoryItem), rows);
     },
@@ -51,10 +55,7 @@ export function d1Items(db: Database): ItemRepository {
       if (!current) {
         return false;
       }
-      const searchText = [current.description ?? "", ...current.tags]
-        .join(" ")
-        .normalize("NFKC")
-        .toLowerCase();
+      const text = searchText(current.description, current.tags);
       const encoded = JSON.stringify(criteria);
       // Decide visibility under the write lock so a concurrent opt-out cannot be undone by an edit.
       const [updated] = await db.$client.batch([
@@ -62,7 +63,7 @@ export function d1Items(db: Database): ItemRepository {
           .prepare(`UPDATE items SET search_text=CASE
           WHEN ?=0 THEN NULL WHEN ?=1 OR criteria IS NULL THEN ? ELSE search_text END
           WHERE id=? AND owner=? AND exchanged=0`)
-          .bind(searchable ?? null, searchable ?? null, searchText, id, owner),
+          .bind(searchable ?? null, searchable ?? null, text, id, owner),
         db.$client
           .prepare(`UPDATE items SET criteria=?,revision=revision+1
           WHERE id=? AND owner=? AND exchanged=0 AND criteria IS NOT ?`)

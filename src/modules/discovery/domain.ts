@@ -1,5 +1,6 @@
 import {
   array,
+  boolean,
   integer,
   maxLength,
   maxValue,
@@ -8,6 +9,7 @@ import {
   number,
   object,
   optional,
+  picklist,
   pipe,
   regex,
   strictObject,
@@ -15,18 +17,33 @@ import {
   uuid,
 } from "valibot";
 import type { InferOutput } from "valibot";
-import { listing, itemView, normalize } from "../item/domain.ts";
+import { describeStatus, listing, itemView, normalize } from "../item/domain.ts";
+import type { Listing } from "../item/domain.ts";
+import { match, maxSize } from "../matching/domain.ts";
 
+const pageSize = optional(pipe(number(), integer(), minValue(1), maxValue(20)));
 const text = (size: number) => pipe(string(), minLength(1), maxLength(size), regex(/\S/));
 export const searchInput = strictObject({
   query: optional(text(200)),
   keywords: optional(pipe(array(text(64)), minLength(1), maxLength(10))),
   tags: optional(listing.entries.tags),
-  limit: optional(pipe(number(), integer(), minValue(1), maxValue(20))),
+  limit: pageSize,
   offset: optional(pipe(number(), integer(), minValue(0), maxValue(1_000_000))),
 });
 const id = pipe(string(), uuid());
+const excludeItemIds = optional(pipe(array(id), maxLength(200)));
 export const interestInput = strictObject({ itemId: id, targetId: id });
+export const browseInput = strictObject({
+  sort: optional(picklist(["newest", "random"])),
+  limit: pageSize,
+  excludeItemIds,
+});
+export const candidatesInput = strictObject({
+  itemId: id,
+  includeMultiParty: optional(boolean()),
+  limit: pageSize,
+  excludeItemIds,
+});
 export const resultItem = object({
   id: string(),
   description: itemView.entries.description,
@@ -84,5 +101,94 @@ export function searchTerms({
     tags: normalize(tags ?? []),
     limit: limit ?? 10,
     offset: offset ?? 0,
+  };
+}
+
+export function browseTerms({ sort, limit, excludeItemIds }: InferOutput<typeof browseInput>) {
+  return { sort: sort ?? "newest", limit: limit ?? 10, exclude: excludeItemIds ?? [] };
+}
+
+type Node = Pick<Listing, "id" | "owner" | "tags" | "criteria" | "interests">;
+export type Mine = Omit<Node, "criteria"> & {
+  criteria: Listing["criteria"] | null;
+  searchable: boolean;
+};
+export type Candidate = Node &
+  Pick<InferOutput<typeof resultItem>, "description"> & {
+    searchable: boolean;
+  };
+
+// Walk the "wants" graph backwards from the user's item. Reaching listing X in
+// k steps means a chain of k-1 other owners ends with someone who wants the
+// user's item, so receiving X would close a cycle of k participants. Each item
+// keeps its first (shortest) chain, so a found cycle is real but not every
+// cycle is found. Conditions of other users are never returned.
+export function exchangeCandidates(
+  mine: Mine,
+  listings: ReadonlyArray<Candidate>,
+  { includeMultiParty, limit, excludeItemIds }: Omit<InferOutput<typeof candidatesInput>, "itemId">,
+) {
+  const largest = includeMultiParty === false ? 2 : maxSize;
+  const reached = new Map<string, number>();
+  let frontier: Array<{ item: Pick<Node, "id" | "tags">; owners: Array<string> }> = [
+    { item: mine, owners: [mine.owner] },
+  ];
+  for (let participants = 2; participants <= largest && frontier.length; participants++) {
+    const next: typeof frontier = [];
+    for (const { item, owners } of frontier) {
+      for (const other of listings) {
+        if (
+          other.id === mine.id ||
+          reached.has(other.id) ||
+          owners.includes(other.owner) ||
+          !match(other, item)
+        ) {
+          continue;
+        }
+        reached.set(other.id, participants);
+        next.push({ item: other, owners: [...owners, other.owner] });
+      }
+    }
+    frontier = next;
+  }
+  const excluded = new Set(excludeItemIds);
+  const wanted = { criteria: mine.criteria ?? [], interests: mine.interests };
+  const ranked = listings
+    .flatMap((item) => {
+      const participants = reached.get(item.id);
+      if (!participants || !item.searchable || excluded.has(item.id)) {
+        return [];
+      }
+      const yours = match(wanted, item);
+      return {
+        id: item.id,
+        description: item.description,
+        tags: item.tags,
+        match: {
+          type: participants === 2 ? "direct" : "multi_party",
+          participants,
+          wantsYourItem: participants === 2,
+          matchesYourConditions: yours !== null,
+          reason:
+            (participants === 2
+              ? "相手の希望条件にあなたの品が合います。"
+              : `あなたを含む${participants}人の希望条件がつながります。`) +
+            (yours
+              ? "この品はあなたの条件にも合うため、自動探索で提案される見込みです。"
+              : "本人が希望すればregister_interestで交換候補に追加できます。"),
+        },
+      } as const;
+    })
+    .sort(
+      (a, b) =>
+        a.match.participants - b.match.participants ||
+        Number(b.match.matchesYourConditions) - Number(a.match.matchesYourConditions) ||
+        (a.id < b.id ? -1 : 1),
+    );
+  const size = limit ?? 10;
+  return {
+    item: { id: mine.id, ...describeStatus({ ...mine, exchanged: false }) },
+    candidates: ranked.slice(0, size),
+    hasMore: ranked.length > size,
   };
 }
