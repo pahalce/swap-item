@@ -22,12 +22,13 @@ export function captureStore(db: Database) {
       await db.insert(captures).values({ digest, invitation, draft: {}, expiresAt });
     },
     async available(digest: string) {
-      return db
-        .select({ digest: captures.digest })
+      const row = await db
+        .select({ video: videos.id })
         .from(captures)
         .leftJoin(videos, eq(videos.capture, captures.digest))
-        .where(and(active(digest), isNull(videos.id)))
+        .where(active(digest))
         .get();
+      return row ? { uploaded: row.video !== null } : null;
     },
     async attach(digest: string, id: string) {
       const result = await db.$client

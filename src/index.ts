@@ -112,6 +112,10 @@ app.on(["GET", "POST"], "/capture/:token", async (c) => {
   if (!capture) {
     return c.text("このリンクは使えません。チャットでもう一度リンクをもらってください。", 410);
   }
+  if (capture.uploaded) {
+    const error = "撮影済みです。チャットに戻って「撮影したよ」と送ってください。";
+    return c.req.method === "GET" ? c.text(error, 410) : c.json({ error }, 410);
+  }
   if (c.req.method === "GET") {
     return c.html(capturePage(nonce));
   }

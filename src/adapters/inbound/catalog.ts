@@ -310,7 +310,8 @@ el("send").onclick=async()=>{
  try{
  const response=await fetch(location.pathname,{method:"POST",body:clip});
  if(!response.ok){
- message(response.status===410?"このリンクは使えません。チャットでもう一度リンクをもらってください。":(await response.json()).error);
+ const body=await response.json().catch(()=>null);
+ message(body?.error??(response.status===410?"このリンクは使えません。チャットでもう一度リンクをもらってください。":"送れませんでした。もう一度お試しください。"));
  return;
  }
  release();

@@ -76,10 +76,11 @@ export function services(binding: D1Database, photos?: R2Bucket) {
     },
     async capture(token: string) {
       const digest = await hash(token);
-      if (!(await captures.available(digest))) {
+      const state = await captures.available(digest);
+      if (!state) {
         return null;
       }
-      return { attach: (id: string) => captures.attach(digest, id) };
+      return { uploaded: state.uploaded, attach: (id: string) => captures.attach(digest, id) };
     },
     async authenticate(key: string) {
       const invitation = await hash(key);
@@ -115,18 +116,24 @@ export function services(binding: D1Database, photos?: R2Bucket) {
         },
         async confirm(digest: string, confirmationId: string) {
           const approval = await hash(confirmationId);
+          const stale = {
+            error: "確認内容が古いか期限切れです。最新の登録案と本人の同意を確認してください。",
+          };
           const row = await captures.approved(digest, invitation, approval);
           if (!row) {
-            return {
-              error: "確認内容が古いか期限切れです。最新の登録案と本人の同意を確認してください。",
-            };
+            return stale;
           }
-          return itemActions(
+          const result = await itemActions(
             d1Items(db, { digest, approval }),
             () => row.id,
             owner,
             Date.now,
           ).register(row.draft, videoPath(row.id));
+          // The capture-gated insert also fails when the draft changed or expired meanwhile.
+          if ("error" in result && !(await captures.approved(digest, invitation, approval))) {
+            return stale;
+          }
+          return result;
         },
         ...discoveryActions(d1Discovery(db), owner, () => crypto.randomUUID()),
         ...itemActions(

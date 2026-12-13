@@ -39,10 +39,17 @@ export async function uploadVideo(
   req: Request,
   attach: (id: string) => Promise<boolean>,
 ) {
-  const size = Number(req.headers.get("content-length"));
+  const length = req.headers.get("content-length");
+  const size = Number(length);
   const mime = req.headers.get("content-type")?.split(";")[0]?.toLowerCase();
   if (!mime || !formats.has(mime) || !req.body) {
-    return Response.json({ error: "MP4・MOV・WebMの動画を選んでください。 " }, { status: 415 });
+    return Response.json({ error: "MP4・MOV・WebMの動画を選んでください。" }, { status: 415 });
+  }
+  if (!length) {
+    return Response.json(
+      { error: "動画の大きさを確認できませんでした。もう一度お試しください。" },
+      { status: 411 },
+    );
   }
   if (!Number.isSafeInteger(size) || size < 1 || size > videoLimit) {
     return Response.json({ error: "80 MB以下の動画を選んでください。" }, { status: 413 });
@@ -79,13 +86,12 @@ export async function streamVideo(bucket: R2Bucket, id: string, range: string | 
   const { size } = info;
   let start = 0,
     end = size - 1;
-  if (range) {
-    const match = /^bytes=(\d*)-(\d*)$/u.exec(range);
+  // A Range this handler cannot parse (e.g. multiple ranges) is ignored per RFC 9110.
+  const match = range ? /^bytes=(\d*)-(\d*)$/u.exec(range) : null;
+  const partial = Boolean(match && (match[1] || match[2]));
+  if (match && partial) {
     const invalid = () =>
       new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + size } });
-    if (!match || (!match[1] && !match[2])) {
-      return invalid();
-    }
     start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
     if (match[1] && match[2]) {
       end = Math.min(end, Number(match[2]));
@@ -107,8 +113,8 @@ export async function streamVideo(bucket: R2Bucket, id: string, range: string | 
     "Cross-Origin-Resource-Policy": "same-origin",
     "Cache-Control": "private, no-store",
   });
-  if (range) {
+  if (partial) {
     headers.set("Content-Range", "bytes " + start + "-" + end + "/" + size);
   }
-  return new Response(object.body, { status: range ? 206 : 200, headers });
+  return new Response(object.body, { status: partial ? 206 : 200, headers });
 }
