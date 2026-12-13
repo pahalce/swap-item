@@ -58,7 +58,7 @@ h2{font-size:16px;line-height:1.65;margin:0 0 13px;white-space:pre-line}
 .media{max-width:620px;margin:32px auto}
 .media .tags,.media button{margin-top:14px}
 .media button{width:100%;padding:12px}.media button:disabled{opacity:.5;cursor:default}
-.media .terms{background:#e9f5ee;border:0;margin:20px 0 0;padding:14px;font-size:14px}.media [hidden]{display:none}body:has(#camera) nav{display:none}body:has(#camera) .bar{padding-block:12px}
+.media [hidden],#message:empty{display:none}body:has(#camera) nav{display:none}body:has(#camera) .bar{padding-block:12px}
 .media video,article video{width:100%;max-height:420px;background:#102520}
 .media video{margin:14px 0;border-radius:10px}
 article video{aspect-ratio:3/2;display:block}
@@ -206,13 +206,6 @@ export function watchPage(id: string) {
     html`<section class="panel media">
       <h1>交換相手の動画</h1>
       <video src="${videoPath(id)}" controls playsinline preload="metadata"></video>
-      <p>
-        傷や動作を確認し、元のチャットで承認または辞退を伝えてください。再生できない場合は<a
-          href="${videoPath(id)}"
-          download
-          >動画を保存</a
-        >できます。
-      </p>
     </section>`,
   );
 }
@@ -221,31 +214,21 @@ export function capturePage(nonce: string) {
   return layout(
     "商品の撮影",
     html`<section class="panel media">
-        <span class="status live" id="stage">1 / 3　撮影</span>
         <div id="camera">
           <h1 id="heading">商品を撮影</h1>
-          <p id="hint">
-            全体から型番、傷や汚れ、動く様子へ。10〜20秒を目安にゆっくり映してください。
-          </p>
+          <p id="hint">全体・型番・傷・動く様子をゆっくり映してください。</p>
           <video playsinline muted autoplay hidden></video>
-          <p id="message" role="status">カメラとマイクの使用を許可してください。</p>
+          <p id="message" role="status">カメラを許可してください。</p>
           <button class="primary" id="record" hidden>撮影を開始</button>
           <input id="file" type="file" accept="video/*" capture="environment" hidden />
           <button class="primary" id="native" hidden>端末のカメラで撮る</button>
-          <button class="primary" id="send" hidden>この動画で確定</button>
+          <button class="primary" id="send" hidden>送る</button>
           <button id="retry" hidden>撮り直す</button>
-          <div class="terms">
-            映像と音声はAIの確認用に仮保存されます。顔・住所・私的な会話が入らないようにしてください。
-            <p>登録はチャットで同意した後です。上限80 MB。</p>
-          </div>
         </div>
         <div id="done" hidden>
           <h1>撮影できました</h1>
-          <p>
-            まだ登録されていません。元のチャットに戻り、<strong>「撮影したよ」</strong>と送ってください。AIが動画を確認し、登録案を作ります。
-          </p>
+          <p>チャットに戻って<strong>「撮影したよ」</strong>と送ってください。</p>
           <button id="back" class="primary">チャットに戻る</button>
-          <p>戻れない場合はこの画面を閉じてください。</p>
         </div>
       </section>
       <script nonce="${nonce}">
@@ -271,8 +254,7 @@ window.addEventListener("pagehide",release);
 function preview(blob){
  release();
  clip=blob;
- el("stage").textContent="2 / 3　動画の確認";
- el("heading").textContent="映像と音声を確認";
+ el("heading").textContent="この動画で送りますか？";
  el("hint").hidden=true;
  el("record").hidden=el("native").hidden=true;
  el("retry").hidden=false;
@@ -280,13 +262,13 @@ function preview(blob){
  video.controls=true;
  video.src=URL.createObjectURL(blob);
  el("send").hidden=!blob.size||blob.size>80000000;
- message(el("send").hidden?"80 MB以内で撮り直してください。":"傷や汚れは見えますか？ 個人情報が入っていないか確認してください。");
+ message(el("send").hidden?"動画が長すぎます。短く撮り直してください。":"");
 }
 function nativeCamera(){
  release();
  video.hidden=el("record").hidden=true;
  el("native").hidden=false;
- message("端末のカメラで動画を撮影してください。");
+ message("");
 }
 async function openCamera(){
  try{
@@ -295,7 +277,7 @@ async function openCamera(){
  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:true});
  video.srcObject=stream;
  video.hidden=el("record").hidden=false;
- message("撮影は最長30秒です。");
+ message("");
  const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5000000});
  const chunks=[];
  recorder.ondataavailable=e=>chunks.push(e.data);
@@ -303,11 +285,11 @@ async function openCamera(){
  el("record").onclick=()=>{
  if(recorder.state==="recording")return recorder.stop();
  try{recorder.start();}catch{return nativeCamera();}
- el("record").textContent="撮影を終了";
+ el("record").textContent="停止";
  let seconds=0;
- message("録画中　0 / 30 秒");
+ message("0 / 30 秒");
  timer=setInterval(()=>{
- message("録画中　"+(++seconds)+" / 30 秒");
+ message((++seconds)+" / 30 秒");
  if(seconds>=30 && recorder.state==="recording")recorder.stop();
  },1000);
  };
@@ -324,19 +306,18 @@ el("back").onclick=back;
 el("send").onclick=async()=>{
  video.pause();
  el("send").disabled=el("retry").disabled=true;
- message("動画を保存中です。このままお待ちください。");
+ message("送信中…");
  try{
  const response=await fetch(location.pathname,{method:"POST",body:clip});
  if(!response.ok){
- message(response.status===410?"撮影済みか期限切れです。元のチャットで確認してください。":(await response.json()).error);
+ message(response.status===410?"このリンクは使えません。チャットでもう一度リンクをもらってください。":(await response.json()).error);
  return;
  }
  release();
  el("camera").hidden=true;
- el("stage").textContent="3 / 3　チャットで登録内容を確認";
  el("done").hidden=false;
  setTimeout(back,1800);
- }catch{message("保存できませんでした。通信状態を確認してもう一度お試しください。");}
+ }catch{message("送れませんでした。もう一度お試しください。");}
  finally{el("send").disabled=el("retry").disabled=false;}
 };
 openCamera();

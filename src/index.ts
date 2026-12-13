@@ -110,7 +110,7 @@ app.on(["GET", "POST"], "/capture/:token", async (c) => {
   }
   const capture = await services(c.env.DB).capture(c.req.param("token"));
   if (!capture) {
-    return c.text("期限切れか撮影済みです。元のチャットで登録状況を確認してください。", 410);
+    return c.text("このリンクは使えません。チャットでもう一度リンクをもらってください。", 410);
   }
   if (c.req.method === "GET") {
     return c.html(capturePage(nonce));
