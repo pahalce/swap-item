@@ -28,5 +28,18 @@ export function photoStore(bucket: R2Bucket) {
       }
     },
     get: (key: string) => bucket.get(key),
+    // Delete an uploaded photo once its item is gone. External HTTPS URLs are not ours.
+    async discard(photo: string) {
+      const key = photo.startsWith(photoPath("")) ? photo.slice(photoPath("").length) : null;
+      if (!key) {
+        return;
+      }
+      try {
+        await bucket.delete(key);
+      } catch (error) {
+        // The item row is already gone, so the orphaned object can no longer be served.
+        console.error("Photo removal failed", error);
+      }
+    },
   };
 }

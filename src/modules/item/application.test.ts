@@ -23,6 +23,8 @@ it("表記や順序の異なる同じ希望を指定した時、本人の品に�
         saved.push(args);
         return true;
       },
+      offered: async () => [true],
+      remove: async () => null,
     },
     () => "unused",
     "本人",

@@ -1,5 +1,5 @@
 import type { InferOutput } from "valibot";
-import { browseTerms, exchangeCandidates, searchTerms } from "./domain.ts";
+import { browseTerms, exchangeCandidates, searchHint, searchTerms } from "./domain.ts";
 import type { browseInput, candidatesInput, InterestInput, searchInput } from "./domain.ts";
 import type { DiscoveryRepository } from "./ports.ts";
 
@@ -14,10 +14,16 @@ export function discoveryActions(repo: DiscoveryRepository, owner: string, newId
         };
       }
       const rows = await repo.search(owner, query);
-      return {
+      const result = {
         items: rows.slice(0, query.limit),
         nextOffset: rows.length > query.limit ? query.offset + query.limit : null,
       };
+      if (rows.length || query.offset) {
+        return result;
+      }
+      // An empty result is ambiguous: no listings at all, or wording that does not match.
+      const any = await repo.browse(owner, browseTerms({ limit: 1 }));
+      return { ...result, hint: searchHint(query, any.length > 0) };
     },
     async browseItems(input: InferOutput<typeof browseInput>) {
       const query = browseTerms(input);

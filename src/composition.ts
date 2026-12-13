@@ -18,6 +18,7 @@ import { onboardingActions } from "./modules/onboarding/application.ts";
 import { itemActions } from "./modules/item/application.ts";
 import { exchangeActions } from "./modules/exchange/application.ts";
 import { createSearch } from "./modules/matching/application.ts";
+import { photoStore } from "./edge/photos.ts";
 
 async function hash(text: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -30,7 +31,7 @@ function generateKey() {
 
 export const sessionSeconds = 30 * 60;
 
-export function services(binding: D1Database) {
+export function services(binding: D1Database, photos?: R2Bucket) {
   const db = createDb(binding);
   return {
     healthy: () => healthy(db),
@@ -71,7 +72,13 @@ export function services(binding: D1Database) {
       }
       return {
         ...discoveryActions(d1Discovery(db), owner, () => crypto.randomUUID()),
-        ...itemActions(d1Items(db), () => crypto.randomUUID(), owner, Date.now),
+        ...itemActions(
+          d1Items(db),
+          () => crypto.randomUUID(),
+          owner,
+          Date.now,
+          photos ? (photo) => photoStore(photos).discard(photo) : undefined,
+        ),
         ...exchangeActions(d1Proposals(db), owner),
       };
     },

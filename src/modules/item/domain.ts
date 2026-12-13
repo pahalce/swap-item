@@ -34,6 +34,7 @@ export const setConditions = strictObject({
   alternatives: criteria,
   searchable: optional(boolean()),
 });
+export const removeItem = strictObject({ itemId: pipe(string(), uuid()) });
 export const itemView = object({
   id: string(),
   description: nullable(string()),
@@ -107,4 +108,23 @@ export function describeStatus(item: Pick<Item, "criteria" | "exchanged" | "sear
 
 export function withStatus(item: Item) {
   return { ...item, ...describeStatus(item) };
+}
+
+// Matching is exact on normalized tags, so an English or differently spelled tag
+// silently never matches. Name the alternatives no published item satisfies today.
+export function conditionWarnings(criteria: Listing["criteria"], offered: ReadonlyArray<boolean>) {
+  const unmatched = criteria.filter((_, i) => !offered[i]);
+  if (!unmatched.length) {
+    return {};
+  }
+  return {
+    warnings: [
+      {
+        code: "no_matching_listings",
+        alternatives: unmatched,
+        message:
+          "次の希望に一致する他の利用者の公開中の品は現在ありません。条件は日本語タグの完全一致で照合するため、英語や表記ゆれのタグは一致しません。browse_itemsやsearch_itemsで実際のタグを確認し、本人に確認したうえでset_conditionsで見直してください。非公開の品や今後登録される品には一致する可能性があります。",
+      },
+    ],
+  };
 }

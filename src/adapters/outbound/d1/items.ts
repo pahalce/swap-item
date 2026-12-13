@@ -84,6 +84,56 @@ export function d1Items(db: Database): ItemRepository {
       ]);
       return updated?.meta.changes === 1;
     },
+    async offered(owner, criteria) {
+      const { results } = await db.$client
+        .prepare(`SELECT EXISTS (SELECT 1 FROM items i
+          WHERE i.owner<>? AND i.exchanged=0 AND i.criteria IS NOT NULL AND i.search_text IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM json_each(g.value) t
+            WHERE t.value NOT IN (SELECT value FROM json_each(i.tags)))) AS found
+          FROM json_each(?) g ORDER BY g.key`)
+        .bind(owner, JSON.stringify(criteria))
+        .all<{ found: number }>();
+      return results.map((row) => row.found === 1);
+    },
+    async remove(owner, id) {
+      const current = await db.$client
+        .prepare(`SELECT photo,(SELECT json_group_array(DISTINCT proposal) FROM participants
+          WHERE give=items.id OR receive=items.id) AS proposals
+          FROM items WHERE id=? AND owner=? AND exchanged=0`)
+        .bind(id, owner)
+        .first<{ photo: string | null; proposals: string }>();
+      if (!current) {
+        return null;
+      }
+      // Every statement is gated on the item still being the owner's and unexchanged.
+      // A proposal created after the read keeps a foreign key to the item, so the
+      // DELETE fails and the whole batch rolls back instead of leaving a dangling row.
+      const owned = "EXISTS (SELECT 1 FROM items WHERE id=? AND owner=? AND exchanged=0)";
+      const batch = await db.$client
+        .batch([
+          db.$client
+            .prepare(
+              `DELETE FROM participants WHERE proposal IN (SELECT value FROM json_each(?)) AND ${owned}`,
+            )
+            .bind(current.proposals, id, owner),
+          db.$client
+            .prepare(
+              `DELETE FROM proposals WHERE id IN (SELECT value FROM json_each(?)) AND ${owned}`,
+            )
+            .bind(current.proposals, id, owner),
+          db.$client
+            .prepare(`DELETE FROM interests WHERE (give=? OR target=?) AND ${owned}`)
+            .bind(id, id, id, owner),
+          db.$client
+            .prepare("DELETE FROM items WHERE id=? AND owner=? AND exchanged=0")
+            .bind(id, owner),
+        ])
+        .catch((error: unknown) => {
+          console.error("Item removal failed", error);
+          return null;
+        });
+      return batch?.at(-1)?.meta.changes === 1 ? { photo: current.photo } : null;
+    },
   };
 }
 

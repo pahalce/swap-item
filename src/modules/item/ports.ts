@@ -19,4 +19,9 @@ export type ItemRepository = {
     criteria: Listing["criteria"],
     searchable?: boolean,
   ) => Promise<boolean>;
+  // For each alternative, whether another owner's published, unexchanged item has all its tags.
+  offered: (owner: string, criteria: Listing["criteria"]) => Promise<Array<boolean>>;
+  // Deletes the owner's unexchanged item, every proposal it appears in and its interests,
+  // atomically. Returns the removed item's photo reference, or null if nothing was removed.
+  remove: (owner: string, id: string) => Promise<{ photo: string | null } | null>;
 };
