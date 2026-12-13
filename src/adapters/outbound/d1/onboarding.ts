@@ -13,17 +13,24 @@ export function d1Onboarding(db: Database): OnboardingStore {
     async redeem(digest, keyDigests, now) {
       // One batch runs as a transaction, so a concurrent redemption sees the row
       // either before both inserts or after the delete.
-      const results = await db.$client.batch([
+      const results = await db.$client.batch<{ owner: string }>([
         ...keyDigests.map((key) =>
           db.$client
             .prepare(
-              "INSERT INTO invitations(digest,owner) SELECT ?,owner FROM onboardings WHERE digest=? AND expires_at>?",
+              "INSERT INTO invitations(digest,owner) SELECT ?,owner FROM onboardings WHERE digest=? AND expires_at>? RETURNING owner",
             )
             .bind(key, digest, now),
         ),
         db.$client.prepare("DELETE FROM onboardings WHERE digest=?").bind(digest),
       ]);
-      return results[0]?.meta.changes === 1;
+      return results[0]?.results[0]?.owner ?? null;
+    },
+    async register(owner, keyDigests) {
+      await db.$client.batch(
+        keyDigests.map((key) =>
+          db.$client.prepare("INSERT INTO invitations(digest,owner) VALUES (?,?)").bind(key, owner),
+        ),
+      );
     },
   };
 }

@@ -10,7 +10,7 @@ MuseやChatGPTに手持ちのモノと交換条件を伝えると、AIエージ�
 
 ローカル開発・CI・デプロイで使う Node.js のバージョンは [.node-version](.node-version) に固定しています。Vite+ では `vp env current` で使用中のバージョンを確認できます。
 
-- [P0の使い方・招待URLによるオンボーディングとAI接続](docs/p0.md)
+- [P0の使い方・オンボーディングとAI接続](docs/p0.md)
 - [アーキテクチャと依存方向](docs/architecture.md)
 - [worktreeを使った並列開発](docs/worktree-development.md)
 - [データベーステスト](docs/database-testing.md)

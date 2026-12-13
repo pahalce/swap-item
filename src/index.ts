@@ -45,6 +45,15 @@ app.get("/guide", (c) => {
   protect(c, nonce);
   return c.html(guidePage(new URL(c.req.url).origin, nonce));
 });
+app.post("/start", async (c) => {
+  const nonce = crypto.randomUUID();
+  protect(c, nonce);
+  if (!sameOrigin(c)) {
+    return c.body(null, 403);
+  }
+  const keys = await services(c.env.DB).onboarding.signUp();
+  return c.html(keysPage(new URL(c.req.url).origin, keys, nonce));
+});
 app.get("/welcome/:code", async (c) => {
   protect(c);
   if (await services(c.env.DB).onboarding.pending(c.req.param("code"))) {

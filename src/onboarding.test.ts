@@ -78,6 +78,7 @@ describe("招待リンクからのオンボーディング", () => {
     expect(chatgpt.pathname).toMatch(/^\/mcp\/[a-f0-9]{64}$/u);
     expect(museUrl.pathname).toBe("/mcp");
     expect(page).toContain(`${ORIGIN}/openapi.json`);
+    expect(page).toContain("owner-a");
     await callTool(chatgpt.pathname, {}, "register_item", { description: "文庫本", tags: ["本"] });
     const listed = await callTool("/mcp", { Authorization: `Bearer ${museKey}` }, "list_items");
     expect(JSON.stringify(await listed.json())).toContain("文庫本");
@@ -170,5 +171,67 @@ describe("使い方ガイド", () => {
     expect(page).toContain("Museで使う");
     expect(copied(page, "muse-url")).toBe(`${ORIGIN}/mcp`);
     expect(page).not.toMatch(/[a-f0-9]{64}/u);
+  });
+});
+
+function start(origin = ORIGIN) {
+  return app.request("/start", { method: "POST", headers: { Origin: origin } }, { DB: d1.db });
+}
+
+function ownerOf(page: string) {
+  return page.match(/利用者ID: <code>([^<]+)<\/code>/u)?.[1];
+}
+
+describe("招待なしで利用を始める", () => {
+  it("使い方ガイドから利用を始めた時、発行された鍵でMCPを使えること", async () => {
+    // Arrange
+    const guide = await (await open("/guide")).text();
+
+    // Act
+    const response = await start();
+
+    // Assert
+    expect(guide).toContain('action="/start"');
+    expect(response.status).toBe(200);
+    const page = await response.text();
+    const chatgpt = new URL(copied(page, "chatgpt"));
+    await callTool(chatgpt.pathname, {}, "register_item", { description: "文庫本", tags: ["本"] });
+    const listed = await callTool(
+      "/mcp",
+      { Authorization: `Bearer ${copied(page, "muse-key")}` },
+      "list_items",
+    );
+    expect(JSON.stringify(await listed.json())).toContain("文庫本");
+  });
+
+  it("2回利用を始めた時、それぞれ別の利用者として登録されること", async () => {
+    // Arrange
+    const first = await (await start()).text();
+    await callTool(new URL(copied(first, "chatgpt")).pathname, {}, "register_item", {
+      description: "文庫本",
+      tags: ["本"],
+    });
+
+    // Act
+    const second = await (await start()).text();
+
+    // Assert
+    expect(ownerOf(first)).toMatch(/^[0-9a-f-]{36}$/u);
+    expect(ownerOf(second)).not.toBe(ownerOf(first));
+    const listed = await callTool(
+      "/mcp",
+      { Authorization: `Bearer ${copied(second, "muse-key")}` },
+      "list_items",
+    );
+    expect(JSON.stringify(await listed.json())).not.toContain("文庫本");
+  });
+
+  it("別のオリジンから利用開始を要求された時、403を返し鍵を発行しないこと", async () => {
+    // Act
+    const response = await start("https://attacker.example");
+
+    // Assert
+    expect(response.status).toBe(403);
+    expect(await keyCount()).toBe(0);
   });
 });

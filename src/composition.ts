@@ -35,7 +35,13 @@ export function services(binding: D1Database) {
         ...exchangeActions(d1Proposals(db), owner),
       };
     },
-    onboarding: onboardingActions(d1Onboarding(db), hash, generateKey, Date.now),
+    onboarding: onboardingActions(
+      d1Onboarding(db),
+      hash,
+      generateKey,
+      () => crypto.randomUUID(),
+      Date.now,
+    ),
     findExchanges: createSearch(d1Matching(db), hash, Date.now),
   };
 }

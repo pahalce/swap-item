@@ -116,7 +116,11 @@ export function welcomePage() {
   );
 }
 
-export function keysPage(origin: string, keys: { chatgpt: string; muse: string }, nonce: string) {
+export function keysPage(
+  origin: string,
+  keys: { owner: string; chatgpt: string; muse: string },
+  nonce: string,
+) {
   return page(
     "swap-itemの接続設定",
     html`<h1>接続用の鍵を発行しました</h1>
@@ -133,6 +137,10 @@ export function keysPage(origin: string, keys: { chatgpt: string; muse: string }
         muse: copyField("muse-key", "Bearerトークン（Muse用の鍵）", keys.muse),
       })}
       ${usageGuide()}
+      <p class="note">
+        あなたの利用者ID: <code>${keys.owner}</code><br />
+        運営に問い合わせるときに伝えてください。鍵ではないので、知られても操作はされません。
+      </p>
       <p class="note">
         この手順は鍵を除いて <a href="/guide">使い方ガイド</a> でいつでも読み返せます。
       </p>`,
@@ -151,21 +159,37 @@ export function guidePage(origin: string, nonce: string) {
       <h2>はじめるまでの流れ</h2>
       <ol>
         <li>
-          運営から招待URLを受け取る（招待制です。有効期限は${INVITATION_LIFETIME_DAYS}日、1回限り）
+          下の「利用を始める」を押して、あなた専用の接続用の鍵を発行する（運営から招待URLを受け取った場合は、そちらからでも同じです）
         </li>
-        <li>招待URLを開き、「接続用の鍵を発行する」を押す</li>
         <li>表示された接続情報を、下の手順でChatGPTかMuse（両方でも可）に登録する</li>
         <li>AIに品物と交換したい条件を伝え、届いた提案を承認または辞退する</li>
       </ol>
+      <section class="card">
+        <h3>利用を始める</h3>
+        <ul>
+          <li>
+            鍵は<strong>次の画面で一度だけ</strong>表示されます。自分の端末で開き、そのまま設定してください。
+          </li>
+          <li>
+            鍵を持っている人は、あなたとして品物の登録や提案の承認ができます。他人に渡したり、チャットに貼ったりしないでください。
+          </li>
+          <li>
+            押すたびに新しい利用者として登録されます。すでに鍵を持っている場合は押さないでください。
+          </li>
+        </ul>
+        <form method="post" action="/start">
+          <button class="primary" type="submit">利用を始める（鍵を発行する）</button>
+        </form>
+      </section>
       <p class="note">
-        鍵は招待ページで一度だけ表示されます。このページには鍵は表示されないので、手元に控えた接続情報を使ってください。
+        このページには鍵は表示されません。設定には、鍵の発行画面で控えた接続情報を使ってください。
       </p>
       ${connectionSteps(origin, {
         chatgpt: placeholder(
           "ChatGPT用の接続URL",
-          "招待ページで発行した「ChatGPT用の接続URL」（鍵を含みます）",
+          "鍵の発行画面で表示された「ChatGPT用の接続URL」（鍵を含みます）",
         ),
-        muse: placeholder("Bearerトークン（Muse用の鍵）", "招待ページで発行した「Muse用の鍵」"),
+        muse: placeholder("Bearerトークン（Muse用の鍵）", "鍵の発行画面で表示された「Muse用の鍵」"),
       })}
       ${usageGuide()}`,
     nonce,
@@ -247,7 +271,7 @@ function usageGuide() {
 
     <h2>困ったときは</h2>
     <p>
-      鍵が漏れた、端末をなくしたなどの場合は、招待をくれた運営に連絡してください。鍵を無効にして、新しい招待リンクを発行します。
+      鍵が漏れた、端末をなくしたなどの場合は、利用者IDを添えて運営に連絡してください。鍵を無効にして、品物と提案を引き継いだまま新しい鍵を発行できる招待リンクを渡します。
     </p>`;
 }
 
@@ -256,7 +280,10 @@ export function unavailablePage() {
     "招待リンクが無効です",
     html`<h1>この招待リンクは使えません</h1>
       <p>
-        リンクの有効期限（発行から${INVITATION_LIFETIME_DAYS}日）が切れているか、すでに鍵の発行に使われています。招待をくれた運営に、新しい招待リンクを依頼してください。
+        リンクの有効期限（発行から${INVITATION_LIFETIME_DAYS}日）が切れているか、すでに鍵の発行に使われています。招待をくれた運営に新しい招待リンクを依頼するか、<a
+          href="/guide"
+          >使い方ガイド</a
+        >から利用を始めてください。
       </p>`,
   );
 }
