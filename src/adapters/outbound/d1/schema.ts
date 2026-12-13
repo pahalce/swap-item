@@ -53,6 +53,13 @@ export const invitations = sqliteTable("invitations", {
   owner: text().notNull(),
 });
 
+// One-time invitation links. Opening one issues the owner's connection keys.
+export const onboardings = sqliteTable("onboardings", {
+  digest: text().primaryKey(),
+  owner: text().notNull(),
+  expiresAt: integer("expires_at").notNull(),
+});
+
 export const searchProgress = sqliteTable("search_progress", {
   id: integer().primaryKey(),
   cursor: text().notNull(),

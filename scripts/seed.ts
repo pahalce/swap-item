@@ -2,10 +2,11 @@
 // 本番のD1には投入できない。何度実行しても同じ状態に戻る（品は上書きし、関係する未回答の提案は無効にする）。
 import { execFileSync } from "node:child_process";
 
+import { ENVIRONMENTS } from "../environments.ts";
 import { normalize, normalizeCriteria } from "../src/modules/item/domain.ts";
 import { withLocalDatabase } from "./local-db.ts";
 
-const stagingDatabaseId = "8023eb3b-fe2d-4ca7-b606-79c2f57c68c7";
+const stagingDatabaseId = ENVIRONMENTS.staging.database.id;
 
 const target = process.argv[2];
 if (target !== "--local" && target !== "--staging") {
