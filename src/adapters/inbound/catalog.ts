@@ -1,7 +1,7 @@
 import type { MatchingReport } from "../../modules/matching/domain.ts";
 import { html, raw } from "hono/html";
 import type { InferOutput } from "valibot";
-import type { inventoryItem } from "../../modules/item/domain.ts";
+import type { inventoryItem, prepareItem } from "../../modules/item/domain.ts";
 
 type Item = Pick<OwnItem, "id" | "description" | "tags" | "photo">;
 type OwnItem = InferOutput<typeof inventoryItem>;
@@ -13,7 +13,7 @@ a{color:#166950;text-underline-offset:4px}
 header{background:white;border-bottom:1px solid #dfe6df}
 .bar,main{max-width:1200px;margin:auto;padding:0 30px}
 .bar,nav,.heading,.brand,.search,.status,footer{display:flex;align-items:center}
-.bar{gap:56px}
+.bar{gap:56px;min-height:60px}.bar:has(>span.end){padding-block:12px;gap:10px}.bar>span.end{color:#50635a;font-size:13px}
 .brand{gap:9px;font-size:23px;font-weight:750;letter-spacing:-1px;text-decoration:none}
 .brand svg{background:#166950;color:white;border-radius:11px;padding:6px;width:36px;height:36px}
 nav{gap:30px}
@@ -75,7 +75,7 @@ details.registration{max-width:none;margin:0 0 24px;padding:20px 24px}
 @media(max-width:560px){.grid{grid-template-columns:1fr;gap:16px}}
 `;
 
-function layout(title: string, body: unknown, loggedIn = true) {
+function layout(title: string, body: unknown, loggedIn: boolean | "capture" = true) {
   const link = (path: string, label: string) =>
     html`<a href="${path}" ${title === label ? html`aria-current="page"` : ""}>${label}</a>`;
   return html`<!doctype html>
@@ -102,11 +102,17 @@ function layout(title: string, body: unknown, loggedIn = true) {
                 <path d="M3 8h17l-5-5M21 16H4l5 5" /></svg
               >swap-item</a
             >
-            <nav>${link("/items", "みんなの商品")}${link("/items/mine", "自分の商品")}</nav>
-            <div class="end">
-              <a href="/guide">使い方</a
-              >${loggedIn ? html`<form method="post" action="/items/logout"><button>ログアウト</button></form>` : ""}
-            </div>
+            ${
+              loggedIn === "capture"
+                ? html`<span class="end">商品写真の登録</span>`
+                : html`<nav>
+                      ${link("/items", "みんなの商品")}${link("/items/mine", "自分の商品")}
+                    </nav>
+                    <div class="end">
+                      <a href="/guide">使い方</a
+                      >${loggedIn ? html`<form method="post" action="/items/logout"><button>ログアウト</button></form>` : ""}
+                    </div>`
+            }
           </div>
         </header>
         <main>${body}</main>
@@ -196,6 +202,77 @@ export function reportPanel(report: MatchingReport | null) {
     ${report.drafts ? html`<p>条件未設定の品は探索が始まっていません。AIに「希望メモをもとに交換条件を相談したい」と伝えてください。</p>` : ""}`;
 }
 
+function photoFields() {
+  return html`
+    <div>
+      <h2>差し出す品を撮影</h2>
+      <p>
+        明るい場所で、全体 → 傷や汚れ →
+        動く様子の順に10〜20秒ほど撮ってください。顔や住所の映り込みにご注意ください。
+      </p>
+      <label>動画を撮る・選ぶ（任意）<input id="clip" type="file" accept="video/*" /></label>
+      <div id="editor" hidden>
+        <video controls muted playsinline></video>
+        <button type="button" id="capture" class="primary">この場面を商品写真にする</button>
+      </div>
+      <p>動画は端末内で処理し、選んだ1枚だけを送信します。写真を直接選んでも登録できます。</p>
+      <label
+        >商品写真（JPEG・PNG・WebP）<input
+          required
+          type="file"
+          name="photo"
+          accept="image/jpeg,image/png,image/webp"
+      /></label>
+      <img hidden id="preview" alt="登録する商品写真の確認" />
+      <p>1 MBを超える写真は縮小します。位置情報は事前に削除してください。</p>
+    </div>
+  `;
+}
+
+export function capturePage(draft: InferOutput<typeof prepareItem>, nonce: string, error = "") {
+  const criteria = draft.alternatives?.map((group) => group.join(" ＋ ")).join(" または ");
+  return layout(
+    "商品写真を追加",
+    html`<section class="panel registration">
+      <span class="status live">会話から入力済み</span>
+      <h1>${draft.tags.join("・")}</h1>
+      ${draft.description ? html`<p>${draft.description}</p>` : ""}
+      <div class="condition">
+        <small>交換の希望</small>${draft.preference ?? criteria ?? "あとでAIと相談"}
+        <small>送信後の状態</small>
+        ${criteria ? html`${criteria} を探索 · ${draft.searchable ? "写真・説明・タグを検索公開" : "検索非公開（提案相手には表示）"}` : "下書き保存 · 条件を決めるまで探索は始まりません"}
+      </div>
+      <p>内容を変えたいときは、送信せずに元のチャットで伝えてください。</p>
+      ${error ? html`<p role="alert">${error}</p>` : ""}
+      <form method="post" enctype="multipart/form-data">
+        ${photoFields()}
+        <button type="submit" class="primary">この写真で登録する</button>
+        <p role="status"></p>
+      </form>
+      <script nonce="${nonce}">
+        ${raw(inventoryScript)};
+      </script>
+    </section>`,
+    "capture",
+  );
+}
+
+export function captureDone(searching: boolean) {
+  return layout(
+    "登録完了",
+    html`<section class="panel">
+      <h1>登録しました</h1>
+      <p>
+        ${searching ? "次の自動探索から対象になります。" : "下書きに保存しました。元のチャットで交換の希望を相談しましょう。"}
+      </p>
+      <p>
+        元のチャットに戻り「登録できたよ。毎朝9時にマッチング状況を教えて」のように伝えてください。
+      </p>
+    </section>`,
+    "capture",
+  );
+}
+
 export function inventoryPage(
   items: Array<OwnItem>,
   nonce: string,
@@ -218,30 +295,9 @@ export function inventoryPage(
         <summary>動画・写真から商品を登録</summary>
         ${error ? html`<p role="alert">${error}</p>` : ""}
         <form action="/items/upload" method="post" enctype="multipart/form-data">
+          ${photoFields()}
           <div>
-            <h2>① 差し出す品を撮影</h2>
-            <p>
-              明るい場所で、全体 → 傷や汚れ →
-              動く様子の順に10〜20秒ほど撮ってください。顔や住所の映り込みにご注意ください。
-            </p>
-            <label>動画を撮る・選ぶ（任意）<input id="clip" type="file" accept="video/*" /></label>
-            <div id="editor" hidden>
-              <video controls muted playsinline></video>
-              <button type="button" id="capture" class="primary">この場面を商品写真にする</button>
-            </div>
-            <p>動画は端末内で処理し、選んだ1枚だけを送信します。写真を直接選んでも登録できます。</p>
-            <label
-              >商品写真（JPEG・PNG・WebP）<input
-                required
-                type="file"
-                name="photo"
-                accept="image/jpeg,image/png,image/webp"
-            /></label>
-            <img hidden id="preview" alt="登録する商品写真の確認" />
-            <p>1 MBを超える写真は縮小します。位置情報は事前に削除してください。</p>
-          </div>
-          <div>
-            <h2>② 品物と交換の希望を入力</h2>
+            <h2>品物と交換の希望を入力</h2>
             <label
               >品物のタグ（空白区切り、20個まで）<input
                 required

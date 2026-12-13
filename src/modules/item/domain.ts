@@ -8,6 +8,7 @@ import {
   number,
   object,
   optional,
+  omit,
   pipe,
   regex,
   strictObject,
@@ -30,6 +31,7 @@ export const registerItem = strictObject({
   alternatives: optional(criteria),
   searchable: optional(boolean()),
 });
+export const prepareItem = omit(registerItem, ["photo"]);
 export const setConditions = strictObject({
   itemId: pipe(string(), uuid()),
   alternatives: criteria,

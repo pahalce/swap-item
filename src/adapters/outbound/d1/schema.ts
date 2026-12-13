@@ -101,3 +101,12 @@ export const matchingReports = sqliteTable("matching_reports", {
   waiting: integer().notNull(),
   exchanged: integer().notNull(),
 });
+
+export const captures = sqliteTable("captures", {
+  digest: text().primaryKey(),
+  invitation: text()
+    .notNull()
+    .references(() => invitations.digest, { onDelete: "cascade" }),
+  draft: text({ mode: "json" }).notNull(),
+  expiresAt: integer("expires_at").notNull(),
+});

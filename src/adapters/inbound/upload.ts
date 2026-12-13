@@ -5,9 +5,9 @@ const fields = pick(registerItem, ["tags", "description", "preference", "alterna
 export const maxPhotoBytes = 1_000_000;
 
 export async function parseUpload(form: FormData) {
-  const file = form.get("photo");
-  if (!file || typeof file === "string" || file.size > maxPhotoBytes) {
-    return { error: "1 MB以下の写真を選択してください。" };
+  const photo = await parsePhoto(form.get("photo"));
+  if (!photo.value) {
+    return photo;
   }
   const tags = form.get("tags");
   const description = form.get("description");
@@ -35,6 +35,19 @@ export async function parseUpload(form: FormData) {
         "タグは各64文字以内で1〜20個、説明は1000文字、希望メモは500文字以内、希望タグは各64文字以内で10個までです。",
     };
   }
+  return {
+    value: {
+      ...parsed.output,
+      searchable: parsed.output.alternatives ? form.get("publish") === "yes" : undefined,
+      photo: photo.value,
+    },
+  };
+}
+
+export async function parsePhoto(file: ReturnType<FormData["get"]>) {
+  if (!file || typeof file === "string" || file.size > maxPhotoBytes) {
+    return { error: "1 MB以下の写真を選択してください。" };
+  }
   const bytes = new Uint8Array(await file.arrayBuffer());
   const header = bytes.slice(0, 16).toHex();
   const mime =
@@ -50,11 +63,5 @@ export async function parseUpload(form: FormData) {
   if (!mime || mime !== file.type) {
     return { error: "JPEG・PNG・WebPの写真を選択してください。" };
   }
-  return {
-    value: {
-      ...parsed.output,
-      searchable: parsed.output.alternatives ? form.get("publish") === "yes" : undefined,
-      photo: { mime, bytes },
-    },
-  };
+  return { value: { mime, bytes } };
 }
