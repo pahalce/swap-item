@@ -1,3 +1,6 @@
+import { captureStore } from "./adapters/outbound/d1/captures.ts";
+import { finishVideo, api, postVideo, videoBytes } from "../tests/video.ts";
+import { parse, object, string } from "valibot";
 import { describe, expect, it } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
 import { services } from "./composition.ts";
@@ -208,28 +211,37 @@ describe("一覧の閲覧セッション", () => {
   );
 });
 
-function upload(
-  cookie: string,
-  bytes: Uint8Array<ArrayBuffer>,
-  fields: Record<string, string> = {},
-) {
-  const body = new FormData();
-  for (const [name, value] of Object.entries(fields)) {
-    body.set(name, value);
-  }
-  body.set("tags", "本 文庫本");
-  body.set("photo", new Blob([bytes], { type: "image/png" }), "book.png");
-  return app.request(
-    "/items/upload",
-    { method: "POST", headers: { cookie }, body },
-    { DB: d1.db, PHOTOS: d1.photos },
-  );
+function env() {
+  return { DB: d1.db, PHOTOS: d1.photos };
+}
+async function prepareVideo(key: string) {
+  return parse(
+    object({ captureUrl: string() }),
+    await (await api(env(), key, "prepare_item", {})).json(),
+  ).captureUrl;
+}
+function publish(key: string, terms: object = {}) {
+  return finishVideo(env(), key, {
+    videoAnalysis: { title: "文庫本", description: "表紙に傷", tags: ["本"] },
+    ...terms,
+  });
+}
+function upload(url: string, bytes = videoBytes, mime = "video/mp4") {
+  return postVideo({ DB: d1.db, PHOTOS: d1.photos }, url, bytes, mime);
 }
 
-describe("商品写真のアップロード", () => {
+describe("動画の投稿と閲覧", () => {
   const png = Uint8Array.fromBase64(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",
   );
+  async function legacyPhoto(owner: string) {
+    const id = crypto.randomUUID();
+    await d1.photos.put(id, png, { httpMetadata: { contentType: "image/png" } });
+    await d1.db
+      .prepare("INSERT INTO items(id,owner,photo,tags) VALUES (?,?,?,?)")
+      .bind(id, owner, "/items/photos/" + id, '["本"]')
+      .run();
+  }
   it("希望メモと希望タグを付けて公開した時、メモは本人だけに表示されること", async () => {
     // Arrange
     const owner = await member();
@@ -237,19 +249,17 @@ describe("商品写真のアップロード", () => {
     const preference = "高価なものなら相談したい";
 
     // Act
-    const response = await upload(owner.cookie, png, {
+    const response = await publish(owner.muse, {
       preference,
-      wanted: "洗濯機 冷蔵庫",
-      publish: "yes",
+      alternatives: [["洗濯機"], ["冷蔵庫"]],
+      searchable: true,
     });
-    const mine = await (
-      await request(response.headers.get("location") ?? "/", owner.cookie)
-    ).text();
+    const mine = await (await request("/items/mine", owner.cookie)).text();
     const catalog = await (await request("/items", other.cookie)).text();
 
     // Assert
-    expect(response.status).toBe(303);
-    expect(mine).toContain("を探索対象に登録しました");
+    expect(response.status).toBe(200);
+    expect(catalog).toContain("<video");
     expect(mine).toContain(preference);
     expect(mine).toContain("冷蔵庫 または 洗濯機");
     expect(catalog).toContain("文庫本");
@@ -259,7 +269,7 @@ describe("商品写真のアップロード", () => {
     // Arrange
     const owner = await member();
     const other = await member();
-    await upload(owner.cookie, png, { preference: "洗濯機が気になる" });
+    await publish(owner.muse, { preference: "洗濯機が気になる" });
 
     // Act
     await services(d1.db).findExchanges();
@@ -271,13 +281,13 @@ describe("商品写真のアップロード", () => {
     expect(unrelated).toContain("初回の集計を待っています");
     expect((await request("/items/report")).status).toBe(401);
   });
-  it("写真付きで登録した時、本人だけが非公開の写真を閲覧できること", async () => {
+  it("既存の非公開写真がある時、本人だけが閲覧できること", async () => {
     // Arrange
     const owner = await member();
     const other = await member();
 
     // Act
-    const response = await upload(owner.cookie, png);
+    await legacyPhoto(owner.owner);
     const page = await (await request("/items/mine", owner.cookie)).text();
     const path = page.match(/src="(\/items\/photos\/[^"]+)"/u)?.[1] ?? "/";
     const photo = await request(path, owner.cookie);
@@ -285,34 +295,34 @@ describe("商品写真のアップロード", () => {
     const stored = await d1.photos.get(path.slice("/items/photos/".length));
 
     // Assert
-    expect(response.status).toBe(303);
     expect(photo.headers.get("content-type")).toBe("image/png");
     expect(new Uint8Array(await photo.arrayBuffer())).toEqual(png);
     expect(denied.status).toBe(404);
     expect(new Uint8Array(await stored!.arrayBuffer())).toEqual(png);
   });
-  it("登録上限に達した時、R2に写真が残らないこと", async () => {
+  it("登録上限に達した時、確定できず仮動画が期限後に削除されること", async () => {
     // Arrange
-    const { owner, cookie } = await member();
+    const { owner, muse } = await member();
     for (let i = 0; i < 20; i++) {
       await add(owner, String(i));
     }
-    const before = await d1.photos.list();
-
     // Act
-    const response = await upload(cookie, png);
-
+    const response = await publish(muse);
+    const { id } = parse(
+      object({ id: string() }),
+      await d1.db.prepare("SELECT id FROM pending_videos").first(),
+    );
+    await d1.db.prepare("UPDATE captures SET expires_at=0").run();
+    await captureStore(d1.client).expire(d1.photos);
     // Assert
     expect(response.status).toBe(400);
-    expect((await d1.photos.list()).objects.map((o) => o.key)).toEqual(
-      before.objects.map((o) => o.key),
-    );
+    expect(await d1.photos.get("videos/" + id)).toBeNull();
   });
   it("商品を検索公開した時、他の登録者も写真を閲覧できること", async () => {
     // Arrange
     const owner = await member();
     const other = await member();
-    await upload(owner.cookie, png);
+    await legacyPhoto(owner.owner);
     const actions = await services(d1.db).authenticate(owner.muse);
     const item = (await actions!.listItems())[0]!;
     await actions!.setConditions({ itemId: item.id, alternatives: [["時計"]] });
@@ -327,7 +337,7 @@ describe("商品写真のアップロード", () => {
   it("写真付きの商品をAIから削除した時、R2の写真も削除され閲覧できなくなること", async () => {
     // Arrange
     const owner = await member();
-    await upload(owner.cookie, png);
+    await legacyPhoto(owner.owner);
     const item = (await (await services(d1.db).authenticate(owner.muse))!.listItems())[0]!;
 
     // Act
@@ -346,17 +356,165 @@ describe("商品写真のアップロード", () => {
     expect(await d1.photos.get(item.photo!.slice("/items/photos/".length))).toBeNull();
     expect((await request(item.photo!, owner.cookie)).status).toBe(404);
   });
-  it.each([
-    ["偽装したPNG", new Uint8Array([1, 2])],
-    ["1 MBを超える写真", new Uint8Array(1_000_001)],
-  ] as const)("%sを送信した時、登録を拒否すること", async (_, bytes) => {
+  it("写真や映像のないファイルを送った時、登録せずに同じリンクで再試行できること", async () => {
     // Arrange
-    const { cookie } = await member();
+    const { muse } = await member();
+    const url = await prepareVideo(muse);
 
     // Act
-    const response = await upload(cookie, bytes);
+    const image = await upload(url, png, "image/png");
+    const invalid = await upload(url, png);
+    const retried = await upload(url);
 
     // Assert
-    expect(response.status).toBe(400);
+    expect(image.status).toBe(415);
+    expect(invalid.status).toBe(400);
+    expect(retried.status).toBe(201);
+  });
+  it("同じ動画投稿リンクに同時送信した時、1件だけ保存されること", async () => {
+    // Arrange
+    const { muse } = await member();
+    const url = await prepareVideo(muse);
+    const before = await d1.photos.list();
+
+    // Act
+    const results = await Promise.all([upload(url), upload(url)]);
+
+    // Assert
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect((await d1.photos.list()).objects).toHaveLength(before.objects.length + 1);
+    expect((await request(url)).status).toBe(410);
+  });
+  it("投稿リンクが期限切れの時、動画を登録できないこと", async () => {
+    // Arrange
+    const url = await prepareVideo((await member()).muse);
+    await d1.db.prepare("UPDATE captures SET expires_at=0").run();
+
+    // Act
+    const response = await upload(url);
+
+    // Assert
+    expect(response.status).toBe(410);
+  });
+  it("非公開の品を受け取る提案がある時、本人が動画を部分再生でき辞退後は閲覧できないこと", async () => {
+    // Arrange
+    const a = await member(),
+      b = await member(),
+      other = await member();
+    const terms = { alternatives: [["本"]], searchable: false };
+    await publish(a.muse, terms);
+    await publish(b.muse, terms);
+    await services(d1.db).findExchanges();
+    const actions = await services(d1.db).authenticate(a.muse);
+    const [offer] = await actions!.listProposals();
+    const path = offer!.receive.video!;
+    const watch = "/items/watch/" + offer!.receive.id;
+
+    // Act
+    const page = await request(watch, a.cookie);
+    const playback = await app.request(
+      path,
+      { headers: { cookie: a.cookie, Range: "bytes=4-7" } },
+      { DB: d1.db, PHOTOS: d1.photos },
+    );
+    const unrelated = await request(path, other.cookie);
+    await actions!.respond({ proposalId: offer!.id, decision: "decline" });
+    const after = await request(path, a.cookie);
+
+    // Assert
+    expect(await page.text()).toContain(path);
+    expect(playback.status).toBe(206);
+    expect(playback.headers.get("Content-Range")).toBe("bytes 4-7/" + videoBytes.length);
+    expect(await playback.text()).toBe("ftyp");
+    expect(unrelated.status).toBe(404);
+    expect(after.status).toBe(404);
+  });
+  it("出品者が動画付きの品を削除した時、元動画も削除されること", async () => {
+    // Arrange
+    const owner = await member();
+    const { id } = parse(object({ id: string() }), await (await publish(owner.muse)).json());
+
+    // Act
+    const before = await request("/items/videos/" + id, owner.cookie);
+    await api(env(), owner.muse, "remove_item", { itemId: id });
+
+    // Assert
+    expect(new Uint8Array(await before.arrayBuffer())).toEqual(videoBytes);
+    expect(await d1.photos.get("videos/" + id)).toBeNull();
+  });
+});
+
+async function start(key: string) {
+  const { captureId, captureUrl } = parse(
+    object({ captureId: string(), captureUrl: string() }),
+    await (await api(env(), key, "prepare_item", {})).json(),
+  );
+  await upload(captureUrl);
+  return { captureId };
+}
+async function issue(key: string, input: { captureId: string }) {
+  return parse(
+    object({ videoUrl: string() }),
+    await (await api(env(), key, "get_capture_video", input)).json(),
+  ).videoUrl;
+}
+describe("動画を確認してから会話で登録", () => {
+  const draft = { videoAnalysis: { title: "カメラ", description: "角に傷", tags: ["カメラ"] } };
+  it("撮影を確定した時、接続元だけが元動画のURLを発行でき、動画取得前は登録案を作れないこと", async () => {
+    // Arrange
+    const { muse } = await member(),
+      other = await member();
+    const input = await start(muse);
+    // Act
+    const denied = await api(env(), other.muse, "get_capture_video", input);
+    const old = await issue(muse, input);
+    const url = await issue(muse, input);
+    const early = await api(env(), muse, "review_item", { ...input, ...draft });
+    const video = await request(url);
+    await d1.db.prepare("UPDATE pending_videos SET valid_until=0").run();
+    // Assert
+    expect(denied.status).toBe(400);
+    expect(early.status).toBe(400);
+    expect((await request(old)).status).toBe(404);
+    expect(new Uint8Array(await video.arrayBuffer())).toEqual(videoBytes);
+    expect((await request(url)).status).toBe(404);
+    expect(await (await api(env(), muse, "list_items", {})).json()).toEqual([]);
+  });
+  it("確認案を修正した時、同意した最新版だけを一度登録でき、解析URLが失効すること", async () => {
+    // Arrange
+    const { muse } = await member();
+    const input = await start(muse);
+    const url = await issue(muse, input);
+    await (await request(url)).arrayBuffer();
+    const review = async (title: string) =>
+      parse(
+        object({ confirmationId: string() }),
+        await (
+          await api(env(), muse, "review_item", {
+            ...input,
+            videoAnalysis: { ...draft.videoAnalysis, title },
+            alternatives: [["本"]],
+          })
+        ).json(),
+      );
+    const first = await review("カメラ");
+    const final = await review("一眼レフ");
+    const register = (version: object, confirmed: boolean) =>
+      api(env(), muse, "register_item", { ...input, ...version, confirmed });
+    // Act
+    const stale = await register(first, true);
+    const declined = await register(final, false);
+    const before = await (await api(env(), muse, "list_items", {})).json();
+    const results = await Promise.all([register(final, true), register(final, true)]);
+    // Assert
+    expect(stale.status).toBe(400);
+    expect(declined.status).toBe(400);
+    expect(before).toEqual([]);
+    expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([200, 400]);
+    expect(await (await api(env(), muse, "list_items", {})).json()).toMatchObject([
+      { title: "一眼レフ", searchable: false },
+    ]);
+    expect((await request(url)).status).toBe(404);
+    expect(await d1.db.prepare("SELECT id FROM pending_videos").first()).toBeNull();
   });
 });

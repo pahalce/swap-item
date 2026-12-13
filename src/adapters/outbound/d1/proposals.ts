@@ -10,8 +10,8 @@ export function d1Proposals(db: Database): ProposalRepository {
       const { results } = await db.$client
         .prepare(`SELECT p.id,p.status,m.decision,m.reason,
     (SELECT count(*) FROM participants WHERE proposal=p.id) AS size,
-    json_object('id',g.id,'description',g.description,'photo',g.photo) give,
-    json_object('id',r.id,'description',r.description,'photo',r.photo,'tags',json(r.tags)) receive
+    json_object('id',g.id,'title',g.title,'description',g.description,'photo',g.photo,'video',g.video) give,
+    json_object('id',r.id,'title',r.title,'description',r.description,'photo',r.photo,'video',r.video,'tags',json(r.tags)) receive
     FROM participants m JOIN proposals p ON p.id=m.proposal
     JOIN items g ON g.id=m.give JOIN items r ON r.id=m.receive
     WHERE m.owner=? AND (?=0 OR (p.status='pending' AND m.decision IS NULL))

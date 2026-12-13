@@ -57,6 +57,13 @@
       "when": 1797151629907,
       "tag": "0007_capture_links",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797153741688,
+      "tag": "0008_item_video",
+      "breakpoints": true
     }
   ]
 }

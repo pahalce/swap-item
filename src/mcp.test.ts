@@ -1,3 +1,4 @@
+import { finishVideo, postVideo } from "../tests/video.ts";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vite-plus/test";
 import {
   array,
@@ -62,21 +63,53 @@ async function call(user: string, name: string, args: unknown = {}) {
   }
   return JSON.parse(result.output.result.content[0].text) as unknown;
 }
+async function publish(user: string, input: object) {
+  const { captureId, captureUrl } = parse(
+    object({ captureId: string(), captureUrl: string() }),
+    await call(user, "prepare_item"),
+  );
+  await postVideo({ DB: d1.db, PHOTOS: d1.photos }, captureUrl);
+  const { videoUrl } = parse(
+    object({ videoUrl: string() }),
+    await call(user, "get_capture_video", { captureId }),
+  );
+  await (await app.request(videoUrl, {}, { DB: d1.db, PHOTOS: d1.photos })).arrayBuffer();
+  const review = await call(user, "review_item", { captureId, ...input });
+  if (review === "error") {
+    return review;
+  }
+  const { confirmationId } = parse(object({ confirmationId: string() }), review);
+  return call(user, "register_item", { captureId, confirmationId, confirmed: true });
+}
+
 async function list(user: string, description: string, want: string) {
   const { id } = parse(
     object({ id: string() }),
-    await call(user, "register_item", {
-      description,
-      photo: "https://example.org/item.jpg",
-      tags: [description],
+    await publish(user, {
+      videoAnalysis: { title: description, description, tags: [description] },
     }),
   );
   await call(user, "set_conditions", { itemId: id, alternatives: [[want]] });
   return id;
 }
-const photo = "https://example.org/item.jpg";
-async function register(user: string, input: object) {
-  return parse(object({ id: string() }), await call(user, "register_item", { photo, ...input })).id;
+const book = { title: "本", description: "文庫本", tags: ["本"] };
+async function register(
+  user: string,
+  input: {
+    description: string;
+    tags: Array<string>;
+    alternatives?: Array<Array<string>>;
+    searchable?: boolean;
+  },
+) {
+  const { description, tags, ...terms } = input;
+  return parse(
+    object({ id: string() }),
+    await publish(user, {
+      videoAnalysis: { title: description, description, tags },
+      ...terms,
+    }),
+  ).id;
 }
 async function proposal(user: string) {
   return parse(array(object({ id: string() })), await call(user, "list_proposals"))[0]?.id;
@@ -143,7 +176,7 @@ describe("交換基盤", () => {
         id,
         size: 3,
         give: { description: "本" },
-        receive: { description: "時計" },
+        receive: { description: "時計", videoUrl: expect.stringContaining("/items/watch/") },
         reason: expect.stringContaining("時計"),
       },
     ]);
@@ -249,12 +282,13 @@ describe("交換基盤", () => {
     expect(await call("a", "list_proposals")).toMatchObject([{ status: "cancelled" }]);
   });
 
-  it("写真だけの品が希望の第二候補に一致する時、正規化したタグで照合されること", async () => {
+  it("動画から抽出した品が希望の第二候補に一致する時、正規化したタグで照合されること", async () => {
     // Arrange
-    const photo = "https://example.org/item.jpg";
     const { id } = parse(
       object({ id: string() }),
-      await call("a", "register_item", { photo, tags: ["ＣＤ", "美品"] }),
+      await publish("a", {
+        videoAnalysis: { title: "CD", description: "ケース付き", tags: ["ＣＤ", "美品"] },
+      }),
     );
     await call("a", "set_conditions", { itemId: id, alternatives: [["本"]] });
     const itemId = await list("b", "本", "時計");
@@ -264,7 +298,9 @@ describe("交換基盤", () => {
     await services(d1.db).findExchanges();
 
     // Assert
-    expect(await call("b", "list_proposals")).toMatchObject([{ size: 2, receive: { photo } }]);
+    expect(await call("b", "list_proposals")).toMatchObject([
+      { size: 2, receive: { title: "CD", photo: null } },
+    ]);
   });
 
   it("同じ所有者が二度参加する循環しかない時、提案しないこと", async () => {
@@ -290,19 +326,9 @@ describe("交換基盤", () => {
       .run();
 
     // Act
-    const registered = await app.request(
-      "/api/register_item",
-      {
-        method: "POST",
-        headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          description: "本",
-          photo: "https://example.org/book.jpg",
-          tags: ["本"],
-        }),
-      },
-      { DB: d1.db },
-    );
+    const registered = await finishVideo({ DB: d1.db, PHOTOS: d1.photos }, key, {
+      videoAnalysis: { title: "本", description: "本", tags: ["本"] },
+    });
     const inventory = await call("a", "list_items");
 
     // Assert
@@ -310,7 +336,7 @@ describe("交換基盤", () => {
     expect(inventory).toMatchObject([{ description: "本" }]);
   });
 
-  it("専用URLでMCPツールを取得した時、HTTP APIと同じ15操作を利用できること", async () => {
+  it("専用URLでMCPツールを取得した時、HTTP APIと同じ17操作を利用できること", async () => {
     // Arrange
     const names = [
       "search_items",
@@ -324,6 +350,8 @@ describe("交換基盤", () => {
       "set_conditions",
       "remove_item",
       "prepare_item",
+      "get_capture_video",
+      "review_item",
       "prepare_matching_updates",
       "matching_report",
       "list_proposals",
@@ -356,18 +384,18 @@ describe("交換基盤", () => {
   });
 
   it.each([
-    { tags: ["本"] },
-    { description: "本", tags: ["本"] },
-    { photo: "http://example.org/book.jpg", tags: ["本"] },
-    { photo: "https://example.org/book.jpg", tags: [] },
-    { photo: "file:///private", tags: ["本"] },
-    { photo: "https://example.org/book.jpg", tags: ["本"], owner: "b" },
+    { photo: "https://example.org/book.jpg", tags: ["本"] },
+    { videoAnalysis: { ...book, title: " " } },
+    { videoAnalysis: { ...book, description: "" } },
+    { videoAnalysis: { ...book, tags: [] } },
+    { videoAnalysis: book, video: "data:video/mp4;base64,AAAA" },
+    { videoAnalysis: book, owner: "b" },
   ])("登録内容が不正な時、品を保存しないこと（%j）", async (input) => {
     // Arrange
     const user = "a";
 
     // Act
-    const result = await call(user, "register_item", input);
+    const result = await call(user, "review_item", { captureId: "a".repeat(64), ...input });
 
     // Assert
     expect(result).toBe("error");
@@ -400,10 +428,8 @@ describe("AIの商品検索と自動提案", () => {
     const register = async (user: string, tags: Array<string>) =>
       parse(
         object({ id: string() }),
-        await call(user, "register_item", {
-          description,
-          photo: "https://example.com/private.jpg",
-          tags,
+        await publish(user, {
+          videoAnalysis: { title: "テント", description, tags },
         }),
       ).id;
     const tags = ["キャンプ", "美品"];
@@ -423,7 +449,7 @@ describe("AIの商品検索と自動提案", () => {
 
     // Assert
     expect(result).toEqual({
-      items: [{ id, description, tags }],
+      items: [{ id, title: "テント", description, tags }],
       nextOffset: null,
       recommendations: [],
     });
@@ -537,15 +563,13 @@ describe("自由探索と交換可能性", () => {
   });
   it.each([
     {
-      input: { description: "文庫本", photo, tags: ["本"] },
+      input: { videoAnalysis: book },
       expected: { status: "draft", searchable: false, nextActions: [{ action: "set_conditions" }] },
       found: false,
     },
     {
       input: {
-        description: "文庫本",
-        photo,
-        tags: ["本"],
+        videoAnalysis: book,
         alternatives: [["時計"]],
         searchable: false,
       },
@@ -553,7 +577,7 @@ describe("自由探索と交換可能性", () => {
       found: false,
     },
     {
-      input: { description: "文庫本", photo, tags: ["本"], alternatives: [["時計"]] },
+      input: { videoAnalysis: book, alternatives: [["時計"]], searchable: true },
       expected: { status: "listed", searchable: true, nextActions: [] },
       found: true,
     },
@@ -564,7 +588,7 @@ describe("自由探索と交換可能性", () => {
       const user = "a";
 
       // Act
-      const registered = await call(user, "register_item", input);
+      const registered = await publish(user, input);
       const browsed = await call("b", "browse_items");
 
       // Assert
@@ -576,10 +600,10 @@ describe("自由探索と交換可能性", () => {
 
   it("条件なしで公開を指定した時、登録しないこと", async () => {
     // Arrange
-    const input = { description: "文庫本", photo, tags: ["本"], searchable: true };
+    const input = { videoAnalysis: book, searchable: true };
 
     // Act
-    const result = await call("a", "register_item", input);
+    const result = await publish("a", input);
 
     // Assert
     expect(result).toBe("error");
@@ -603,7 +627,14 @@ describe("自由探索と交換可能性", () => {
 
     // Assert
     expect(first).toEqual({
-      items: [{ id: newer, description: "フィルムカメラ", tags: ["フィルムカメラ"] }],
+      items: [
+        {
+          id: newer,
+          title: "フィルムカメラ",
+          description: "フィルムカメラ",
+          tags: ["フィルムカメラ"],
+        },
+      ],
       hasMore: true,
     });
     expect(second).toMatchObject({ items: [{ id: older }], hasMore: false });
@@ -636,6 +667,7 @@ describe("自由探索と交換可能性", () => {
       candidates: [
         {
           id: watch,
+          title: "時計",
           description: "時計",
           tags: ["時計"],
           match: {
@@ -648,12 +680,14 @@ describe("自由探索と交換可能性", () => {
         },
         {
           id: camera,
+          title: "カメラ",
           description: "カメラ",
           tags: ["カメラ"],
           match: expect.objectContaining({ participants: 2, matchesYourConditions: false }),
         },
         {
           id: shoes,
+          title: "靴",
           description: "靴",
           tags: ["靴"],
           match: expect.objectContaining({
@@ -772,9 +806,9 @@ describe("タグの不一致の検知", () => {
     await list("b", "双眼鏡", "時計");
 
     // Act
-    const result = await call("a", "register_item", {
-      photo,
-      tags: ["本"],
+    const result = await publish("a", {
+      videoAnalysis: book,
+      searchable: true,
       alternatives: [["双眼鏡"]],
     });
 
@@ -885,82 +919,45 @@ it("提案に自分だけが承認した時、次回の定期報告で自分と�
   expect(theirs).toMatchObject({ report: { unanswered: 1, waiting: 0 } });
 });
 
-async function prepareCapture() {
-  const response = await call("a", "prepare_item", {
-    tags: ["カメラ"],
-    description: "黒いカメラ",
-    preference: "洗濯機がほしい",
-    alternatives: [["洗濯機"]],
-  });
-  return parse(object({ captureUrl: string() }), response).captureUrl;
-}
-
-function sendPhoto(url: string) {
-  const body = new FormData();
-  body.set("tags", "別の品");
-  body.set("wanted", "時計");
-  body.set("publish", "yes");
-  body.set(
-    "photo",
-    new Blob(
-      [
-        Uint8Array.fromBase64(
-          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",
-        ),
-      ],
-      { type: "image/png" },
-    ),
-    "photo.png",
-  );
-  return app.request(url, { method: "POST", body }, { DB: d1.db, PHOTOS: d1.photos });
-}
-
-describe("会話からの撮影と登録", () => {
-  it("ログインせずに撮影リンクから写真を送った時、会話で決めた条件で本人の品だけが登録されること", async () => {
+describe("チャットでの動画解析", () => {
+  it("撮影方法を尋ねた時、撮影リンクを返して商品を登録しないこと", async () => {
     // Arrange
-    const url = await prepareCapture();
+    const user = "a";
 
     // Act
-    const page = await (await app.request(url, {}, { DB: d1.db })).text();
-    const result = await sendPhoto(url);
-    const items = await call("a", "list_items");
+    const guide = await call(user, "prepare_item");
 
     // Assert
-    expect(url).toMatch(/^http:\/\/localhost\/capture\/[a-f0-9]{64}$/u);
-    expect(page).toContain("洗濯機がほしい");
-    expect(page).not.toMatch(/name="(?:tags|wanted|preference|key)"/u);
-    expect(result.status).toBe(200);
-    expect(items).toMatchObject([
-      { tags: ["カメラ"], preference: "洗濯機がほしい", criteria: [["洗濯機"]], status: "private" },
+    expect(guide).toMatchObject({
+      status: "awaiting_video",
+      instructions: expect.stringContaining("撮影したよ"),
+    });
+    expect(guide).toHaveProperty("captureUrl");
+    expect(await call(user, "list_items")).toEqual([]);
+  });
+  it("動画解析結果と交換希望を登録した時、タイトルで検索できて希望は本人にだけ表示されること", async () => {
+    // Arrange
+    const videoAnalysis = {
+      title: "青いフィルムカメラ",
+      description: "右側面に小さな傷",
+      tags: ["カメラ"],
+    };
+
+    // Act
+    await publish("a", {
+      videoAnalysis,
+      preference: "洗濯機がほしい",
+      alternatives: [["洗濯機"]],
+      searchable: true,
+    });
+    const result = await call("b", "search_items", { keywords: ["フィルム"] });
+
+    // Assert
+    expect(result).toMatchObject({ items: [videoAnalysis] });
+    expect(JSON.stringify(result)).not.toContain("洗濯機");
+    expect(await call("a", "list_items")).toMatchObject([
+      { ...videoAnalysis, photo: null, preference: "洗濯機がほしい", criteria: [["洗濯機"]] },
     ]);
-    expect(await call("b", "list_items")).toEqual([]);
-  });
-
-  it("同じ撮影リンクに同時送信した時、1件だけ登録されて再利用できないこと", async () => {
-    // Arrange
-    const url = await prepareCapture();
-
-    // Act
-    const results = await Promise.all([sendPhoto(url), sendPhoto(url)]);
-    const used = await app.request(url, {}, { DB: d1.db });
-
-    // Assert
-    expect(results.filter((r) => r.ok)).toHaveLength(1);
-    expect(await call("a", "list_items")).toHaveLength(1);
-    expect(used.status).toBe(410);
-  });
-
-  it("撮影リンクの有効期限を過ぎた時、登録を拒否すること", async () => {
-    // Arrange
-    const url = await prepareCapture();
-    await d1.db.prepare("UPDATE captures SET expires_at=0").run();
-
-    // Act
-    const result = await sendPhoto(url);
-
-    // Assert
-    expect(result.status).toBe(410);
-    expect(await call("a", "list_items")).toEqual([]);
   });
 });
 

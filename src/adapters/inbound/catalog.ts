@@ -1,9 +1,10 @@
 import type { MatchingReport } from "../../modules/matching/domain.ts";
 import { html, raw } from "hono/html";
 import type { InferOutput } from "valibot";
-import type { inventoryItem, prepareItem } from "../../modules/item/domain.ts";
+import { videoPath } from "../../edge/video.ts";
+import type { inventoryItem } from "../../modules/item/domain.ts";
 
-type Item = Pick<OwnItem, "id" | "description" | "tags" | "photo">;
+type Item = Pick<OwnItem, "video" | "title" | "id" | "description" | "tags" | "photo">;
 type OwnItem = InferOutput<typeof inventoryItem>;
 
 const styles = `
@@ -13,7 +14,7 @@ a{color:#166950;text-underline-offset:4px}
 header{background:white;border-bottom:1px solid #dfe6df}
 .bar,main{max-width:1200px;margin:auto;padding:0 30px}
 .bar,nav,.heading,.brand,.search,.status,footer{display:flex;align-items:center}
-.bar{gap:56px;min-height:60px}.bar:has(>span.end){padding-block:12px;gap:10px}.bar>span.end{color:#50635a;font-size:13px}
+.bar{gap:56px;min-height:60px}
 .brand{gap:9px;font-size:23px;font-weight:750;letter-spacing:-1px;text-decoration:none}
 .brand svg{background:#166950;color:white;border-radius:11px;padding:6px;width:36px;height:36px}
 nav{gap:30px}
@@ -54,28 +55,27 @@ h2{font-size:16px;line-height:1.65;margin:0 0 13px;white-space:pre-line}
 .panel form{margin-top:24px}
 [role=alert]{color:#a32716}
 .grid article{border:1px solid #dee5de;background:white;border-radius:16px;overflow:hidden;overflow-wrap:anywhere;padding:0;margin:0}
-.notice{color:#10523e;font-weight:bold;overflow-wrap:anywhere;margin-bottom:18px}
+.media{max-width:620px;margin:32px auto}
+.media .tags,.media button{margin-top:14px}
+.media button{width:100%;padding:12px}.media button:disabled{opacity:.5;cursor:default}
+.media .terms{background:#e9f5ee;border:0;margin:20px 0 0;padding:14px;font-size:14px}.media [hidden]{display:none}body:has(#camera) nav{display:none}body:has(#camera) .bar{padding-block:12px}
+.media video,article video{width:100%;max-height:420px;background:#102520}
+.media video{margin:14px 0;border-radius:10px}
+article video{aspect-ratio:3/2;display:block}
+.media [role=status]{margin-top:12px;color:#166950}
 .report{background:#e3f2e9;border:1px solid #c7e2d1;border-radius:16px;padding:20px 24px;margin-bottom:20px}
 .report-head{display:flex;justify-content:space-between;flex-wrap:wrap;align-items:center}
 .report h2{margin:0;color:#10523e}.report p,.report small{color:#365d4c}
 dl{display:flex;flex-wrap:wrap;gap:14px;margin:16px 0}
 dl div{flex:1;min-width:108px}dt{font-size:13px}dd{margin:0;font-size:26px;font-weight:bold}dd small{font-size:13px}
-details.registration{max-width:none;margin:0 0 24px;padding:20px 24px}
-.registration form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px;margin-top:20px}
-.registration label{display:block;margin-top:15px;font-size:14px;font-weight:600}
-.registration input,.registration textarea{margin:5px 0 8px;padding:9px;font:400 14px system-ui;color:inherit}
-.registration textarea{width:100%;border:1px solid #bbcabe;border-radius:8px;display:block;resize:vertical}
-.registration input[type=checkbox]{display:inline;width:auto;margin-right:6px;accent-color:#166950}
-.registration video,#preview{width:100%;max-height:280px;object-fit:contain;border-radius:8px}
-.registration button{margin-top:14px}
-.registration [role=status]{grid-column:1/-1;color:#166950;font-weight:bold}
-.registration [role=status]:empty{display:none}
+.terms{background:white;border:1px solid #dce6de;border-radius:14px;padding:18px 22px;margin:0 0 22px;font-weight:600}
+.info p{margin-bottom:14px;white-space:pre-line}
 @media(max-width:960px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bar{gap:28px}.heading{flex-wrap:wrap}}
 @media(max-width:730px){.bar,main{padding-inline:18px}.bar{flex-wrap:wrap;gap:0;padding-top:12px}.brand{font-size:20px}nav{order:3;width:100%;gap:24px}nav a{padding:15px 0 10px;font-size:14px}.end{gap:12px}.end button{padding-left:12px}.heading{margin:26px 0 20px}h1{font-size:25px}.search{width:100%}.search input{flex:1;font-size:16px}.panel{padding:22px;margin:28px auto}}
 @media(max-width:560px){.grid{grid-template-columns:1fr;gap:16px}}
 `;
 
-function layout(title: string, body: unknown, loggedIn: boolean | "capture" = true) {
+function layout(title: string, body: unknown, loggedIn = true) {
   const link = (path: string, label: string) =>
     html`<a href="${path}" ${title === label ? html`aria-current="page"` : ""}>${label}</a>`;
   return html`<!doctype html>
@@ -102,17 +102,11 @@ function layout(title: string, body: unknown, loggedIn: boolean | "capture" = tr
                 <path d="M3 8h17l-5-5M21 16H4l5 5" /></svg
               >swap-item</a
             >
-            ${
-              loggedIn === "capture"
-                ? html`<span class="end">商品写真の登録</span>`
-                : html`<nav>
-                      ${link("/items", "みんなの商品")}${link("/items/mine", "自分の商品")}
-                    </nav>
-                    <div class="end">
-                      <a href="/guide">使い方</a
-                      >${loggedIn ? html`<form method="post" action="/items/logout"><button>ログアウト</button></form>` : ""}
-                    </div>`
-            }
+            <nav>${link("/items", "みんなの商品")}${link("/items/mine", "自分の商品")}</nav>
+            <div class="end">
+              <a href="/guide">使い方</a
+              >${loggedIn ? html`<form method="post" action="/items/logout"><button>ログアウト</button></form>` : ""}
+            </div>
           </div>
         </header>
         <main>${body}</main>
@@ -121,12 +115,16 @@ function layout(title: string, body: unknown, loggedIn: boolean | "capture" = tr
 }
 
 export function loginPage(path: string, invalid = false) {
-  const title = path === "/items" ? "みんなの商品" : "自分の商品";
+  const title = path.startsWith("/items/watch/")
+    ? "交換相手の動画"
+    : path === "/items"
+      ? "みんなの商品"
+      : "自分の商品";
   return layout(
     title,
     html`<section class="panel">
       <h1>${title}</h1>
-      <p>登録時に発行された鍵でログインすると、30分間、両方の一覧を閲覧できます。</p>
+      <p>登録時に発行された鍵でログインしてください。動画と商品一覧を30分間閲覧できます。</p>
       <form method="post" action="${path}">
         <label for="key">ChatGPT用の接続URL または Muse用の鍵</label>
         <input type="password" id="key" name="key" required autocomplete="off" />
@@ -154,12 +152,12 @@ function status(item: OwnItem) {
 function card(item: Item | OwnItem) {
   const own = "criteria" in item ? item : null;
   return html`<article>
-    <div class="photo">
-      ${item.photo ? html`<img src="${item.photo}" alt="${item.tags.join("・")}の写真" loading="lazy" referrerpolicy="no-referrer" width="900" height="600" />` : "画像未登録"}
-    </div>
+    ${item.video ? html`<video controls playsinline preload="metadata" src="${item.video}" aria-label="${item.title ?? "商品"}の動画"></video>` : item.photo ? html`<div class="photo"><img src="${item.photo}" alt="${item.tags.join("・")}の写真" loading="lazy" referrerpolicy="no-referrer" width="900" height="600" /></div>` : ""}
     <div class="info">
       ${own ? status(own) : ""}
-      <h2>${item.description ?? item.tags.join("・")}</h2>
+      <h2>${item.title ?? item.description ?? item.tags.join("・")}</h2>
+      ${item.title && item.description ? html`<p>${item.description}</p>` : ""}
+      ${!item.title && !item.photo ? html`<small>画像未登録</small>` : ""}
       <div class="tags">${item.tags.map((tag) => html`<span>${tag}</span>`)}</div>
       ${own ? html`<div class="condition">${own.preference ? html`<small>希望メモ（自分用）</small>${own.preference}` : ""}<small>探索条件</small>${own.criteria?.map((group) => group.join(" ＋ ")).join(" または ") ?? "未設定 · AIに希望を伝えて探索を始めましょう"}</div>` : ""}
     </div>
@@ -202,85 +200,150 @@ export function reportPanel(report: MatchingReport | null) {
     ${report.drafts ? html`<p>条件未設定の品は探索が始まっていません。AIに「希望メモをもとに交換条件を相談したい」と伝えてください。</p>` : ""}`;
 }
 
-function photoFields() {
-  return html`
-    <div>
-      <h2>差し出す品を撮影</h2>
+export function watchPage(id: string) {
+  return layout(
+    "交換相手の動画",
+    html`<section class="panel media">
+      <h1>交換相手の動画</h1>
+      <video src="${videoPath(id)}" controls playsinline preload="metadata"></video>
       <p>
-        明るい場所で、全体 → 傷や汚れ →
-        動く様子の順に10〜20秒ほど撮ってください。顔や住所の映り込みにご注意ください。
+        傷や動作を確認し、元のチャットで承認または辞退を伝えてください。再生できない場合は<a
+          href="${videoPath(id)}"
+          download
+          >動画を保存</a
+        >できます。
       </p>
-      <label>動画を撮る・選ぶ（任意）<input id="clip" type="file" accept="video/*" /></label>
-      <div id="editor" hidden>
-        <video controls muted playsinline></video>
-        <button type="button" id="capture" class="primary">この場面を商品写真にする</button>
-      </div>
-      <p>動画は端末内で処理し、選んだ1枚だけを送信します。写真を直接選んでも登録できます。</p>
-      <label
-        >商品写真（JPEG・PNG・WebP）<input
-          required
-          type="file"
-          name="photo"
-          accept="image/jpeg,image/png,image/webp"
-      /></label>
-      <img hidden id="preview" alt="登録する商品写真の確認" />
-      <p>1 MBを超える写真は縮小します。位置情報は事前に削除してください。</p>
-    </div>
-  `;
+    </section>`,
+  );
 }
 
-export function capturePage(draft: InferOutput<typeof prepareItem>, nonce: string, error = "") {
-  const criteria = draft.alternatives?.map((group) => group.join(" ＋ ")).join(" または ");
+export function capturePage(nonce: string) {
   return layout(
-    "商品写真を追加",
-    html`<section class="panel registration">
-      <span class="status live">会話から入力済み</span>
-      <h1>${draft.tags.join("・")}</h1>
-      ${draft.description ? html`<p>${draft.description}</p>` : ""}
-      <div class="condition">
-        <small>交換の希望</small>${draft.preference ?? criteria ?? "あとでAIと相談"}
-        <small>送信後の状態</small>
-        ${criteria ? html`${criteria} を探索 · ${draft.searchable ? "写真・説明・タグを検索公開" : "検索非公開（提案相手には表示）"}` : "下書き保存 · 条件を決めるまで探索は始まりません"}
-      </div>
-      <p>内容を変えたいときは、送信せずに元のチャットで伝えてください。</p>
-      ${error ? html`<p role="alert">${error}</p>` : ""}
-      <form method="post" enctype="multipart/form-data">
-        ${photoFields()}
-        <button type="submit" class="primary">この写真で登録する</button>
-        <p role="status"></p>
-      </form>
+    "商品の撮影",
+    html`<section class="panel media">
+        <span class="status live" id="stage">1 / 3　撮影</span>
+        <div id="camera">
+          <h1 id="heading">商品を撮影</h1>
+          <p id="hint">
+            全体から型番、傷や汚れ、動く様子へ。10〜20秒を目安にゆっくり映してください。
+          </p>
+          <video playsinline muted autoplay hidden></video>
+          <p id="message" role="status">カメラとマイクの使用を許可してください。</p>
+          <button class="primary" id="record" hidden>撮影を開始</button>
+          <input id="file" type="file" accept="video/*" capture="environment" hidden />
+          <button class="primary" id="native" hidden>端末のカメラで撮る</button>
+          <button class="primary" id="send" hidden>この動画で確定</button>
+          <button id="retry" hidden>撮り直す</button>
+          <div class="terms">
+            映像と音声はAIの確認用に仮保存されます。顔・住所・私的な会話が入らないようにしてください。
+            <p>登録はチャットで同意した後です。上限80 MB。</p>
+          </div>
+        </div>
+        <div id="done" hidden>
+          <h1>撮影できました</h1>
+          <p>
+            まだ登録されていません。元のチャットに戻り、<strong>「撮影したよ」</strong>と送ってください。AIが動画を確認し、登録案を作ります。
+          </p>
+          <button id="back" class="primary">チャットに戻る</button>
+          <p>戻れない場合はこの画面を閉じてください。</p>
+        </div>
+      </section>
       <script nonce="${nonce}">
-        ${raw(inventoryScript)};
-      </script>
-    </section>`,
-    "capture",
+        ${raw(cameraScript)};
+      </script>`,
+    false,
   );
 }
 
-export function captureDone(searching: boolean) {
-  return layout(
-    "登録完了",
-    html`<section class="panel">
-      <h1>登録しました</h1>
-      <p>
-        ${searching ? "次の自動探索から対象になります。" : "下書きに保存しました。元のチャットで交換の希望を相談しましょう。"}
-      </p>
-      <p>
-        元のチャットに戻り「登録できたよ。毎朝9時にマッチング状況を教えて」のように伝えてください。
-      </p>
-    </section>`,
-    "capture",
-  );
+const cameraScript = `
+const el=id=>document.getElementById(id);
+const video=document.querySelector("video");
+const message=text=>el("message").textContent=text;
+let stream,clip,timer;
+function release(){
+ clearInterval(timer);
+ stream?.getTracks().forEach(track=>track.stop());
+ video.srcObject=null;
+ if(video.src)URL.revokeObjectURL(video.src);
+ video.removeAttribute("src");
 }
+window.addEventListener("pagehide",release);
+function preview(blob){
+ release();
+ clip=blob;
+ el("stage").textContent="2 / 3　動画の確認";
+ el("heading").textContent="映像と音声を確認";
+ el("hint").hidden=true;
+ el("record").hidden=el("native").hidden=true;
+ el("retry").hidden=false;
+ video.hidden=video.autoplay=video.muted=false;
+ video.controls=true;
+ video.src=URL.createObjectURL(blob);
+ el("send").hidden=!blob.size||blob.size>80000000;
+ message(el("send").hidden?"80 MB以内で撮り直してください。":"傷や汚れは見えますか？ 個人情報が入っていないか確認してください。");
+}
+function nativeCamera(){
+ release();
+ video.hidden=el("record").hidden=true;
+ el("native").hidden=false;
+ message("端末のカメラで動画を撮影してください。");
+}
+async function openCamera(){
+ try{
+ const mime=["video/mp4","video/webm"].find(type=>MediaRecorder.isTypeSupported(type));
+ if(!mime)return nativeCamera();
+ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:true});
+ video.srcObject=stream;
+ video.hidden=el("record").hidden=false;
+ message("撮影は最長30秒です。");
+ const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5000000});
+ const chunks=[];
+ recorder.ondataavailable=e=>chunks.push(e.data);
+ recorder.onstop=()=>preview(new Blob(chunks,{type:mime}));
+ el("record").onclick=()=>{
+ if(recorder.state==="recording")return recorder.stop();
+ try{recorder.start();}catch{return nativeCamera();}
+ el("record").textContent="撮影を終了";
+ let seconds=0;
+ message("録画中　0 / 30 秒");
+ timer=setInterval(()=>{
+ message("録画中　"+(++seconds)+" / 30 秒");
+ if(seconds>=30 && recorder.state==="recording")recorder.stop();
+ },1000);
+ };
+ }catch{nativeCamera();}
+}
+el("native").onclick=()=>el("file").click();
+el("file").onchange=e=>{if(e.target.files[0])preview(e.target.files[0]);};
+el("retry").onclick=()=>location.reload();
+function back(){
+ if(history.length===1||window.opener)window.close();
+ else if(document.referrer)history.back();
+}
+el("back").onclick=back;
+el("send").onclick=async()=>{
+ video.pause();
+ el("send").disabled=el("retry").disabled=true;
+ message("動画を保存中です。このままお待ちください。");
+ try{
+ const response=await fetch(location.pathname,{method:"POST",body:clip});
+ if(!response.ok){
+ message(response.status===410?"撮影済みか期限切れです。元のチャットで確認してください。":(await response.json()).error);
+ return;
+ }
+ release();
+ el("camera").hidden=true;
+ el("stage").textContent="3 / 3　チャットで登録内容を確認";
+ el("done").hidden=false;
+ setTimeout(back,1800);
+ }catch{message("保存できませんでした。通信状態を確認してもう一度お試しください。");}
+ finally{el("send").disabled=el("retry").disabled=false;}
+};
+openCamera();
+`;
 
-export function inventoryPage(
-  items: Array<OwnItem>,
-  nonce: string,
-  report: MatchingReport | null,
-  { error, registered }: { error?: string; registered?: string } = {},
-) {
+export function inventoryPage(items: Array<OwnItem>, nonce: string, report: MatchingReport | null) {
   const title = "自分の商品";
-  const saved = items.find((item) => item.id === registered && !item.exchanged);
   return layout(
     title,
     html`<div class="heading">
@@ -289,65 +352,20 @@ export function inventoryPage(
           <p>登録商品 ${items.length}件 · 交換は参加者全員の承認で成立します。</p>
         </div>
       </div>
-      ${saved ? html`<p class="notice" role="status">「${saved.description ?? saved.tags.join("・")}」${saved.criteria ? "を探索対象に登録しました。登録後の最初の集計からレポートに反映されます。" : "を下書きに保存しました。AIに「この品の交換条件を決めたい」と伝えてください。条件が決まるまで探索は始まりません。"}</p>` : ""}
       ${items.length ? html`<section class="report" aria-live="polite">${reportPanel(report)}</section>` : ""}
-      <details class="panel registration" ${error || !items.length ? "open" : ""}>
-        <summary>動画・写真から商品を登録</summary>
-        ${error ? html`<p role="alert">${error}</p>` : ""}
-        <form action="/items/upload" method="post" enctype="multipart/form-data">
-          ${photoFields()}
-          <div>
-            <h2>品物と交換の希望を入力</h2>
-            <label
-              >品物のタグ（空白区切り、20個まで）<input
-                required
-                name="tags"
-                placeholder="例　本 文庫本 美品"
-                maxlength="1300"
-            /></label>
-            <label
-              >説明（任意）<input
-                name="description"
-                placeholder="例　背表紙に小さな傷あり"
-                maxlength="1000"
-            /></label>
-            <label
-              >希望メモ（任意・自分用）<textarea
-                name="preference"
-                maxlength="500"
-                rows="2"
-                placeholder="例　なるべく価値の高いものがいい。洗濯機も気になる"
-              ></textarea>
-            </label>
-            <p>
-              大まかな希望で大丈夫です。AIと条件を相談するときに使えます。金額の自動査定は行いません。
-            </p>
-            <label
-              >探索に使う希望タグ（任意）<input
-                name="wanted"
-                maxlength="650"
-                placeholder="例　洗濯機 冷蔵庫"
-            /></label>
-            <p>
-              どれか1つのタグと完全一致する品を探します。空欄なら下書きになり、AIと相談してから探索を始められます。
-            </p>
-            <label
-              ><input
-                type="checkbox"
-                name="publish"
-                value="yes"
-              />希望タグ設定時に写真・説明・タグをみんなの商品に公開する</label
-            >
-            <p>希望タグがあれば、検索非公開でも探索が始まり、提案相手には品物が表示されます。</p>
-            <button type="submit" class="primary">商品を登録</button>
-          </div>
-          <p role="status" aria-live="polite"></p>
-        </form>
-        <script nonce="${nonce}">
-          ${raw(inventoryScript)};
-        </script>
-      </details>
-      ${items.length ? html`<div class="grid">${items.map(card)}</div>` : html`<p>登録後はここに15分ごとのマッチングレポートが表示されます。</p>`}`,
+      <div class="terms">
+        新しい品はチャットから登録
+        <p>
+          ChatGPT・Museに「出品したい」と伝え、届いたリンクで動画を撮影してください。チャットに戻り、AIが作った登録案と交換の希望を確認します。<a
+            href="/guide"
+            >使い方を見る</a
+          >
+        </p>
+      </div>
+      <div class="grid">${items.map(card)}</div>
+      <script nonce="${nonce}">
+        ${raw(inventoryScript)};
+      </script>`,
   );
 }
 
@@ -394,10 +412,6 @@ export function catalogPage(rows: Array<Item>, query: string, offset: number, li
 }
 
 const inventoryScript = `
-const form = document.currentScript.previousElementSibling;
-const input = form.elements.photo;
-const button = form.querySelector("[type=submit]");
-const statusLine = form.querySelector('[role="status"]');
 const panel = document.querySelector(".report");
 if (panel) {
   const timer = setInterval(async () => {
@@ -415,84 +429,4 @@ if (panel) {
     }
   }, 60000);
 }
-const clip = form.querySelector("#clip");
-const editor = form.querySelector("#editor");
-const video = editor.querySelector("video");
-const preview = form.querySelector("#preview");
-clip.onchange = () => {
-  URL.revokeObjectURL(video.src);
-  editor.hidden = !clip.files.length;
-  if (!editor.hidden) video.src = URL.createObjectURL(clip.files[0]);
-  else video.removeAttribute("src");
-};
-video.onerror = () => {
-  editor.hidden = true;
-  statusLine.textContent = "この動画を再生できません。写真を選んでください。";
-};
-input.onchange = () => {
-  URL.revokeObjectURL(preview.src);
-  preview.hidden = !input.files.length;
-  if (!preview.hidden) preview.src = URL.createObjectURL(input.files[0]);
-  statusLine.textContent = "";
-};
-function setPhoto(blob) {
-  if (!blob) throw new Error();
-  const transfer = new DataTransfer();
-  transfer.items.add(new File([blob], "photo.jpg", {type: blob.type}));
-  input.files = transfer.files;
-  input.onchange();
-}
-editor.querySelector("button").onclick = async () => {
-  video.pause();
-  try {
-    if (video.readyState < 2) throw new Error();
-    const canvas = document.createElement("canvas");
-    const scale = Math.min(1, 1440 / Math.max(video.videoWidth, video.videoHeight));
-    canvas.width = Math.round(video.videoWidth * scale);
-    canvas.height = Math.round(video.videoHeight * scale);
-    canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
-    setPhoto(await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.85)));
-    statusLine.textContent = "この場面を商品写真に設定しました。";
-  } catch {
-    statusLine.textContent = "切り出せませんでした。再生してから再試行するか、写真を選んでください。";
-  }
-};
-form.addEventListener("submit", async event => {
-  const file = input.files[0];
-  if (!file || file.size <= 1000000) return;
-  event.preventDefault();
-  if (button.disabled) return;
-  button.disabled = true;
-  statusLine.textContent = "写真を縮小しています…";
-  try {
-    const bitmap = await createImageBitmap(file);
-    const canvas = document.createElement("canvas");
-    const scale = Math.min(1, 1440 / Math.max(bitmap.width, bitmap.height));
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    const context = canvas.getContext("2d");
-    context.fillStyle = "white";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    for (const quality of [0.85, 0.65, 0.45]) {
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
-      if (input.files[0] !== file) {
-        statusLine.textContent = "写真が変更されました。もう一度登録してください。";
-        return;
-      }
-      if (blob && blob.size <= 1000000) {
-        setPhoto(blob);
-        statusLine.textContent = "";
-        form.requestSubmit();
-        return;
-      }
-    }
-  } catch {
-    // The browser may not support decoding or replacing the selected file.
-  } finally {
-    button.disabled = false;
-  }
-  statusLine.textContent = "縮小できませんでした。1 MB以下の写真を選択してください。";
-});
 `;

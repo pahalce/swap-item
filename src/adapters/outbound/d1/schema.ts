@@ -7,10 +7,12 @@ export const items = sqliteTable(
   {
     id: text().primaryKey(),
     owner: text().notNull(),
+    title: text(),
     description: text(),
     preference: text(),
     searchText: text("search_text"),
     photo: text(),
+    video: text(),
     tags: text({ mode: "json" }).$type<Listing["tags"]>().notNull(),
     criteria: text({ mode: "json" }).$type<Listing["criteria"]>(),
     revision: integer().notNull().default(0),
@@ -109,4 +111,14 @@ export const captures = sqliteTable("captures", {
     .references(() => invitations.digest, { onDelete: "cascade" }),
   draft: text({ mode: "json" }).notNull(),
   expiresAt: integer("expires_at").notNull(),
+});
+
+// Keep the cleanup record even if revoking an invitation cascades to captures.
+export const pendingVideos = sqliteTable("pending_videos", {
+  capture: text().primaryKey(),
+  id: text().notNull(),
+  access: text().unique(),
+  validUntil: integer("valid_until"),
+  approval: text(),
+  read: integer("read", { mode: "boolean" }).notNull().default(false),
 });
