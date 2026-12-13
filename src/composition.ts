@@ -1,0 +1,29 @@
+import { d1Items } from "./adapters/outbound/d1/items.ts";
+import { d1Matching } from "./adapters/outbound/d1/matching.ts";
+import { d1Proposals } from "./adapters/outbound/d1/proposals.ts";
+import { healthy, lookupOwner } from "./adapters/outbound/d1/access.ts";
+import { itemActions } from "./modules/item/application.ts";
+import { exchangeActions } from "./modules/exchange/application.ts";
+import { createSearch } from "./modules/matching/application.ts";
+
+async function hash(text: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return new Uint8Array(digest).toHex();
+}
+
+export function services(db: D1Database) {
+  return {
+    healthy: () => healthy(db),
+    async authenticate(key: string) {
+      const owner = await lookupOwner(db, await hash(key));
+      if (!owner) {
+        return null;
+      }
+      return {
+        ...itemActions(d1Items(db), () => crypto.randomUUID(), owner),
+        ...exchangeActions(d1Proposals(db), owner),
+      };
+    },
+    findExchanges: createSearch(d1Matching(db), hash, Date.now),
+  };
+}

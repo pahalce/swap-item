@@ -1,0 +1,48 @@
+import { array, parse } from "valibot";
+
+import { drizzle } from "drizzle-orm/d1";
+import { eq } from "drizzle-orm";
+import { items } from "./schema.ts";
+import { inventoryItem } from "../../../modules/item/domain.ts";
+import type { ItemRepository } from "../../../modules/item/ports.ts";
+export function d1Items(db: D1Database): ItemRepository {
+  return {
+    async add(item) {
+      await drizzle(db).insert(items).values(item);
+    },
+    async inventory(owner) {
+      const rows = await drizzle(db)
+        .select({
+          id: items.id,
+          description: items.description,
+          photo: items.photo,
+          tags: items.tags,
+          criteria: items.criteria,
+          exchanged: items.exchanged,
+        })
+        .from(items)
+        .where(eq(items.owner, owner))
+        .all();
+      return parse(array(inventoryItem), rows);
+    },
+    async setCriteria(owner, id, criteria) {
+      const [update] = await db.batch([
+        db
+          .prepare(`UPDATE items SET criteria=?,revision=revision+1
+      WHERE id=? AND owner=? AND exchanged=0 AND criteria IS NOT ?`)
+          .bind(JSON.stringify(criteria), id, owner, JSON.stringify(criteria)),
+        db
+          .prepare(`UPDATE proposals SET status='cancelled' WHERE status='pending' AND changes()=1
+      AND id IN (SELECT proposal FROM participants WHERE give=? AND owner=?)`)
+          .bind(id, owner),
+      ]);
+      return (
+        !!update?.meta.changes ||
+        !!(await db
+          .prepare("SELECT 1 FROM items WHERE id=? AND owner=? AND exchanged=0 AND criteria=?")
+          .bind(id, owner, JSON.stringify(criteria))
+          .first())
+      );
+    },
+  };
+}

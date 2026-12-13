@@ -1,8 +1,20 @@
 import { describe, it, expect, beforeEach } from "vite-plus/test";
-import { z } from "zod";
+import {
+  array,
+  boolean,
+  object,
+  optional,
+  parse,
+  record,
+  safeParse,
+  string,
+  tuple,
+  unknown,
+} from "valibot";
+
 import { setupTestD1 } from "../tests/d1.ts";
 import app from "./index.ts";
-import { findExchanges } from "./matching.ts";
+import { services } from "./composition.ts";
 
 const d1 = setupTestD1();
 beforeEach(async () => {
@@ -33,31 +45,33 @@ function rpc(user: string, method: string, params: unknown) {
 async function call(user: string, name: string, args: unknown = {}) {
   const res = await rpc(user, "tools/call", { name, arguments: args });
   const data = await res.json();
-  const result = z
-    .object({
-      result: z.object({
-        content: z.tuple([z.object({ text: z.string() })]),
-        isError: z.boolean().optional(),
+  const result = safeParse(
+    object({
+      result: object({
+        content: tuple([object({ text: string() })]),
+        isError: optional(boolean()),
       }),
-    })
-    .safeParse(data);
+    }),
+    data,
+  );
   if (!result.success) {
     throw new Error(JSON.stringify(data));
   }
-  if (result.data.result.isError) {
+  if (result.output.result.isError) {
     return "error";
   }
-  return JSON.parse(result.data.result.content[0].text) as unknown;
+  return JSON.parse(result.output.result.content[0].text) as unknown;
 }
 async function list(user: string, description: string, want: string) {
-  const { id } = z
-    .object({ id: z.string() })
-    .parse(await call(user, "register_item", { description, tags: [description] }));
+  const { id } = parse(
+    object({ id: string() }),
+    await call(user, "register_item", { description, tags: [description] }),
+  );
   await call(user, "set_conditions", { itemId: id, alternatives: [[want]] });
   return id;
 }
 async function proposal(user: string) {
-  return z.array(z.object({ id: z.string() })).parse(await call(user, "list_proposals"))[0]?.id;
+  return parse(array(object({ id: string() })), await call(user, "list_proposals"))[0]?.id;
 }
 function vote(user: string, proposalId: string | undefined, decision = "approve") {
   return call(user, "respond_to_proposal", { proposalId, decision });
@@ -81,8 +95,8 @@ describe("交換基盤", () => {
     await list("c", "靴", "本");
 
     // Act
-    await findExchanges(d1.db);
-    await findExchanges(d1.db);
+    await services(d1.db).findExchanges();
+    await services(d1.db).findExchanges();
     const info = await call("a", "list_proposals");
     const id = await proposal("b");
     const first = await vote("a", id);
@@ -109,7 +123,7 @@ describe("交換基盤", () => {
     // Arrange
     const itemId = await list("a", "本", "時計");
     await list("b", "時計", "本");
-    await findExchanges(d1.db);
+    await services(d1.db).findExchanges();
     const id = await proposal("a");
 
     // Act
@@ -128,14 +142,14 @@ describe("交換基盤", () => {
     // Arrange
     await list("a", "本", "時計");
     await list("b", "時計", "本");
-    await findExchanges(d1.db);
+    await services(d1.db).findExchanges();
     const id = await proposal("a");
     await vote("a", id);
 
     // Act
     const change = await vote("a", id, "decline");
     const decline = await vote("b", id, "decline");
-    await findExchanges(d1.db);
+    await services(d1.db).findExchanges();
 
     // Assert
     expect(change).toBe("error");
@@ -146,12 +160,28 @@ describe("交換基盤", () => {
     expect(await call("a", "list_items")).toMatchObject([{ exchanged: false }]);
   });
 
+  it("同じ提案に全員が同時に承認した時、回答を失わずに成立すること", async () => {
+    // Arrange
+    await list("a", "本", "時計");
+    await list("b", "時計", "靴");
+    await list("c", "靴", "本");
+    await services(d1.db).findExchanges();
+    const id = await proposal("a");
+
+    // Act
+    const results = await Promise.all(["a", "b", "c"].map((user) => vote(user, id)));
+
+    // Assert
+    expect(results).not.toContain("error");
+    expect(await call("a", "list_proposals")).toMatchObject([{ status: "accepted" }]);
+  });
+
   it("同じ品の複数の提案に同時に最終承認が届いた時、一件だけ成立すること", async () => {
     // Arrange
     await list("a", "本", "時計");
     await list("b", "時計", "本");
     await list("c", "時計", "本");
-    await findExchanges(d1.db);
+    await services(d1.db).findExchanges();
     const b = await proposal("b");
     const c = await proposal("c");
     await vote("a", b);
@@ -172,13 +202,13 @@ describe("交換基盤", () => {
     // Arrange
     const itemId = await list("a", "本", "時計");
     await list("b", "時計", "本");
-    await findExchanges(d1.db);
+    await services(d1.db).findExchanges();
     const id = await proposal("a");
     await vote("b", id);
 
     // Act
     await call("a", "set_conditions", { itemId, alternatives: [["時計", "美品"], ["靴"]] });
-    await findExchanges(d1.db);
+    await services(d1.db).findExchanges();
 
     // Assert
     expect(await vote("a", id)).toBe("error");
@@ -188,15 +218,16 @@ describe("交換基盤", () => {
   it("写真だけの品が希望の第二候補に一致する時、正規化したタグで照合されること", async () => {
     // Arrange
     const photo = "https://example.org/item.jpg";
-    const { id } = z
-      .object({ id: z.string() })
-      .parse(await call("a", "register_item", { photo, tags: ["ＣＤ", "美品"] }));
+    const { id } = parse(
+      object({ id: string() }),
+      await call("a", "register_item", { photo, tags: ["ＣＤ", "美品"] }),
+    );
     await call("a", "set_conditions", { itemId: id, alternatives: [["本"]] });
     const itemId = await list("b", "本", "時計");
 
     // Act
     await call("b", "set_conditions", { itemId, alternatives: [["時計"], ["cd", "美品"]] });
-    await findExchanges(d1.db);
+    await services(d1.db).findExchanges();
 
     // Assert
     expect(await call("b", "list_proposals")).toMatchObject([{ size: 2, receive: { photo } }]);
@@ -209,7 +240,7 @@ describe("交換基盤", () => {
     await list("a", "靴", "本");
 
     // Act
-    await findExchanges(d1.db);
+    await services(d1.db).findExchanges();
 
     // Assert
     expect(await call("a", "list_proposals")).toEqual([]);
@@ -267,13 +298,12 @@ describe("交換基盤", () => {
     const spec = await app.request("/openapi.json");
 
     // Assert
-    const { result } = z
-      .object({ result: z.object({ tools: z.array(z.object({ name: z.string() })) }) })
-      .parse(await res.json());
+    const { result } = parse(
+      object({ result: object({ tools: array(object({ name: string() })) }) }),
+      await res.json(),
+    );
     expect(result.tools.map((tool) => tool.name).sort()).toEqual([...names].sort());
-    const paths = z
-      .object({ paths: z.record(z.string(), z.unknown()) })
-      .parse(await spec.json()).paths;
+    const paths = parse(object({ paths: record(string(), unknown()) }), await spec.json()).paths;
     expect(Object.keys(paths).sort()).toEqual(names.map((name) => "/api/" + name).sort());
   });
 

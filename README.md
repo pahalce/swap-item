@@ -9,5 +9,6 @@ MuseやChatGPTに手持ちのモノと交換条件を伝えると、AIエージ�
 ## 開発
 
 - [P0の使い方・招待発行とAI接続](docs/p0.md)
+- [アーキテクチャと依存方向](docs/architecture.md)
 - [worktreeを使った並列開発](docs/worktree-development.md)
 - [データベーステスト](docs/database-testing.md)

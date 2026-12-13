@@ -25,6 +25,57 @@ export default defineConfig({
       "vite-plus/prefer-vite-plus-imports": "error",
     },
     overrides: [
+      ...["domain", "ports", "application"].map((layer) => ({
+        files: [`src/modules/*/${layer}.ts`],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: [
+                {
+                  group: [
+                    "*",
+                    "!valibot",
+                    "!./domain.ts",
+                    "!../*/domain.ts",
+                    ...(layer === "application" ? ["!./ports.ts"] : []),
+                  ],
+                  message:
+                    "Core modules may import Valibot, domain definitions and their own application ports only.",
+                },
+              ],
+            },
+          ] satisfies ["error", { patterns: Array<{ group: Array<string>; message: string }> }],
+        },
+      })),
+      {
+        files: ["src/adapters/inbound/**"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: [
+                "**/outbound/**",
+                "**/composition.ts",
+                "**/index.ts",
+                "drizzle-orm",
+                "drizzle-orm/**",
+              ],
+            },
+          ],
+        },
+      },
+      {
+        files: ["src/adapters/outbound/**"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: ["**/inbound/**", "**/composition.ts", "**/index.ts", "**/application.ts"],
+            },
+          ],
+        },
+      },
       {
         // Workers send console output to Workers Logs, so error and warn
         // calls are the logging mechanism here.

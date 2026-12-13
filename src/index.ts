@@ -1,7 +1,5 @@
-import { handleApi, handleMcp, specification } from "./mcp.ts";
-import { findExchanges } from "./matching.ts";
-import { drizzle } from "drizzle-orm/d1";
-import { sql } from "drizzle-orm";
+import { handleApi, handleMcp, specification } from "./adapters/inbound/tools.ts";
+import { services } from "./composition.ts";
 import { Hono } from "hono";
 
 const app = new Hono<{ Bindings: Env }>();
@@ -9,8 +7,7 @@ const app = new Hono<{ Bindings: Env }>();
 app.get("/health", async (c) => {
   c.header("Cache-Control", "no-store");
   try {
-    const result = await drizzle(c.env.DB).get<{ ok: number }>(sql`SELECT 1 AS ok`);
-    if (result?.ok === 1) {
+    if (await services(c.env.DB).healthy()) {
       return c.json({ status: "ok", database: "ok" });
     }
   } catch (error) {
@@ -31,20 +28,16 @@ app.on("POST", ["/mcp/:invite?", "/api/:operation"], async (c) => {
   if (!key || !/^[a-f0-9]{64}$/u.test(key)) {
     return c.body(null, 401);
   }
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
-  const owner = await c.env.DB.prepare("SELECT owner FROM invitations WHERE digest=?")
-    .bind(new Uint8Array(digest).toHex())
-    .first<string>("owner");
-  if (!owner) {
+  const actions = await services(c.env.DB).authenticate(key);
+  if (!actions) {
     return c.body(null, 401);
   }
-  const identity = { db: c.env.DB, owner };
   const operation = c.req.param("operation");
-  return operation ? handleApi(operation, c.req.raw, identity) : handleMcp(c.req.raw, identity);
+  return operation ? handleApi(operation, c.req.raw, actions) : handleMcp(c.req.raw, actions);
 });
 
 export default Object.assign(app, {
   async scheduled(_event: ScheduledController, env: Env) {
-    await findExchanges(env.DB);
+    await services(env.DB).findExchanges();
   },
 });

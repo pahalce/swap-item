@@ -1,3 +1,5 @@
+import type { Listing } from "../../../modules/item/domain.ts";
+import { decision, status } from "../../../modules/exchange/domain.ts";
 import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 export const items = sqliteTable(
@@ -7,8 +9,8 @@ export const items = sqliteTable(
     owner: text().notNull(),
     description: text(),
     photo: text(),
-    tags: text({ mode: "json" }).$type<Array<string>>().notNull(),
-    criteria: text({ mode: "json" }).$type<Array<Array<string>>>(),
+    tags: text({ mode: "json" }).$type<Listing["tags"]>().notNull(),
+    criteria: text({ mode: "json" }).$type<Listing["criteria"]>(),
     revision: integer().notNull().default(0),
     exchanged: integer({ mode: "boolean" }).notNull().default(false),
   },
@@ -17,9 +19,7 @@ export const items = sqliteTable(
 
 export const proposals = sqliteTable("proposals", {
   id: text().primaryKey(),
-  status: text({ enum: ["pending", "accepted", "declined", "cancelled"] })
-    .notNull()
-    .default("pending"),
+  status: text({ enum: status.options }).notNull().default("pending"),
   createdAt: integer("created_at").notNull(),
 });
 
@@ -37,7 +37,7 @@ export const participants = sqliteTable(
       .notNull()
       .references(() => items.id),
     reason: text().notNull(),
-    decision: text({ enum: ["approve", "decline"] }),
+    decision: text({ enum: decision.options }),
   },
   (table) => [
     primaryKey({ columns: [table.proposal, table.owner] }),

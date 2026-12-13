@@ -1,4 +1,4 @@
 import { withLocalDatabase } from "./local-db.ts";
-import { findExchanges } from "../src/matching.ts";
+import { services } from "../src/composition.ts";
 
-await withLocalDatabase(findExchanges);
+await withLocalDatabase((db) => services(db).findExchanges());

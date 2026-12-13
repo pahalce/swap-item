@@ -1,0 +1,58 @@
+import { array, parse } from "valibot";
+
+import { offer, participant } from "../../../modules/exchange/domain.ts";
+import type { ProposalRepository } from "../../../modules/exchange/ports.ts";
+
+export function d1Proposals(db: D1Database): ProposalRepository {
+  return {
+    async offers(owner) {
+      const { results } = await db
+        .prepare(`SELECT p.id,p.status,m.decision,m.reason,
+    (SELECT count(*) FROM participants WHERE proposal=p.id) AS size,
+    json_object('id',g.id,'description',g.description,'photo',g.photo) give,
+    json_object('id',r.id,'description',r.description,'photo',r.photo,'tags',json(r.tags)) receive
+    FROM participants m JOIN proposals p ON p.id=m.proposal
+    JOIN items g ON g.id=m.give JOIN items r ON r.id=m.receive
+    WHERE m.owner=? ORDER BY p.created_at DESC,p.id`)
+        .bind(owner)
+        .all<{ give: string; receive: string }>();
+      return results.map((row) =>
+        parse(offer, {
+          ...row,
+          give: JSON.parse(row.give) as unknown,
+          receive: JSON.parse(row.receive) as unknown,
+        }),
+      );
+    },
+    async pendingParticipants(id) {
+      const { results } = await db
+        .prepare(`SELECT m.owner,m.decision FROM participants m
+JOIN proposals p ON p.id=m.proposal WHERE p.id=? AND p.status='pending'`)
+        .bind(id)
+        .all();
+      return parse(array(participant), results);
+    },
+    async saveDecision({ proposalId: id, owner, decision, expectedVotes, status }) {
+      // Each statement is gated by the previous statement's affected row count.
+      // Votes cannot be changed, so their count is a monotonic version.
+      const [vote] = await db.batch([
+        db
+          .prepare(`UPDATE participants SET decision=? WHERE proposal=? AND owner=? AND decision IS NULL
+      AND EXISTS (SELECT 1 FROM proposals WHERE id=? AND status='pending')
+      AND (SELECT count(decision) FROM participants WHERE proposal=?)=?`)
+          .bind(decision, id, owner, id, id, expectedVotes),
+        db.prepare("UPDATE proposals SET status=? WHERE id=? AND changes()=1").bind(status, id),
+        db
+          .prepare(`UPDATE items SET exchanged=1 WHERE changes()=1 AND ?='accepted'
+      AND id IN (SELECT give FROM participants WHERE proposal=?)`)
+          .bind(status, id),
+        db
+          .prepare(`UPDATE proposals SET status='cancelled' WHERE status='pending' AND changes()>0
+      AND id IN (SELECT proposal FROM participants WHERE give IN
+        (SELECT give FROM participants WHERE proposal=?))`)
+          .bind(id),
+      ]);
+      return vote?.meta.changes === 1;
+    },
+  };
+}
