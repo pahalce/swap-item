@@ -1,7 +1,7 @@
 import { d1Discovery } from "./adapters/outbound/d1/discovery.ts";
 import { discoveryActions } from "./modules/discovery/application.ts";
 import { createDb } from "./adapters/outbound/d1/client.ts";
-import { d1Items } from "./adapters/outbound/d1/items.ts";
+import { browseItems, d1Items } from "./adapters/outbound/d1/items.ts";
 import { d1Matching } from "./adapters/outbound/d1/matching.ts";
 import { d1Proposals } from "./adapters/outbound/d1/proposals.ts";
 import {
@@ -56,12 +56,7 @@ export function services(binding: D1Database) {
       return {
         mine: () => d1Items(db).inventory(owner),
         browse: (query: string, offset: number, limit: number) =>
-          d1Discovery(db).search(null, {
-            terms: query ? [query.normalize("NFKC").toLowerCase()] : [],
-            tags: [],
-            offset,
-            limit,
-          }),
+          browseItems(db, query, offset, limit),
       };
     },
     async authenticate(key: string) {

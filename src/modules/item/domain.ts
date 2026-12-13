@@ -24,7 +24,7 @@ const criteria = pipe(array(tags), minLength(1), maxLength(10));
 const photo = pipe(string(), url(), regex(/^https:\/\//), maxLength(2048));
 export const registerItem = strictObject({
   description: optional(text(1000)),
-  photo: optional(photo),
+  photo,
   tags,
 });
 export const setConditions = strictObject({

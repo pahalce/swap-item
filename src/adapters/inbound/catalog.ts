@@ -1,9 +1,8 @@
 import { html, raw } from "hono/html";
 import type { InferOutput } from "valibot";
-import type { resultItem } from "../../modules/discovery/domain.ts";
 import type { inventoryItem } from "../../modules/item/domain.ts";
 
-type Item = InferOutput<typeof resultItem>;
+type Item = Pick<OwnItem, "id" | "description" | "tags" | "photo">;
 type OwnItem = InferOutput<typeof inventoryItem>;
 
 const styles = `
@@ -35,8 +34,8 @@ input{min-width:0;border:0;background:white;padding:6px;width:215px;font-size:14
 .primary:hover{background:#10523e}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
 article,.panel{border-radius:17px;border:1px solid #dee5de;background:white;overflow:hidden;overflow-wrap:anywhere;box-shadow:0 2px 4px #1f452608}
-.art{height:148px;display:grid;place-items:center}
-.art svg{height:112px;width:140px;transform:rotate(-7deg)}
+.photo{width:100%;aspect-ratio:3/2;display:grid;place-items:center;background:#edf1ed;color:#607069}
+.photo img{display:block;width:100%;height:100%;object-fit:cover;min-height:0;min-width:0}
 .info{padding:18px 20px 21px}
 h2{font-size:16px;line-height:1.65;margin:0 0 13px;white-space:pre-line}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
@@ -53,7 +52,7 @@ h2{font-size:16px;line-height:1.65;margin:0 0 13px;white-space:pre-line}
 [role=alert]{color:#a32716}
 @media(max-width:960px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bar{gap:28px}.heading{flex-wrap:wrap}}
 @media(max-width:730px){.bar,main{padding-inline:18px}.bar{flex-wrap:wrap;gap:0;padding-top:12px}.brand{font-size:20px}nav{order:3;width:100%;gap:24px}nav a{padding:15px 0 10px;font-size:14px}.end{gap:12px}.end button{padding-left:12px}.heading{margin:26px 0 20px}h1{font-size:25px}.search{width:100%}.search input{flex:1;font-size:16px}.panel{padding:22px;margin:28px auto}}
-@media(max-width:560px){.grid{grid-template-columns:1fr;gap:16px}.art{height:128px}}
+@media(max-width:560px){.grid{grid-template-columns:1fr;gap:16px}}
 `;
 
 function layout(title: string, body: unknown, loggedIn = true) {
@@ -114,69 +113,6 @@ export function loginPage(path: string, invalid = false) {
   );
 }
 
-// Illustrate common tags locally. Never load another member's photo URL.
-const pictures: Array<[RegExp, string, string]> = [
-  [
-    /カメラ/,
-    "#f6e7cd",
-    '<rect x="19" y="32" width="82" height="52" rx="8"/><path d="M20 48h80v24H20zM43 32l6-11h23l6 11H43ZM28 32v-6h10v6" fill="#c89554"/><circle cx="61" cy="58" r="21"/><circle cx="61" cy="58" r="14" fill="#435b57"/><path d="M54 56q1-5 6-6" stroke="white"/><path d="M85 40h7"/>',
-  ],
-  [
-    /双眼鏡/,
-    "#e0ecdc",
-    '<path d="M28 55l10-32h14l3 32m10 0 4-32h14l10 32M45 46h32v16H45z"/><path d="M15 65l12-29h25l5 29m6 0 5-29h25l12 29" fill="#83aa88"/><circle cx="36" cy="66" r="21"/><circle cx="84" cy="66" r="21"/><g fill="#48685f"><circle cx="36" cy="66" r="13"/><circle cx="84" cy="66" r="13"/></g><path d="M30 64l4-4m44 4 4-4" stroke="white"/>',
-  ],
-  [
-    /ケトル|やかん/,
-    "#dcebf2",
-    '<path d="M38 52Q26 10 64 10t26 48" fill="none"/><path d="M38 60 16 43l-7 4 24 30q0 9 31 9t32-10L85 44H42z" fill="#91bacb"/><path d="M40 45q0-12 24-12t24 12zM58 33v-6h12v6M47 56l-4 15"/>',
-  ],
-  [
-    /ギター/,
-    "#f6dfd7",
-    '<g transform="rotate(43 60 50)"><path d="M55 45V5h10v40z" fill="#976446"/><path d="M53 13V0h14v13zM48 6h24"/><path d="M60 37C37 31 48 54 39 60C14 92 57 99 60 96C86 100 99 78 81 60C72 54 83 31 60 37Z" fill="#e7a365"/><circle cx="60" cy="58" r="10" fill="#664331"/><path d="M50 80h20"/></g>',
-  ],
-  [
-    /バーナー|コンロ/,
-    "#efe4d5",
-    '<rect x="29" y="60" width="62" height="28" rx="11" fill="#e7ad57"/><path d="M50 60V48h20v12M33 48h54l8-12M33 48l-8-12M43 76h12"/><path d="M60 42Q39 37 60 10q0 9 9 15 11 13-9 17Z" fill="#ed9561"/>',
-  ],
-  [
-    /^本$|絵本|書籍|小説|写真集/,
-    "#e8e3f5",
-    '<path d="M23 28 78 15l20 51-56 19Q28 87 23 76Z" fill="#a79bcf"/><path d="M98 66 43 82q-12-2-5-12l56-16z"/><path d="M23 28 78 12l17 43-57 16q-12 1-13 7Z" fill="#c4b7e6"/><path d="m43 35 26-8m-22 18 16-5"/>',
-  ],
-  [
-    /バッグ|かばん|鞄/,
-    "#e1eee7",
-    '<path d="M43 44V27a17 17 0 0 1 34 0v17" fill="none"/><path d="M28 34h64l5 50q-1 6-8 6H31q-7 0-8-6Z" fill="#b2d4bc"/><path d="M43 35v10m34-10v10M24 77h72"/><path d="M48 52h24v10q-12 14-24 0Z"/>',
-  ],
-  [
-    /ゲーム/,
-    "#dcebf2",
-    '<path d="M60 36Q23 14 14 68q-2 30 26 2h40q28 28 26-2Q97 14 60 36Z"/><path d="M30 51h18m-9-9v18"/><circle cx="78" cy="54" r="5" fill="#eba07b"/><circle cx="91" cy="46" r="5" fill="#90aecf"/>',
-  ],
-];
-function illustration(tags: Array<string>) {
-  const match = pictures.find(([pattern]) => tags.some((tag) => pattern.test(tag)));
-  const color = match?.[1] ?? "#e1eee7";
-  const shapes =
-    match?.[2] ??
-    '<path d="m60 12 39 18v41L60 90 21 71V30Z" fill="#add1ba"/><path d="m21 30 39 19 39-19-39-18Z"/><path d="M60 49v41M40 21l39 19v18" fill="none"/>';
-  return html`<div class="art" style="background:${color}" aria-hidden="true">
-    <svg
-      viewBox="0 0 120 104"
-      stroke="#31443f"
-      stroke-width="3"
-      stroke-linejoin="round"
-      stroke-linecap="round"
-      fill="#fffdf5"
-    >
-      ${raw(shapes)}
-    </svg>
-  </div>`;
-}
-
 function status(item: OwnItem) {
   if (item.exchanged) {
     return html`<span class="status">交換済み</span>`;
@@ -192,7 +128,9 @@ function status(item: OwnItem) {
 function card(item: Item | OwnItem) {
   const own = "criteria" in item ? item : null;
   return html`<article>
-    ${illustration(item.tags)}
+    <div class="photo">
+      ${item.photo ? html`<img src="${item.photo}" alt="${item.tags.join("・")}の写真" loading="lazy" referrerpolicy="no-referrer" width="900" height="600" />` : "画像未登録"}
+    </div>
     <div class="info">
       ${own ? status(own) : ""}
       <h2>${item.description ?? item.tags.join("・")}</h2>

@@ -28,14 +28,20 @@ async function member() {
   return { ...keys, cookie };
 }
 
-async function add(owner: string, description: string, state = "public") {
+async function add(
+  owner: string,
+  description: string,
+  state = "public",
+  photo: string | null = "https://example.org/item.jpg",
+) {
   await d1.db
     .prepare(`INSERT INTO items(id,owner,description,photo,tags,criteria,search_text,exchanged)
- VALUES (?,?,?,'https://example.org/private','["雑貨"]',?,?,?)`)
+ VALUES (?,?,?,?,'["雑貨"]',?,?,?)`)
     .bind(
       crypto.randomUUID(),
       owner,
       description,
+      photo,
       state === "draft" ? null : '[["希望の品"]]',
       state === "private" || state === "draft" ? null : description + " 雑貨",
       state === "done" ? 1 : 0,
@@ -49,7 +55,7 @@ describe("商品の閲覧", () => {
     const { owner, cookie } = await member();
     await add(owner, "自分の品");
     await add("other", "相手の品<script>");
-    await add("other", "秘密の品", "private");
+    await add("other", "秘密の品", "private", "https://example.org/private.jpg");
     await add("other", "交換した品", "done");
     await add("other", "準備中の品", "draft");
 
@@ -59,13 +65,14 @@ describe("商品の閲覧", () => {
     // Assert
     expect(page).toContain("自分の品");
     expect(page).toContain("相手の品&lt;script&gt;");
-    expect(page).not.toMatch(/秘密の品|交換した品|準備中の品|希望の品|example.org|<script>/u);
+    expect(page).not.toMatch(/秘密の品|交換した品|準備中の品|希望の品|private.jpg|<script>/u);
     expect(page).not.toContain(owner);
+    expect(page).toContain('src="https://example.org/item.jpg"');
   });
   it("自分の商品を開いた時、本人の全状態の商品と交換条件だけが表示されること", async () => {
     // Arrange
     const { owner, cookie } = await member();
-    await add(owner, "秘密の品", "private");
+    await add(owner, "秘密の品", "private", "https://example.org/private.jpg");
     await add(owner, "交換した品", "done");
     await add(owner, "準備中の品", "draft");
     await add("other", "相手の品");
@@ -75,6 +82,7 @@ describe("商品の閲覧", () => {
 
     // Assert
     for (const value of [
+      'src="https://example.org/private.jpg"',
       "秘密の品",
       "検索非公開",
       "希望の品",
@@ -86,6 +94,19 @@ describe("商品の閲覧", () => {
       expect(page).toContain(value);
     }
     expect(page).not.toContain("相手の品");
+  });
+  it("画像のない既存商品を開いた時、説明と画像未登録の表示が残ること", async () => {
+    // Arrange
+    const { owner, cookie } = await member();
+    await add(owner, "古い商品", "public", null);
+
+    // Act
+    const page = await (await request("/items", cookie)).text();
+
+    // Assert
+    expect(page).toContain("古い商品");
+    expect(page).toContain("画像未登録");
+    expect(page).not.toContain("<img");
   });
   it("検索結果が12件を超える時、次ページに残りの一致商品が表示されること", async () => {
     // Arrange

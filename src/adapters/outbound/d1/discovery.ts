@@ -12,7 +12,7 @@ export function d1Discovery(db: Database): DiscoveryRepository {
        SELECT id,description,tags,
          (SELECT count(*) FROM json_each(?) term WHERE instr(i.search_text,term.value)>0) AS score
        FROM items i
-       WHERE i.owner IS NOT ? AND i.exchanged=0 AND i.criteria IS NOT NULL AND i.search_text IS NOT NULL
+       WHERE i.owner<>? AND i.exchanged=0 AND i.criteria IS NOT NULL AND i.search_text IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM json_each(?) wanted WHERE wanted.value NOT IN (SELECT value FROM json_each(i.tags)))
      ) WHERE score>0 OR ?=0 ORDER BY score DESC,id LIMIT ? OFFSET ?`)
         .bind(JSON.stringify(terms), owner, JSON.stringify(tags), terms.length, limit + 1, offset)
