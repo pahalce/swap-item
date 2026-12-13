@@ -1,6 +1,7 @@
 import { is } from "valibot";
 import type { InferOutput } from "valibot";
 import {
+  conditionWarnings,
   normalize,
   normalizeCriteria,
   listing,
@@ -8,7 +9,7 @@ import {
   searchText,
   withStatus,
 } from "./domain.ts";
-import type { registerItem, setConditions } from "./domain.ts";
+import type { registerItem, removeItem, setConditions } from "./domain.ts";
 import type { ItemRepository } from "./ports.ts";
 
 export function itemActions(
@@ -16,7 +17,10 @@ export function itemActions(
   newId: () => string,
   owner: string,
   now: () => number,
+  discardPhoto: (photo: string) => Promise<void> = async () => {},
 ) {
+  const warn = async (criteria: Parameters<typeof conditionWarnings>[0] | null) =>
+    criteria ? conditionWarnings(criteria, await repository.offered(owner, criteria)) : {};
   return {
     async register({
       description,
@@ -51,9 +55,13 @@ export function itemActions(
         searchText: listed ? searchText(item.description, item.tags) : null,
         createdAt: now(),
       });
-      return added
-        ? withStatus({ ...item, exchanged: false, searchable: listed })
-        : { error: `未交換の品は1人${maxActiveItems}件までです` };
+      if (!added) {
+        return { error: `未交換の品は1人${maxActiveItems}件までです` };
+      }
+      return {
+        ...withStatus({ ...item, exchanged: false, searchable: listed }),
+        ...(await warn(criteria)),
+      };
     },
     listItems: async () => (await repository.inventory(owner)).map(withStatus),
     async setConditions({ itemId, alternatives, searchable }: InferOutput<typeof setConditions>) {
@@ -65,7 +73,19 @@ export function itemActions(
         return { error: "変更できる品がありません" };
       }
       const item = (await repository.inventory(owner)).find((entry) => entry.id === itemId);
-      return item ? withStatus(item) : { error: "変更できる品がありません" };
+      return item
+        ? { ...withStatus(item), ...(await warn(criteria)) }
+        : { error: "変更できる品がありません" };
+    },
+    async removeItem({ itemId }: InferOutput<typeof removeItem>) {
+      const removed = await repository.remove(owner, itemId);
+      if (!removed) {
+        return { error: "削除できる品がありません。本人の未交換の品のIDを指定してください" };
+      }
+      if (removed.photo) {
+        await discardPhoto(removed.photo);
+      }
+      return { id: itemId, removed: true };
     },
   };
 }

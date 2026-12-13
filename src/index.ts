@@ -52,6 +52,8 @@ app.get("/guide", (c) => {
   protect(c, nonce);
   return c.html(guidePage(new URL(c.req.url).origin, nonce));
 });
+// /start only issues keys via the guide's form. A shared or typed link lands on the guide.
+app.get("/start", (c) => c.redirect("/guide"));
 app.post("/start", async (c) => {
   const nonce = crypto.randomUUID();
   protect(c, nonce);
@@ -186,6 +188,25 @@ app.on("GET", paths, async (c) => {
   return c.html(catalogPage(rows, query, offset, limit));
 });
 
+// Tell MCP clients and agents whether the key is missing or wrong, and where to get one.
+function unauthorized(c: Context, missing: boolean) {
+  const guide = new URL("/guide", c.req.url).href;
+  const message = missing
+    ? `鍵が指定されていません。AuthorizationヘッダーにBearerトークンを指定するか、ChatGPT用の接続URLを使ってください。鍵の発行と設定手順: ${guide}`
+    : `鍵が無効です。鍵の発行時に表示された値をそのまま設定しているか確認してください。鍵を失った場合は利用者IDを添えて運営に連絡してください。手順: ${guide}`;
+  c.header(
+    "WWW-Authenticate",
+    missing ? 'Bearer realm="swap-item"' : 'Bearer realm="swap-item", error="invalid_token"',
+  );
+  if (c.req.param("operation")) {
+    return c.json({ error: message, guide }, 401);
+  }
+  return c.json(
+    { jsonrpc: "2.0", error: { code: -32_001, message, data: { guide } }, id: null },
+    401,
+  );
+}
+
 app.get("/openapi.json", (c) => c.json(specification(new URL(c.req.url).origin)));
 app.on(["GET", "DELETE"], "/mcp/:invite?", (c) => {
   c.header("Allow", "POST");
@@ -199,12 +220,10 @@ app.on("POST", ["/mcp/:invite?", "/api/:operation"], async (c) => {
   }
   const key =
     c.req.header("Authorization")?.match(/^Bearer ([a-f0-9]{64})$/iu)?.[1] ?? c.req.param("invite");
-  if (!key || !/^[a-f0-9]{64}$/u.test(key)) {
-    return c.body(null, 401);
-  }
-  const actions = await services(c.env.DB).authenticate(key);
+  const valid = key !== undefined && /^[a-f0-9]{64}$/u.test(key);
+  const actions = valid ? await services(c.env.DB, c.env.PHOTOS).authenticate(key) : null;
   if (!actions) {
-    return c.body(null, 401);
+    return unauthorized(c, !c.req.header("Authorization") && !c.req.param("invite"));
   }
   const operation = c.req.param("operation");
   return operation ? handleApi(operation, c.req.raw, actions) : handleMcp(c.req.raw, actions);

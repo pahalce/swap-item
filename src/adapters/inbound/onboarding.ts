@@ -261,7 +261,11 @@ function usageGuide() {
     </blockquote>
     <blockquote>キャンプでお湯を沸かせるものを探して</blockquote>
     <blockquote>交換の提案を見せて</blockquote>
+    <blockquote>さっき登録した本を削除して</blockquote>
     <ul>
+      <li>
+        品物のタグと交換条件は日本語の完全一致で照合します。英語や表記の違うタグでは交換相手が見つからないため、AIが英語で設定した場合は日本語に直すよう伝えてください。
+      </li>
       <li>
         交換相手は15分ごとに自動で探します。通知は届かないので、ときどき「提案を見せて」と聞いてください。
       </li>

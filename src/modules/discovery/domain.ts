@@ -104,6 +104,21 @@ export function searchTerms({
   };
 }
 
+export function searchHint(query: ReturnType<typeof searchTerms>, listingsExist: boolean) {
+  if (!listingsExist) {
+    return "現在、他の利用者の公開中の品はありません。時間をおいて再検索するか、本人の品を登録して自動探索を待ってください。";
+  }
+  const ascii = query.terms.some((term) => /^[\u0020-\u007e]+$/u.test(term));
+  return [
+    "他の利用者の公開中の品はありますが、語句またはタグが一致しませんでした。",
+    ascii
+      ? "説明とタグは主に日本語で登録されているため、英語の語句は日本語やカタカナに言い換えてkeywordsに追加してください（例: kettle→ケトル、camera→カメラ）。"
+      : "類義語や表記ゆれ（ひらがな・カタカナ・漢字）をkeywordsに追加して再検索してください。",
+    query.tags.length ? "tagsは完全一致の必須条件なので、外して試してください。" : "",
+    "条件なしで一覧する場合はbrowse_itemsを使います。",
+  ].join("");
+}
+
 export function browseTerms({ sort, limit, excludeItemIds }: InferOutput<typeof browseInput>) {
   return { sort: sort ?? "newest", limit: limit ?? 10, exclude: excludeItemIds ?? [] };
 }
@@ -190,5 +205,10 @@ export function exchangeCandidates(
     item: { id: mine.id, ...describeStatus({ ...mine, exchanged: false }) },
     candidates: ranked.slice(0, size),
     hasMore: ranked.length > size,
+    ...(ranked.length
+      ? null
+      : {
+          hint: "この品と交換が成立し得る公開中の品は見つかりませんでした。他の利用者の希望条件は日本語タグの完全一致で照合するため、この品のタグが相手の希望と表記違い（英語、カタカナと漢字など）だと一致しません。browse_itemsで他の品のタグを確認し、気に入った品があればregister_interestで交換候補に追加できます。",
+        }),
   };
 }

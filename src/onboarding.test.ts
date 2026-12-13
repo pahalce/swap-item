@@ -164,6 +164,17 @@ describe("使い方ガイド", () => {
     expect(response.headers.get("Location")).toBe("/guide");
   });
 
+  it("鍵発行用の /start をブラウザで開いた時、使い方ガイドへ転送し鍵を発行しないこと", async () => {
+    // Act
+    const response = await open("/start");
+
+    // Assert
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe("/guide");
+    const { results } = await d1.db.prepare("SELECT 1 FROM invitations").all();
+    expect(results).toEqual([]);
+  });
+
   it("使い方ガイドを開いた時、鍵を含まずにChatGPTとMuseの接続手順を表示すること", async () => {
     // Act
     const response = await open("/guide");

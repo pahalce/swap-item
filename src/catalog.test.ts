@@ -276,6 +276,28 @@ describe("商品写真のアップロード", () => {
     expect(photo.status).toBe(200);
     expect(new Uint8Array(await photo.arrayBuffer())).toEqual(png);
   });
+  it("写真付きの商品をAIから削除した時、R2の写真も削除され閲覧できなくなること", async () => {
+    // Arrange
+    const owner = await member();
+    await upload(owner.cookie, png);
+    const item = (await (await services(d1.db).authenticate(owner.muse))!.listItems())[0]!;
+
+    // Act
+    const response = await app.request(
+      "/api/remove_item",
+      {
+        method: "POST",
+        headers: { Authorization: "Bearer " + owner.muse, "Content-Type": "application/json" },
+        body: JSON.stringify({ itemId: item.id }),
+      },
+      { DB: d1.db, PHOTOS: d1.photos },
+    );
+
+    // Assert
+    expect(await response.json()).toEqual({ id: item.id, removed: true });
+    expect(await d1.photos.get(item.photo!.slice("/items/photos/".length))).toBeNull();
+    expect((await request(item.photo!, owner.cookie)).status).toBe(404);
+  });
   it.each([
     ["偽装したPNG", new Uint8Array([1, 2])],
     ["1 MBを超える写真", new Uint8Array(1_000_001)],
