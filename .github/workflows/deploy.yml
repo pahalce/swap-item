@@ -1,0 +1,88 @@
+name: Deploy
+
+# deploy-staging.yml と deploy-production.yml から呼ばれる共通のデプロイ手順。
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: GitHub Environment 名（staging / production）
+        required: true
+        type: string
+      mode:
+        description: cloudflare.config.ts を評価する mode
+        required: true
+        type: string
+      database-id:
+        description: マイグレーションを適用する D1 の ID
+        required: true
+        type: string
+      url:
+        description: デプロイ先の URL（スモークテストに使う）
+        required: true
+        type: string
+      version-tag:
+        description: Worker Version に付けるタグ
+        required: true
+        type: string
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: true
+      CLOUDFLARE_ACCOUNT_ID:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Migrate and deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ inputs.url }}
+    env:
+      CF_SEND_TELEMETRY: "false"
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Vite+
+        uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version: 24
+          cache: true
+
+      - name: Build
+        run: vp exec cf build --mode "$MODE"
+        env:
+          MODE: ${{ inputs.mode }}
+
+      - name: Check the build
+        run: vp exec cf deploy --prebuilt --dry-run
+
+      # 新しいコードより先にスキーマを変えるため、マイグレーションは
+      # 動いている古いコードと互換でなければならない（docs/deployment.md）。
+      - name: Apply D1 migrations
+        run: vp exec cf d1 migrations apply "$DATABASE_ID"
+        env:
+          DATABASE_ID: ${{ inputs.database-id }}
+
+      - name: Deploy
+        run: >-
+          vp exec cf deploy --prebuilt
+          --tag "$VERSION_TAG"
+          --message "$GITHUB_REPOSITORY@$GITHUB_SHA"
+        env:
+          VERSION_TAG: ${{ inputs.version-tag }}
+
+      - name: Smoke test
+        run: >-
+          curl --fail --silent --show-error
+          --retry 5 --retry-delay 5 --retry-all-errors
+          "$BASE_URL/health"
+        env:
+          BASE_URL: ${{ inputs.url }}

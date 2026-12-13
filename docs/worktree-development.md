@@ -11,4 +11,4 @@ vp run dev
 
 ブランチを取り込んでマイグレーションが増えたら、各worktreeで`vp run db:migrate:local`を実行する。ローカルD1を作り直すときは`.cloudflare/state/`を削除してから同じコマンドを実行する。
 
-本番のD1はすべてのworktreeで共有される。リモートへのマイグレーションとデプロイは、mainへマージしたあとに1か所から実行する。
+リモートのD1（stagingとproduction）はすべてのworktreeで共有される。リモートへのマイグレーションとデプロイは手元からは行わず、CDに任せる（[デプロイ](deployment.md)）。
