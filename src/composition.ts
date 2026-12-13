@@ -57,7 +57,7 @@ export function services(binding: D1Database) {
       }
       return {
         register: (id: string, input: InferOutput<typeof registerItem>) =>
-          itemActions(d1Items(db), () => id, owner).register(input),
+          itemActions(d1Items(db), () => id, owner, Date.now).register(input),
         canViewPhoto: (id: string, photo: string) => canViewPhoto(db, owner, id, photo),
         mine: () => d1Items(db).inventory(owner),
         browse: (query: string, offset: number, limit: number) =>
@@ -71,7 +71,7 @@ export function services(binding: D1Database) {
       }
       return {
         ...discoveryActions(d1Discovery(db), owner, () => crypto.randomUUID()),
-        ...itemActions(d1Items(db), () => crypto.randomUUID(), owner),
+        ...itemActions(d1Items(db), () => crypto.randomUUID(), owner, Date.now),
         ...exchangeActions(d1Proposals(db), owner),
       };
     },

@@ -1,11 +1,69 @@
-import { array, parse } from "valibot";
+import { array, boolean, nullable, object, parse } from "valibot";
 import { interest, resultItem } from "../../../modules/discovery/domain.ts";
+import { listing } from "../../../modules/item/domain.ts";
 import type { DiscoveryRepository } from "../../../modules/discovery/ports.ts";
 import type { Database } from "./client.ts";
+
+const interestsOf = (item: string) =>
+  `(SELECT json_group_array(json_object('target',f.target,'id',f.id)) FROM interests f WHERE f.give=${item}.id)`;
+const node = object({
+  id: listing.entries.id,
+  owner: listing.entries.owner,
+  tags: listing.entries.tags,
+  interests: listing.entries.interests,
+  searchable: boolean(),
+});
+const mine = object({ ...node.entries, criteria: nullable(listing.entries.criteria) });
+const candidate = object({
+  ...node.entries,
+  criteria: listing.entries.criteria,
+  description: resultItem.entries.description,
+});
+type Row = { tags: string; criteria: string | null; interests: string; searchable: number };
+const decode = (row: Row) => ({
+  ...row,
+  searchable: row.searchable === 1,
+  tags: JSON.parse(row.tags) as unknown,
+  criteria: row.criteria === null ? null : (JSON.parse(row.criteria) as unknown),
+  interests: JSON.parse(row.interests) as unknown,
+});
 
 export function d1Discovery(db: Database): DiscoveryRepository {
   const client = db.$client;
   return {
+    async browse(owner, { sort, limit, exclude }) {
+      const order = sort === "random" ? "random()" : "created_at DESC,id DESC";
+      const { results } = await client
+        .prepare(`SELECT id,description,tags FROM items
+       WHERE owner<>? AND exchanged=0 AND criteria IS NOT NULL AND search_text IS NOT NULL
+       AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY ${order} LIMIT ?`)
+        .bind(owner, JSON.stringify(exclude), limit + 1)
+        .all<{ tags: string }>();
+      return parse(
+        array(resultItem),
+        results.map((row) => ({ ...row, tags: JSON.parse(row.tags) as unknown })),
+      );
+    },
+    async network(owner, itemId) {
+      const [mineRows, others] = await client.batch<Row>([
+        client
+          .prepare(`SELECT id,owner,tags,criteria,search_text IS NOT NULL searchable,${interestsOf("i")} interests
+       FROM items i WHERE id=? AND owner=? AND exchanged=0`)
+          .bind(itemId, owner),
+        client
+          .prepare(`SELECT id,owner,description,tags,criteria,search_text IS NOT NULL searchable,${interestsOf("i")} interests
+       FROM items i WHERE exchanged=0 AND criteria IS NOT NULL AND id<>? ORDER BY id`)
+          .bind(itemId),
+      ]);
+      const row = mineRows?.results[0];
+      if (!row) {
+        return null;
+      }
+      return {
+        mine: parse(mine, decode(row)),
+        listings: parse(array(candidate), (others?.results ?? []).map(decode)),
+      };
+    },
     async search(owner, { terms, tags, limit, offset }) {
       const { results } = await client
         .prepare(`SELECT id,description,tags FROM (

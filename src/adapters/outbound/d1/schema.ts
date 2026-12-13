@@ -14,6 +14,7 @@ export const items = sqliteTable(
     criteria: text({ mode: "json" }).$type<Listing["criteria"]>(),
     revision: integer().notNull().default(0),
     exchanged: integer({ mode: "boolean" }).notNull().default(false),
+    createdAt: integer("created_at").notNull().default(0),
   },
   (table) => [index("items_owner").on(table.owner)],
 );
