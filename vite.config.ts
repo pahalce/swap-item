@@ -8,7 +8,8 @@ export default defineConfig({
     rules: { "vite-plus/prefer-vite-plus-imports": "error" },
     options: { typeAware: true, typeCheck: true },
   },
-  plugins: lazyPlugins(() => [cloudflare()]),
+  // Tests run in Node with Miniflare (tests/d1.ts), so the Workers runtime plugin stays out of Vitest.
+  plugins: lazyPlugins(() => (process.env.VITEST ? [] : [cloudflare()])),
   build: {
     minify: true,
   },
