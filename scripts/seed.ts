@@ -1,7 +1,6 @@
 // 商品マッチングを手早く試すための検証用データを、ローカルまたはstagingのD1へ投入する。
 // 本番のD1には投入できない。何度実行しても同じ状態に戻る（品は上書きし、関係する未回答の提案は無効にする）。
 import { execFileSync } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
 
 import { normalize, normalizeCriteria } from "../src/modules/item/domain.ts";
 import { withLocalDatabase } from "./local-db.ts";
@@ -13,8 +12,7 @@ if (target !== "--local" && target !== "--staging") {
   throw new Error("Specify --local or --staging");
 }
 
-// 検証者（招待キーを発行する利用者）と、キーを持たないダミーの利用者。IDは固定にして再実行で上書きする。
-const tester = "5eed0000-0000-4000-8000-000000000001";
+// 交換相手を想定したダミーの利用者。招待キーは持たない。IDは固定にして再実行で上書きする。
 const owners = {
   camera: "5eed0000-0000-4000-8000-0000000000a1",
   binoculars: "5eed0000-0000-4000-8000-0000000000b1",
@@ -32,14 +30,8 @@ type Seed = {
 };
 
 const seeds: Array<Seed> = [
-  // 2人の循環: 文庫本 ⇄ フィルムカメラ
-  {
-    id: "5eed1000-0000-4000-8000-000000000001",
-    owner: tester,
-    description: "文庫本10冊セット（ミステリー中心）",
-    tags: ["本", "文庫本", "小説"],
-    criteria: [["カメラ"]],
-  },
+  // ダミー同士では循環しない。「本」や「ゲーム」の品を登録すると循環が完成する。
+  // 2人の循環: 本を渡してカメラを受け取る
   {
     id: "5eed1000-0000-4000-8000-0000000000a1",
     owner: owners.camera,
@@ -47,14 +39,7 @@ const seeds: Array<Seed> = [
     tags: ["カメラ", "フィルムカメラ", "美品"],
     criteria: [["本"]],
   },
-  // 3人の循環: ボードゲーム → ケトル → 双眼鏡 → ボードゲーム
-  {
-    id: "5eed1000-0000-4000-8000-000000000002",
-    owner: tester,
-    description: "2〜4人用のボードゲーム",
-    tags: ["ボードゲーム", "ゲーム"],
-    criteria: [["双眼鏡"]],
-  },
+  // 3人の循環: ゲームをケトルの持ち主へ、ケトルを双眼鏡の持ち主へ、双眼鏡を自分へ
   {
     id: "5eed1000-0000-4000-8000-0000000000b1",
     owner: owners.binoculars,
@@ -69,7 +54,7 @@ const seeds: Array<Seed> = [
     tags: ["ケトル", "アウトドア", "キャンプ"],
     criteria: [["ゲーム"]],
   },
-  // 検索と個別候補で成立させる品。どちらも検証者の品を受け取りたいが、検証者の希望条件には合わない。
+  // 検索して個別候補に追加すると循環する品。本やゲームを受け取りたい。
   {
     id: "5eed1000-0000-4000-8000-0000000000d1",
     owner: owners.guitar,
@@ -87,20 +72,12 @@ const seeds: Array<Seed> = [
 ];
 
 type Statement = { sql: string; params: Array<string> };
-const ids = JSON.stringify(seeds.map((seed) => seed.id));
-const testerItems = JSON.stringify(
-  seeds.flatMap((seed) => (seed.owner === tester ? [seed.id] : [])),
-);
 const statements: Array<Statement> = [
-  // 前回の実行で作られた未回答の提案と、検証者の個別候補を片付ける。
+  // 前回の実行後に作られた、ダミーの品を含む未回答の提案を無効にする。
   {
     sql: `UPDATE proposals SET status='cancelled' WHERE status='pending'
       AND id IN (SELECT proposal FROM participants WHERE give IN (SELECT value FROM json_each(?)))`,
-    params: [ids],
-  },
-  {
-    sql: "DELETE FROM interests WHERE give IN (SELECT value FROM json_each(?))",
-    params: [testerItems],
+    params: [JSON.stringify(seeds.map((seed) => seed.id))],
   },
   ...seeds.map((seed) => {
     const tags = normalize(seed.tags);
@@ -125,22 +102,6 @@ const statements: Array<Statement> = [
   { sql: "DELETE FROM search_progress", params: [] },
 ];
 
-// 検証者に2つ、成立まで確かめられるよう2人の循環の相手役に1つ鍵を発行する。
-const keys = [tester, tester, owners.camera].map((owner) => {
-  const token = randomBytes(32).toString("hex");
-  return { owner, token, digest: createHash("sha256").update(token).digest("hex") };
-});
-statements.push(
-  ...keys.map(({ owner, digest }) => ({
-    sql: "INSERT INTO invitations(digest,owner) VALUES (?,?)",
-    params: [digest, owner],
-  })),
-);
-const [chatgpt, muse, partner] = keys;
-if (!chatgpt || !muse || !partner) {
-  throw new Error("Missing key");
-}
-
 if (target === "--local") {
   await withLocalDatabase(async (db) => {
     await db.batch(statements.map(({ sql, params }) => db.prepare(sql).bind(...params)));
@@ -153,23 +114,9 @@ if (target === "--local") {
   );
 }
 
-// ローカルの接続先はpnpm devが表示するURLに読み替える。
-const host = target === "--local" ? "" : "https://swap-item-stg.peaceee-programming.workers.dev";
-process.stdout.write(`検証用データを投入しました（${target.slice(2)}）。
-利用者ID: ${tester}
-ChatGPT用パス: ${host}/mcp/${chatgpt.token}
-失効用ID: ${chatgpt.digest}
-Muse用Bearerキー: ${muse.token}
-失効用ID: ${muse.digest}
-
-フィルムカメラの持ち主（相手役）
-利用者ID: ${partner.owner}
-Bearerキー: ${partner.token}
-失効用ID: ${partner.digest}
-
-次の定期探索（15分ごと、ローカルでは pnpm match:local）で、この利用者に2件の提案が届きます。
-- 2人: 文庫本10冊セット ⇄ フィルムカメラ
-- 3人: ボードゲーム → ケトルの持ち主 / ケトル → 双眼鏡の持ち主 / 双眼鏡 → あなた
-2人の提案は相手役の鍵でも承認すると成立（accepted）します。
-「ギター」や「お湯を沸かせるもの」を検索して個別候補に追加すると、さらに循環が見つかります。
+process.stdout.write(`交換相手のダミーの品を${seeds.length}件投入しました（${target.slice(2)}）。
+自分の招待キーで次のように登録すると、次の定期探索（15分ごと、ローカルでは pnpm match:local）で提案が届きます。
+- 2人: 「本」のタグの品を登録し、希望条件を「カメラ」にする
+- 3人: 「ゲーム」のタグの品を登録し、希望条件を「双眼鏡」にする
+- 検索: 「ギター」や「お湯を沸かせるもの」を検索し、本やゲームの品の個別候補に追加する
 `);
