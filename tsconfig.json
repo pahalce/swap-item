@@ -1,18 +1,24 @@
 {
   "compilerOptions": {
     "target": "ESNext",
+    "lib": ["ESNext"],
+    "types": [],
     "module": "Preserve",
     "moduleResolution": "Bundler",
-    "strict": true,
-    "noEmit": true,
+    "moduleDetection": "force",
+    "resolveJsonModule": true,
     "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
-    "types": [],
-    "lib": ["ESNext"],
+    "noEmit": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "exactOptionalPropertyTypes": true,
+    "noFallthroughCasesInSwitch": true,
     "jsx": "react-jsx",
     "jsxImportSource": "hono/jsx"
   },
-  "include": ["src", "tests", "cloudflare.config.ts", "drizzle.config.ts", ".cloudflare/types"]
+  "include": ["src", "tests", "*.config.ts", ".cloudflare/types"]
 }

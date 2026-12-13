@@ -6,8 +6,8 @@ import { join } from "node:path";
 // gitignoreされたローカル専用ファイルのうち、メインworktreeから引き継ぐもの
 const LOCAL_FILES = [".dev.vars", ".env"];
 
-const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim();
-const run = (...args: string[]) => execFileSync("vp", args, { stdio: "inherit" });
+const git = (...args: Array<string>) => execFileSync("git", args, { encoding: "utf8" }).trim();
+const run = (...args: Array<string>) => execFileSync("vp", args, { stdio: "inherit" });
 
 const mainWorktree = git("worktree", "list", "--porcelain")
   .split("\n")[0]
@@ -20,7 +20,7 @@ if (mainWorktree !== undefined && mainWorktree !== currentWorktree) {
     const target = join(currentWorktree, file);
     if (existsSync(source) && !existsSync(target)) {
       copyFileSync(source, target);
-      console.log(`Copied ${file} from the main worktree`);
+      process.stdout.write(`Copied ${file} from the main worktree\n`);
     }
   }
 }

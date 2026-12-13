@@ -9,7 +9,7 @@ const MIGRATIONS_FOLDER = "./migrations";
  * テストファイルごとにインメモリのD1（Miniflare）を起動し、各テストの前に空のスキーマへ戻す。
  * 永続化しないため、worktreeやテストworkerの間で状態を共有しない。
  */
-export function useTestD1(): { readonly db: D1Database } {
+export function setupTestD1(): { readonly db: D1Database } {
   let miniflare: Miniflare | undefined;
   let database: D1Database | undefined;
 
@@ -22,12 +22,13 @@ export function useTestD1(): { readonly db: D1Database } {
         d1Databases: { DB: "test" },
       }),
     );
-    // SAFETY: Miniflare's D1 proxy implements the workerd D1Database API that Env["DB"] declares.
-    database = (await miniflare.getD1Database("DB")) as unknown as D1Database;
+    database = await miniflare.getD1Database("DB");
   });
 
   beforeEach(async () => {
-    if (database === undefined) throw new Error("Test D1 has not started");
+    if (database === undefined) {
+      throw new Error("Test D1 has not started");
+    }
     await resetDatabase(database);
   });
 
@@ -37,7 +38,9 @@ export function useTestD1(): { readonly db: D1Database } {
 
   return {
     get db() {
-      if (database === undefined) throw new Error("Test D1 has not started");
+      if (database === undefined) {
+        throw new Error("Test D1 has not started");
+      }
       return database;
     },
   };
