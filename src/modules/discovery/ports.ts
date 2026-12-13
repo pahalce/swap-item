@@ -3,7 +3,7 @@ import type { interest, InterestInput, resultItem, searchTerms } from "./domain.
 
 export type DiscoveryRepository = {
   search: (
-    owner: string,
+    excludedOwner: string | null,
     query: ReturnType<typeof searchTerms>,
   ) => Promise<Array<InferOutput<typeof resultItem>>>;
   register: (owner: string, pair: InterestInput, id: string) => Promise<boolean>;

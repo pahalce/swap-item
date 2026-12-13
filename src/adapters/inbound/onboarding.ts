@@ -136,6 +136,7 @@ export function keysPage(
         ),
         muse: copyField("muse-key", "Bearerトークン（Muse用の鍵）", keys.muse),
       })}
+      <p><a href="/items">みんなの商品</a>　<a href="/items/mine">自分の商品</a></p>
       ${usageGuide()}
       <p class="note">
         あなたの利用者ID: <code>${keys.owner}</code><br />
@@ -152,6 +153,7 @@ export function guidePage(origin: string, nonce: string) {
   return page(
     "swap-itemの使い方",
     html`<h1>swap-itemの使い方</h1>
+      <p><a href="/items">みんなの商品</a>　<a href="/items/mine">自分の商品</a></p>
       <p class="lead">
         ChatGPTやMuseに手持ちの品と「何となら交換したいか」を伝えるだけで、AIが他の利用者との交換を探します。2人の直接交換だけでなく、3人以上で品物が一巡する交換も探します。交換するかどうかは、提案を見てあなたが決めます。
       </p>
