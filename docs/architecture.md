@@ -21,7 +21,7 @@
 | 所有者に紐づく操作、探索の実行、競合時の再試行 | `src/modules/*/application.ts`     | 必要な関数を引数で渡す                       |
 | 永続化に必要な操作と原子性の契約               | `src/modules/*/ports.ts`           | 実装にかかわらず満たす条件を定義             |
 | D1のテーブル、SQL、認証情報の参照              | `src/adapters/outbound/d1/`        | Miniflareでマイグレーションと同時実行を検証  |
-| MCP、HTTP、OpenAPIで共有する操作               | `src/adapters/inbound/tools.ts`    | 同じ操作を複数の入口から呼ぶ                 |
+| MCP、HTTP、OpenAPIで共有する操作               | `src/adapters/inbound/operations/` | 同じ操作を複数の入口から呼ぶ                 |
 | エラーや理由、次の手順など利用者とAIが読む文面 | `src/adapters/inbound/messages.ts` | Worker経由の応答に含まれる文面を検証         |
 | 依存の組み立て、認証後の利用者の固定           | `src/composition.ts`               | Worker経由で他人の操作が拒否されることを検証 |
 | HTTPルーティング、Cronの起動                   | `src/index.ts`                     | Workerのリクエストとビルドを検証             |

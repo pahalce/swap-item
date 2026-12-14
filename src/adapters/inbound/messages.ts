@@ -85,7 +85,7 @@ export function conditionWarnings(unmatched: ReadonlyArray<Tags>) {
   };
 }
 
-export function describeOffer({ matched, ...offer }: Offer) {
+function describeOffer({ matched, ...offer }: Offer) {
   return {
     ...offer,
     reason:
@@ -146,4 +146,18 @@ export function draftVisibility(draft: Draft) {
     : draft.alternatives
       ? "本人と、この品を受け取る提案の相手"
       : "本人だけの下書き";
+}
+
+export function withVideoLinks(origin: string, offers: ReadonlyArray<Offer>) {
+  return offers.map(describeOffer).map((offer) =>
+    offer.receive.video && (offer.status === "pending" || offer.status === "accepted")
+      ? {
+          ...offer,
+          receive: {
+            ...offer.receive,
+            videoUrl: new URL("/items/watch/" + offer.receive.id, origin).href,
+          },
+        }
+      : offer,
+  );
 }
