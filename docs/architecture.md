@@ -28,7 +28,7 @@
 
 ## 依存方向
 
-DomainはValibotとドメイン定義に依存できる。Portsはドメインの型を参照し、Applicationが同じモジュールのPortsを使う。入力と出力のアダプターは互いに呼び出さない。既存のCIで実行する `vp check` で、名前にかかわらず `src/modules/` 配下のファイルと各アダプターのimport制約を検査する。設定は `vite.config.ts` に置く。
+DomainはValibotとドメイン定義に依存できる。Portsはドメインの型を参照し、Applicationが同じモジュールのPortsを使う。入力と出力のアダプターは互いに呼び出さない。既存のCIで実行する `vp check` で、名前にかかわらず `src/modules/` 配下のファイルと各アダプターのimport制約を検査する。設定は `vite.config.ts` に置く。同じ `vp check` で、モジュール内の時刻・乱数の直接取得、日本語の文面、`error` を持つオブジェクトでの失敗、型アサーションなども検査する。ルールは `lint/review-rules.ts` にあり、人が確認する観点は [レビューチェックリスト](review/README.md) にまとめている。
 
 品物の登録例では、MCPとHTTPのどちらも同じ入力スキーマで検証し、認証した利用者専用の `register` を呼ぶ。品物のID生成と保存は注入された関数を使う。新しい窓口も同じユースケースを呼べる。
 

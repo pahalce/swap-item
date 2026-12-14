@@ -20,7 +20,11 @@ export default defineConfig({
       ".wrangler/**",
       "migrations/**",
     ],
-    jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
+    jsPlugins: [
+      { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
+      // Review checklist items (docs/review) that a linter can decide.
+      "./lint/review-rules.ts",
+    ],
     rules: {
       "vite-plus/prefer-vite-plus-imports": "error",
     },
@@ -49,6 +53,53 @@ export default defineConfig({
           ] satisfies ["error", { patterns: Array<{ group: Array<string>; message: string }> }],
         },
       })),
+      {
+        // D5, A1, P1: one shape per field, failures as Result, types earned by parsing.
+        files: ["src/**"],
+        rules: {
+          "review/no-optional-nullable": "error",
+          "review/no-error-object": "error",
+          "review/no-type-assertion": "error",
+        },
+      },
+      {
+        // D3, A5, P3: the composition root supplies time, randomness and hashing.
+        files: ["src/modules/**", "src/adapters/outbound/**"],
+        rules: {
+          "no-restricted-globals": [
+            "error",
+            { name: "crypto", message: "Take hash, generateKey or newId as an argument." },
+          ],
+          "no-restricted-properties": [
+            "error",
+            { object: "Date", property: "now", message: "Take `now` as an argument." },
+            {
+              object: "Math",
+              property: "random",
+              message: "Take the random source as an argument.",
+            },
+          ],
+        },
+      },
+      {
+        // D4: modules return codes and facts; adapters/inbound/messages.ts words them.
+        files: ["src/modules/**"],
+        rules: { "review/no-user-text": "error" },
+      },
+      {
+        files: ["src/modules/*/domain.ts"],
+        rules: { "review/no-async-domain": "error" },
+      },
+      {
+        // Tests state their own inputs and expectations, in Japanese where the data is.
+        files: ["src/**/*.test.ts"],
+        rules: {
+          "review/no-user-text": "off",
+          "review/no-error-object": "off",
+          "no-restricted-globals": "off",
+          "no-restricted-properties": "off",
+        },
+      },
       {
         files: ["src/adapters/inbound/**"],
         rules: {
