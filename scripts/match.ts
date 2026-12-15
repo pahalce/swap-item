@@ -1,4 +1,5 @@
-import { withLocalDatabase } from "./local-db.ts";
+// 15分ごとの定期探索を、ローカルのデータに対して今すぐ実行する。
+import { withLocalBindings } from "./local/bindings.ts";
 import { services } from "../src/composition.ts";
 
-await withLocalDatabase((db) => services(db).findExchanges());
+await withLocalBindings(({ DB }) => services(DB).findExchanges());

@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 
 import { ENVIRONMENTS } from "../environments.ts";
 import { INVITATION_LIFETIME_MS } from "../src/modules/onboarding/domain.ts";
-import { withLocalDatabase } from "./local-db.ts";
+import { withLocalBindings } from "./local/bindings.ts";
 
 const USAGE = `使い方:
   pnpm invite --local                              ローカルD1に新しい利用者の招待URLを発行
@@ -42,8 +42,8 @@ const expiresAt = Date.now() + INVITATION_LIFETIME_MS;
 const sql = `INSERT INTO onboardings(digest,owner,expires_at) VALUES ('${digest}','${owner}',${expiresAt})`;
 let origin: string;
 if (target === "local") {
-  await withLocalDatabase(async (db) => {
-    await db.prepare(sql).run();
+  await withLocalBindings(async ({ DB }) => {
+    await DB.prepare(sql).run();
   });
   origin = "<pnpm devのURL>";
 } else {

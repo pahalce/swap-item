@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => {
       triggers: [triggers.scheduled({ schedule: "*/15 * * * *" })],
       env: {
         DB: bindings.d1(environment.database),
-        PHOTOS: bindings.r2({ name: environment.workerName + "-photos" }),
+        PHOTOS: bindings.r2({ name: environment.photosBucket }),
       },
     },
   };

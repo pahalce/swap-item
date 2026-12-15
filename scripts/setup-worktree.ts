@@ -26,4 +26,4 @@ if (mainWorktree !== undefined && mainWorktree !== currentWorktree) {
 }
 
 run("install");
-run("run", "db:migrate:local");
+run("run", "local");

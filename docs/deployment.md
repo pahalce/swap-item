@@ -14,7 +14,7 @@
 
 ## stagingの検証用データ
 
-交換提案を試すためのダミーの交換相手の品は、Actions の「Seed staging」（`.github/workflows/seed-staging.yml`）を Run workflow で手動実行して投入する。内容は`scripts/seed.ts`にあり、再実行するとダミーの品を元に戻し、それらを含む未回答の提案を無効にする。デプロイのたびには実行しない。
+交換提案を試すためのダミーの交換相手の品は、Actions の「Seed staging」（`.github/workflows/seed-staging.yml`）を Run workflow で手動実行して投入する。内容は`scripts/partners.ts`にあり、再実行するとダミーの品を元に戻し、それらを含む未回答の提案を無効にする。デプロイのたびには実行しない。
 
 ## 本番へのリリース
 
@@ -49,4 +49,4 @@ gh release create v0.1.0 --target main --generate-notes
 
 ## 商品動画・写真用のR2
 
-初回デプロイ前に、staging は `swap-item-stg-photos`、production は `swap-item-photos` を非公開バケットとして用意する。Worker の `PHOTOS` バインディングは環境ごとの Worker 名から決まる。公開アクセスは有効にしない。ローカル開発ではエミュレーターを使用する。動画登録にはD1の `0008_item_video` を適用する。動画の保存と読み出しにはR2の利用料が発生し得る。
+初回デプロイ前に、staging は `swap-item-stg-photos`、production は `swap-item-photos` を非公開バケットとして用意する。Worker の `PHOTOS` バインディングが指すバケット名は `environments.ts` にある。公開アクセスは有効にしない。ローカル開発ではエミュレーターを使用する。動画登録にはD1の `0008_item_video` を適用する。動画の保存と読み出しにはR2の利用料が発生し得る。
