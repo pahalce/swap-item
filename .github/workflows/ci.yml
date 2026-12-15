@@ -45,8 +45,15 @@ jobs:
       - name: Find unused production code and dependencies
         run: vp run knip:production
 
+      # 画面のテスト（web-ui）は実ブラウザで動く。Playwright のブラウザ本体を入れる。
+      - name: Install browsers for UI tests
+        run: vp exec playwright install --with-deps chromium firefox webkit
+
+      # Worker とロジックのテストに加え、画面のテストを 3 つのブラウザエンジンで実行する。
       - name: Run tests
         run: vp test --passWithNoTests
+        env:
+          BROWSERS: chromium,firefox,webkit
 
       - name: Build
         run: vp build

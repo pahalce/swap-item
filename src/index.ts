@@ -1,4 +1,5 @@
-import { streamVideo, uploadVideo } from "./edge/video.ts";
+import { streamVideo, uploadVideo, videoPath } from "./edge/video.ts";
+import { appShell } from "./edge/shell.ts";
 import { photoStore, photoPath } from "./edge/photos.ts";
 import { handleApi, handleMcp, specification } from "./adapters/inbound/tools.ts";
 import {
@@ -8,14 +9,15 @@ import {
   welcomePage,
 } from "./adapters/inbound/onboarding.ts";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
-import {
-  watchPage,
-  capturePage,
-  loginPage,
-  catalogPage,
-  reportPanel,
-  inventoryPage,
-} from "./adapters/inbound/catalog.ts";
+import { loginInput, toCatalogPage, webPaths } from "./adapters/inbound/web.ts";
+import type {
+  CaptureState,
+  Inventory,
+  ReportState,
+  SessionState,
+  WatchState,
+} from "./adapters/inbound/web.ts";
+import { safeParse } from "valibot";
 import { services, sessionSeconds } from "./composition.ts";
 import type { Context } from "hono";
 import { Hono } from "hono";
@@ -34,6 +36,15 @@ app.get("/health", async (c) => {
   return c.json({ status: "unavailable", database: "error" }, 503);
 });
 
+function captureStateOf(
+  upload: { ok: true } | { ok: false; error: "capture_unavailable" | "video_already_uploaded" },
+): CaptureState {
+  if (upload.ok) {
+    return { state: "ready" };
+  }
+  return { state: upload.error === "capture_unavailable" ? "unavailable" : "uploaded" };
+}
+
 function sameOrigin(c: Context) {
   const origin = c.req.header("Origin");
   return !origin || origin === new URL(c.req.url).origin;
@@ -42,14 +53,31 @@ function sameOrigin(c: Context) {
 // Invitation pages carry secrets: never cache, index, frame or leak them via Referer.
 // "same-origin" rather than "no-referrer": under no-referrer browsers send `Origin: null`
 // on form POSTs, which sameOrigin() rejects with 403.
-function protect(c: Context, nonce = "", images = false) {
+function protect(c: Context, nonce = "") {
   c.header("Cache-Control", "no-store");
   c.header("Referrer-Policy", "same-origin");
   c.header("X-Robots-Tag", "noindex");
   c.header(
     "Content-Security-Policy",
-    `default-src 'none'; ${images ? "img-src 'self' https:; media-src 'self' blob:; connect-src 'self';" : ""} style-src 'unsafe-inline'; script-src '${nonce ? "nonce-" + nonce : "none"}'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+    `default-src 'none'; style-src 'unsafe-inline'; script-src '${nonce ? "nonce-" + nonce : "none"}'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
   );
+}
+
+// The single-page app (web/) renders these paths. Its scripts and styles come from this
+// origin's static assets; the nonce covers the styles its UI components add at runtime
+// and the scripts Vite injects during development.
+async function shell(c: Context<{ Bindings: Env }>) {
+  const nonce = crypto.randomUUID();
+  c.header("Cache-Control", "no-store");
+  c.header("Referrer-Policy", "same-origin");
+  c.header("X-Robots-Tag", "noindex");
+  c.header("X-Content-Type-Options", "nosniff");
+  c.header(
+    "Content-Security-Policy",
+    `default-src 'none'; script-src 'self' 'nonce-${nonce}'; style-src 'self' 'nonce-${nonce}'; img-src 'self' https: data:; media-src 'self' blob:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+  );
+  const page = await appShell(c.env.ASSETS, new URL(c.req.url).origin, nonce);
+  return page === null ? c.body(null, 503) : c.html(page);
 }
 
 app.get("/", (c) => c.redirect("/guide"));
@@ -101,45 +129,59 @@ app.get("/analysis-video/:token", async (c) => {
   return response;
 });
 
-app.on(["GET", "POST"], "/capture/:token", async (c) => {
-  const nonce = crypto.randomUUID();
-  protect(c, nonce, true);
-  c.header("Referrer-Policy", "strict-origin");
+// The capture link is the credential, so the page and its API need no session.
+app.use("/capture/*", async (c: Context, next) => {
   if (c.req.method === "POST" && !sameOrigin(c)) {
     return c.body(null, 403);
   }
+  c.header("Cache-Control", "no-store");
+  await next();
+  // The token is in the path: send only the origin to the static assets.
+  c.header("Referrer-Policy", "strict-origin");
+});
+app.get("/capture/:token", shell);
+app.get("/capture/:token/state", async (c) => {
+  const upload = await services(c.env.DB).captureUpload(c.req.param("token"));
+  return c.json(captureStateOf(upload));
+});
+app.post("/capture/:token", async (c) => {
   const upload = await services(c.env.DB).captureUpload(c.req.param("token"));
   if (!upload.ok) {
-    if (upload.error === "capture_unavailable") {
-      return c.text("このリンクは使えません。チャットでもう一度リンクをもらってください。", 410);
-    }
-    const error = "撮影済みです。チャットに戻って「撮影したよ」と送ってください。";
-    return c.req.method === "GET" ? c.text(error, 410) : c.json({ error }, 410);
-  }
-  if (c.req.method === "GET") {
-    return c.html(capturePage(nonce));
+    return c.json(captureStateOf(upload), 410);
   }
   return uploadVideo(c.env.PHOTOS, c.req.raw, upload.value.attach);
 });
 
-const paths = ["/items", "/items/mine", "/items/watch/:id"];
 const cookieName = "item_session";
 app.use("/items/*", async (c: Context, next) => {
-  protect(c, "", true);
   if (c.req.method === "POST" && !sameOrigin(c)) {
     return c.body(null, 403);
   }
+  c.header("Cache-Control", "no-store");
+  c.header("Referrer-Policy", "same-origin");
+  c.header("X-Robots-Tag", "noindex");
   await next();
 });
+app.on("GET", ["/items", "/items/mine", "/items/watch/:id"], shell);
 
-app.on("POST", paths, async (c) => {
-  const { key } = await c.req.parseBody();
-  const value = typeof key === "string" ? key.trim() : "";
+async function pages(c: Context<{ Bindings: Env }>) {
+  const token = getCookie(c, cookieName);
+  return token ? services(c.env.DB).itemPages(token) : null;
+}
+
+// Always 200, so the app can tell "signed out" from a failed request.
+app.get(webPaths.session, async (c) =>
+  c.json({ signedIn: (await pages(c)) !== null } satisfies SessionState),
+);
+
+app.post(webPaths.login, async (c) => {
+  const input = safeParse(loginInput, await c.req.json().catch(() => null));
+  const value = input.success ? input.output.key.trim() : "";
   const prefix = new URL(c.req.url).origin + "/mcp/";
   const secret = value.startsWith(prefix) ? value.slice(prefix.length) : value;
   const token = /^[a-f0-9]{64}$/u.test(secret) ? await services(c.env.DB).login(secret) : null;
   if (!token) {
-    return c.html(loginPage(c.req.path, true), 401);
+    return c.body(null, 401);
   }
   setCookie(c, cookieName, token, {
     path: "/items",
@@ -148,33 +190,73 @@ app.on("POST", paths, async (c) => {
     secure: c.req.url.startsWith("https:"),
     maxAge: sessionSeconds,
   });
-  return c.redirect(c.req.path, 303);
+  return c.body(null, 204);
 });
 
-app.get("/items/report", async (c) => {
+app.post(webPaths.logout, async (c) => {
   const token = getCookie(c, cookieName);
-  const pages = token && (await services(c.env.DB).itemPages(token));
-  if (!pages) {
+  if (token) {
+    await services(c.env.DB).logout(token);
+  }
+  deleteCookie(c, cookieName, { path: "/items" });
+  return c.body(null, 204);
+});
+
+app.get(webPaths.catalog, async (c) => {
+  const session = await pages(c);
+  if (!session) {
     return c.body(null, 401);
   }
-  return c.html(reportPanel(await pages.report()));
+  const query = c.req.query("q")?.trim().slice(0, 200) ?? "";
+  const offset = Number(c.req.query("offset") ?? 0);
+  if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1_000_000) {
+    return c.body(null, 400);
+  }
+  const limit = 12;
+  return c.json(toCatalogPage(await session.browse(query, offset, limit), offset, limit));
+});
+
+app.get(webPaths.inventory, async (c) => {
+  const session = await pages(c);
+  if (!session) {
+    return c.body(null, 401);
+  }
+  return c.json({ items: await session.mine() } satisfies Inventory);
+});
+
+app.get(webPaths.report, async (c) => {
+  const session = await pages(c);
+  if (!session) {
+    return c.body(null, 401);
+  }
+  return c.json({ report: await session.report() } satisfies ReportState);
+});
+
+app.get("/items/api/watch/:id", async (c) => {
+  const session = await pages(c);
+  if (!session) {
+    return c.body(null, 401);
+  }
+  const id = c.req.param("id");
+  if (!(await session.canViewVideo(id))) {
+    return c.body(null, 404);
+  }
+  return c.json({ video: videoPath(id) } satisfies WatchState);
 });
 
 app.get("/items/videos/:id", async (c) => {
-  const token = getCookie(c, cookieName);
-  const pages = token && (await services(c.env.DB).itemPages(token));
+  const session = await pages(c);
   const id = c.req.param("id");
-  if (!pages || !(await pages.canViewVideo(id))) {
+  if (!session || !(await session.canViewVideo(id))) {
     return c.body(null, 404);
   }
   return streamVideo(c.env.PHOTOS, id, c.req.header("range"));
 });
 
 app.get("/items/photos/:id", async (c) => {
-  const token = getCookie(c, cookieName);
-  const pages = token && (await services(c.env.DB).itemPages(token));
+  const session = await pages(c);
   const key = c.req.param("id");
-  if (!pages || !(await pages.canViewPhoto(key, photoPath(key)))) {
+  if (!session || !(await session.canViewPhoto(key, photoPath(key)))) {
     return c.body(null, 404);
   }
   const photo = await photoStore(c.env.PHOTOS).get(key);
@@ -185,43 +267,6 @@ app.get("/items/photos/:id", async (c) => {
   c.header("X-Content-Type-Options", "nosniff");
   c.header("Cross-Origin-Resource-Policy", "same-origin");
   return c.body(photo.body);
-});
-
-app.post("/items/logout", async (c) => {
-  const token = getCookie(c, cookieName);
-  if (token) {
-    await services(c.env.DB).logout(token);
-  }
-  deleteCookie(c, cookieName, { path: "/items" });
-  return c.redirect("/items", 303);
-});
-
-app.on("GET", paths, async (c) => {
-  const token = getCookie(c, cookieName);
-  const pages = token && (await services(c.env.DB).itemPages(token));
-  if (!pages) {
-    return c.html(loginPage(c.req.path));
-  }
-  const videoId = c.req.param("id");
-  if (videoId) {
-    if (!(await pages.canViewVideo(videoId))) {
-      return c.text("この動画は閲覧できません。", 404);
-    }
-    return c.html(watchPage(videoId));
-  }
-  if (c.req.path === "/items/mine") {
-    const nonce = crypto.randomUUID();
-    protect(c, nonce, true);
-    return c.html(inventoryPage(await pages.mine(), nonce, await pages.report()));
-  }
-  const query = c.req.query("q")?.trim().slice(0, 200) ?? "";
-  const offset = Number(c.req.query("offset") ?? 0);
-  if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1_000_000) {
-    return c.body(null, 400);
-  }
-  const limit = 12;
-  const rows = await pages.browse(query, offset, limit);
-  return c.html(catalogPage(rows, query, offset, limit));
 });
 
 // Tell MCP clients and agents whether the key is missing or wrong, and where to get one.

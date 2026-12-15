@@ -1,0 +1,94 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: var(--space-5);
+}
+
+.grid > li {
+  display: grid;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.media {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 2;
+  background: var(--surface-sunken);
+}
+
+.media img,
+.media video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.media video {
+  background: #0d1a16;
+  object-fit: contain;
+}
+
+.placeholder {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-s);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-5);
+}
+
+.line {
+  display: block;
+  height: 0.9em;
+  border-radius: var(--radius-s);
+}
+
+.line[data-width="70"] {
+  width: 70%;
+  height: 1.1em;
+}
+
+.line[data-width="100"] {
+  width: 100%;
+}
+
+.line[data-width="40"] {
+  width: 40%;
+}
+
+.shimmer {
+  background: linear-gradient(
+      100deg,
+      transparent 30%,
+      color-mix(in srgb, var(--surface) 60%, transparent) 50%,
+      transparent 70%
+    )
+    var(--surface-sunken);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}

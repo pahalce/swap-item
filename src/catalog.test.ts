@@ -3,25 +3,47 @@ import { discardVideos } from "./edge/video.ts";
 import { captureActions } from "./modules/capture/application.ts";
 import { finishVideo, api, postVideo, videoBytes } from "../tests/video.ts";
 import { parse, object, string } from "valibot";
+import { catalogPage, inventory, reportState, watchState } from "./adapters/inbound/web.ts";
 import { describe, expect, it } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
 import { services } from "./composition.ts";
 import app from "./index.ts";
 
 const d1 = setupTestD1();
+// Stands in for the built app: the Worker serves this file with its own nonce.
+const assets = {
+  fetch: () =>
+    Promise.resolve(
+      new Response('<meta property="csp-nonce" nonce="__CSP_NONCE__" /><div id="root"></div>'),
+    ),
+};
 function request(path: string, cookie = "", method = "GET") {
-  return app.request(path, { method, headers: { cookie } }, { DB: d1.db, PHOTOS: d1.photos });
+  return app.request(
+    path,
+    { method, headers: { cookie } },
+    { DB: d1.db, PHOTOS: d1.photos, ASSETS: assets },
+  );
 }
 async function login(key: string, origin = "https://localhost") {
   return app.request(
-    "https://localhost/items",
+    "https://localhost/items/api/login",
     {
       method: "POST",
-      headers: { origin },
-      body: new URLSearchParams({ key }),
+      headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify({ key }),
     },
     { DB: d1.db, PHOTOS: d1.photos },
   );
+}
+async function catalog(cookie: string, search = "") {
+  const response = await request("/items/api/catalog" + search, cookie);
+  return parse(catalogPage, await response.json());
+}
+async function mine(cookie: string) {
+  return parse(inventory, await (await request("/items/api/mine", cookie)).json()).items;
+}
+async function report(cookie: string) {
+  return parse(reportState, await (await request("/items/api/report", cookie)).json()).report;
 }
 async function member() {
   const keys = await services(d1.db).onboarding.signUp();
@@ -55,26 +77,33 @@ async function add(
 }
 
 describe("商品の閲覧", () => {
-  it("公開状態の異なる商品がある時、みんなの商品には本人を含む公開中の未交換品だけが表示されること", async () => {
+  it("公開状態の異なる商品がある時、みんなの商品には本人を含む公開中の未交換品だけが返ること", async () => {
     // Arrange
     const { owner, cookie } = await member();
     await add(owner, "自分の品");
-    await add("other", "相手の品<script>");
+    await add("other", "相手の品");
     await add("other", "秘密の品", "private", "https://example.org/private.jpg");
     await add("other", "交換した品", "done");
     await add("other", "準備中の品", "draft");
 
     // Act
-    const page = await (await request("/items", cookie)).text();
+    const response = await request("/items/api/catalog", cookie);
+    const body = await response.text();
 
     // Assert
-    expect(page).toContain("自分の品");
-    expect(page).toContain("相手の品&lt;script&gt;");
-    expect(page).not.toMatch(/秘密の品|交換した品|準備中の品|希望の品|private.jpg|<script>/u);
-    expect(page).not.toContain(owner);
-    expect(page).toContain('src="https://example.org/item.jpg"');
+    const { items } = parse(catalogPage, JSON.parse(body));
+    expect(
+      items.map((item) => item.description).toSorted((a, b) => String(a).localeCompare(String(b))),
+    ).toEqual(["相手の品", "自分の品"]);
+    expect(items.map((item) => item.photo)).toEqual([
+      "https://example.org/item.jpg",
+      "https://example.org/item.jpg",
+    ]);
+    // Owners and wanted conditions stay out of the shared catalog.
+    expect(body).not.toMatch(/希望の品|private\.jpg/u);
+    expect(body).not.toContain(owner);
   });
-  it("自分の商品を開いた時、本人の全状態の商品と交換条件だけが表示されること", async () => {
+  it("自分の商品を取得した時、本人の全状態の商品と交換条件だけが返ること", async () => {
     // Arrange
     const { owner, cookie } = await member();
     await add(owner, "秘密の品", "private", "https://example.org/private.jpg");
@@ -83,37 +112,21 @@ describe("商品の閲覧", () => {
     await add("other", "相手の品");
 
     // Act
-    const page = await (await request("/items/mine?owner=other", cookie)).text();
+    const items = await mine(cookie);
 
     // Assert
-    for (const value of [
-      'src="https://example.org/private.jpg"',
-      "秘密の品",
-      "検索非公開",
-      "希望の品",
-      "交換した品",
-      "交換済み",
-      "準備中の品",
-      "条件未設定",
-    ]) {
-      expect(page).toContain(value);
-    }
-    expect(page).not.toContain("相手の品");
+    const byDescription = (description: string) =>
+      items.find((item) => item.description === description);
+    expect(items).toHaveLength(3);
+    expect(byDescription("秘密の品")).toMatchObject({
+      status: "private",
+      photo: "https://example.org/private.jpg",
+      criteria: [["希望の品"]],
+    });
+    expect(byDescription("交換した品")).toMatchObject({ status: "exchanged" });
+    expect(byDescription("準備中の品")).toMatchObject({ status: "draft" });
   });
-  it("画像のない既存商品を開いた時、説明と画像未登録の表示が残ること", async () => {
-    // Arrange
-    const { owner, cookie } = await member();
-    await add(owner, "古い商品", "public", null);
-
-    // Act
-    const page = await (await request("/items", cookie)).text();
-
-    // Assert
-    expect(page).toContain("古い商品");
-    expect(page).toContain("画像未登録");
-    expect(page).not.toContain("<img");
-  });
-  it("検索結果が12件を超える時、次ページに残りの一致商品が表示されること", async () => {
+  it("検索結果が12件を超える時、次ページに残りの一致商品が返ること", async () => {
     // Arrange
     const { cookie } = await member();
     for (let i = 0; i < 13; i++) {
@@ -122,14 +135,55 @@ describe("商品の閲覧", () => {
     await add("other", "時計");
 
     // Act
-    const first = await (await request("/items?q=BOOK", cookie)).text();
-    const next = await (await request("/items?q=BOOK&offset=12", cookie)).text();
+    const first = await catalog(cookie, "?q=BOOK");
+    const next = await catalog(cookie, "?q=BOOK&offset=12");
 
     // Assert
-    expect(first.match(/<article>/gu)).toHaveLength(12);
-    expect(first).toContain("q=BOOK&amp;offset=12");
-    expect(next.match(/<article>/gu)).toHaveLength(1);
-    expect(next).not.toMatch(/時計|次のページ/u);
+    expect(first).toMatchObject({ offset: 0, limit: 12, hasNext: true });
+    expect(first.items).toHaveLength(12);
+    expect(next.items).toHaveLength(1);
+    expect(next.items[0]?.description).toMatch(/^book/u);
+    expect(next.hasNext).toBe(false);
+  });
+  it("範囲外のページ位置を指定した時、400が返ること", async () => {
+    // Arrange
+    const { cookie } = await member();
+
+    // Act
+    const response = await request("/items/api/catalog?offset=-1", cookie);
+
+    // Assert
+    expect(response.status).toBe(400);
+  });
+});
+
+describe("画面の配信", () => {
+  it.each(["/items", "/items/mine", "/items/watch/abc", "/capture/abc"])(
+    "%s を開いた時、応答ごとのnonceを埋めた画面がキャッシュ禁止で返ること",
+    async (path) => {
+      // Arrange
+      await add("other", "登録品");
+
+      // Act
+      const first = await request(path);
+      const second = await request(path);
+
+      // Assert
+      const page = await first.text();
+      const nonce = /nonce="([^"]+)"/u.exec(page)?.[1];
+      expect(nonce).toMatch(/^[0-9a-f-]{36}$/u);
+      expect(first.headers.get("content-security-policy")).toContain(`'nonce-${nonce}'`);
+      expect(await second.text()).not.toContain(nonce);
+      expect(first.headers.get("cache-control")).toBe("no-store");
+      expect(page).not.toContain("登録品");
+    },
+  );
+  it("撮影リンクの画面を開いた時、リンクのトークンが外部へ送られないこと", async () => {
+    // Act
+    const response = await request("/capture/secret-token");
+
+    // Assert
+    expect(response.headers.get("referrer-policy")).toBe("strict-origin");
   });
 });
 
@@ -142,16 +196,15 @@ describe("一覧の閲覧セッション", () => {
     const response = await login("https://localhost/mcp/" + chatgpt);
 
     // Assert
-    expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toBe("/items");
+    expect(response.status).toBe(204);
     const cookie = response.headers.get("set-cookie");
     expect(cookie).not.toContain(chatgpt);
     for (const attr of ["HttpOnly", "Secure", "SameSite=Strict", "Path=/items", "Max-Age=1800"]) {
       expect(cookie).toContain(attr);
     }
   });
-  it.each(["/items", "/items/mine"])(
-    "%s を未認証で開いた時、ログイン画面が表示されること",
+  it.each(["/items/api/catalog", "/items/api/mine", "/items/api/report", "/items/api/watch/abc"])(
+    "%s を未認証で取得した時、401が返ること",
     async (path) => {
       // Arrange
       await add("other", "登録品");
@@ -160,10 +213,9 @@ describe("一覧の閲覧セッション", () => {
       const response = await request(path);
 
       // Assert
+      expect(response.status).toBe(401);
       expect(response.headers.get("cache-control")).toBe("no-store");
-      const page = await response.text();
-      expect(page).toContain("ログイン");
-      expect(page).not.toContain("登録品");
+      expect(await response.text()).toBe("");
     },
   );
   it("未登録の鍵を送信した時、閲覧用Cookieが発行されないこと", async () => {
@@ -195,7 +247,7 @@ describe("一覧の閲覧セッション", () => {
       // Arrange
       const { cookie } = await member();
       if (reason === "ログアウト") {
-        await request("/items/logout", cookie, "POST");
+        await request("/items/api/logout", cookie, "POST");
       }
       if (reason === "鍵の失効") {
         await d1.db.prepare("DELETE FROM invitations").run();
@@ -205,10 +257,10 @@ describe("一覧の閲覧セッション", () => {
       }
 
       // Act
-      const response = await request("/items/mine", cookie);
+      const response = await request("/items/api/mine", cookie);
 
       // Assert
-      expect(await response.text()).toContain("ログイン");
+      expect(response.status).toBe(401);
     },
   );
 });
@@ -256,16 +308,17 @@ describe("動画の投稿と閲覧", () => {
       alternatives: [["洗濯機"], ["冷蔵庫"]],
       searchable: true,
     });
-    const mine = await (await request("/items/mine", owner.cookie)).text();
-    const catalog = await (await request("/items", other.cookie)).text();
+    const [own] = await mine(owner.cookie);
+    const shared = await request("/items/api/catalog", other.cookie);
+    const body = await shared.text();
 
     // Assert
     expect(response.status).toBe(200);
-    expect(catalog).toContain("<video");
-    expect(mine).toContain(preference);
-    expect(mine).toContain("冷蔵庫 または 洗濯機");
-    expect(catalog).toContain("文庫本");
-    expect(catalog).not.toContain(preference);
+    expect(own).toMatchObject({ preference, criteria: [["冷蔵庫"], ["洗濯機"]] });
+    expect(parse(catalogPage, JSON.parse(body)).items).toMatchObject([
+      { title: "文庫本", video: expect.stringContaining("/items/videos/") },
+    ]);
+    expect(body).not.toContain(preference);
   });
   it("希望メモだけで登録した時、下書きとして本人の定期報告に反映されること", async () => {
     // Arrange
@@ -275,13 +328,12 @@ describe("動画の投稿と閲覧", () => {
 
     // Act
     await services(d1.db).findExchanges();
-    const report = await (await request("/items/report", owner.cookie)).text();
-    const unrelated = await (await request("/items/report", other.cookie)).text();
+    const own = await report(owner.cookie);
+    const unrelated = await report(other.cookie);
 
     // Assert
-    expect(report).toContain("条件未設定の品は探索が始まっていません");
-    expect(unrelated).toContain("初回の集計を待っています");
-    expect((await request("/items/report")).status).toBe(401);
+    expect(own).toMatchObject({ drafts: 1, searching: 0 });
+    expect(unrelated).toBeNull();
   });
   it("既存の非公開写真がある時、本人だけが閲覧できること", async () => {
     // Arrange
@@ -290,8 +342,7 @@ describe("動画の投稿と閲覧", () => {
 
     // Act
     await legacyPhoto(owner.owner);
-    const page = await (await request("/items/mine", owner.cookie)).text();
-    const path = page.match(/src="(\/items\/photos\/[^"]+)"/u)?.[1] ?? "/";
+    const path = (await mine(owner.cookie))[0]?.photo ?? "/";
     const photo = await request(path, owner.cookie);
     const denied = await request(path, other.cookie);
     const stored = await d1.photos.get(path.slice("/items/photos/".length));
@@ -391,7 +442,7 @@ describe("動画の投稿と閲覧", () => {
     // Assert
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     expect((await d1.photos.list()).objects).toHaveLength(before.objects.length + 1);
-    expect((await request(url)).status).toBe(410);
+    expect(await (await request(url + "/state")).json()).toEqual({ state: "uploaded" });
   });
   it("投稿リンクが期限切れの時、動画を登録できないこと", async () => {
     // Arrange
@@ -400,9 +451,22 @@ describe("動画の投稿と閲覧", () => {
 
     // Act
     const response = await upload(url);
+    const state = await request(url + "/state");
 
     // Assert
     expect(response.status).toBe(410);
+    expect(await response.json()).toEqual({ state: "unavailable" });
+    expect(await state.json()).toEqual({ state: "unavailable" });
+  });
+  it("投稿リンクを発行した直後の時、撮影を受け付ける状態が返ること", async () => {
+    // Arrange
+    const url = await prepareVideo((await member()).muse);
+
+    // Act
+    const state = await request(url + "/state");
+
+    // Assert
+    expect(await state.json()).toEqual({ state: "ready" });
   });
   it("非公開の品を受け取る提案がある時、本人が動画を部分再生でき辞退後は閲覧できないこと", async () => {
     // Arrange
@@ -416,7 +480,7 @@ describe("動画の投稿と閲覧", () => {
     const actions = await services(d1.db).authenticate(a.muse);
     const [offer] = await actions!.listProposals();
     const path = offer!.receive.video!;
-    const watch = "/items/watch/" + offer!.receive.id;
+    const watch = "/items/api/watch/" + offer!.receive.id;
 
     // Act
     const page = await request(watch, a.cookie);
@@ -430,7 +494,7 @@ describe("動画の投稿と閲覧", () => {
     const after = await request(path, a.cookie);
 
     // Assert
-    expect(await page.text()).toContain(path);
+    expect(parse(watchState, await page.json())).toEqual({ video: path });
     expect(playback.status).toBe(206);
     expect(playback.headers.get("Content-Range")).toBe("bytes 4-7/" + videoBytes.length);
     expect(await playback.text()).toBe("ftyp");

@@ -27,9 +27,15 @@ MuseやChatGPTに手持ちのモノと交換条件を伝えると、AIエージ�
 
 15分ごとの探索後に、利用者別の最新レポートをD1に上書き保存します。「自分の商品」を開いている間は1分ごとに取得し、MCPとHTTP APIの `matching_report` でも確認できます。集計前は `report: null` です。外部への通知は送信しません。
 
+画面は `web/` のReactアプリで、同じWorkerから配信します。JavaScriptが必要です。
+
 ## 開発
 
 ローカル開発・CI・デプロイで使う Node.js のバージョンは [.node-version](.node-version) に固定しています。Vite+ では `vp env current` で使用中のバージョンを確認できます。
+
+- `vp run dev` でWorkerと画面を同じポートで起動します。
+- `vp test` はWorker・画面のロジック・画面（実ブラウザ）のテストをすべて実行します。画面のテストには Playwright のブラウザが必要です（`vp exec playwright install chromium`）。
+- `vp run test:ui` は画面のテストだけを、`vp run test:browsers` は Chromium・Firefox・WebKit の3つで実行します。
 
 - [P0の使い方・オンボーディングとAI接続](docs/p0.md)
 - [アーキテクチャと依存方向](docs/architecture.md)

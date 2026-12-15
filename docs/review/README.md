@@ -17,7 +17,8 @@ PRを開くか更新すると、GitHub Actions（`.github/workflows/review.yml`�
 | `src/modules/*/application.ts`、`src/modules/*/ports.ts`                       | [application.md](application.md)                             |
 | `src/adapters/outbound/**`、`migrations/**`                                    | [persistence.md](persistence.md)                             |
 | `src/adapters/inbound/**`、`src/composition.ts`、`src/index.ts`、`src/edge/**` | [inbound.md](inbound.md)                                     |
-| `**/*.test.ts`、`tests/**`                                                     | [テストの書き方](../../.agents/skills/test-writing/SKILL.md) |
+| `web/**`、`index.html`                                                         | [web.md](web.md)                                             |
+| `**/*.test.ts`、`**/*.test.tsx`、`tests/**`                                    | [テストの書き方](../../.agents/skills/test-writing/SKILL.md) |
 
 1つの変更が複数の行に当たる場合は、当たったチェックリストをすべて読む。
 
@@ -42,6 +43,15 @@ GitHub Actionsのレビューは、リポジトリのシークレットに `CLAU
 | 旧 D5（`optional` と `nullable` の重ね）   | `review/no-optional-nullable`                       | `src/**`                                     |
 | A1 のうち、`error` を持つオブジェクト      | `review/no-error-object`                            | `src/**`                                     |
 | P1 のうち、型アサーション                  | `review/no-type-assertion`                          | `src/**`                                     |
+
+画面（`web/`）では次をlintが検査する。
+
+| 内容                                                          | ルール                                                    | 対象                                                               |
+| ------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------ |
+| 層の向き（機能どうし、`app/`、`data/`、`domain/`、`shared/`） | `no-restricted-imports`                                   | `web/src/**`                                                       |
+| コアからのデータ取得（`@/data`、TanStack Query）              | `no-restricted-imports`                                   | `web/src/features/**`（`query.ts`・`action.ts`・`*Page.tsx` 以外） |
+| コアでの `fetch`・`window`・`document`・時刻・乱数            | `no-restricted-globals`、`no-restricted-properties`       | `web/src/features/**`（シェル以外）、`domain/`、`shared/lib/`      |
+| `optional` と `nullable` の重ね、型アサーション               | `review/no-optional-nullable`、`review/no-type-assertion` | `web/src/**`                                                       |
 
 D4、D5、A5 はlintに移したため欠番にしている。lintを `oxlint-disable` で止めている箇所は、止める理由がコメントにあるかをレビューで確認する。
 

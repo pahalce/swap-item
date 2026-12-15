@@ -1,6 +1,6 @@
+import { videoLimitBytes } from "../adapters/inbound/web.ts";
 export const videoPath = (id: string) => "/items/videos/" + id;
 const videoKey = (id: string) => "videos/" + id;
-const videoLimit = 80_000_000;
 
 const formats = new Set(["video/mp4", "video/quicktime", "video/webm"]);
 
@@ -52,7 +52,7 @@ export async function uploadVideo(
       { status: 411 },
     );
   }
-  if (!Number.isSafeInteger(size) || size < 1 || size > videoLimit) {
+  if (!Number.isSafeInteger(size) || size < 1 || size > videoLimitBytes) {
     return Response.json({ error: "80 MB以下の動画を選んでください。" }, { status: 413 });
   }
   const id = crypto.randomUUID();

@@ -1,0 +1,15 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["vite-plus/client"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "react",
+    "paths": { "@/*": ["./src/*"] },
+    // A CSS Module is typed as an index signature, so with noUncheckedIndexedAccess
+    // every class name is `string | undefined`. Exact optional props would reject
+    // each `className={styles.x}`.
+    "exactOptionalPropertyTypes": false
+  },
+  "include": ["src"]
+}

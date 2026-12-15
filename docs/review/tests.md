@@ -2,6 +2,7 @@
 name: テスト
 applies_to:
   - "**/*.test.ts"
+  - "**/*.test.tsx"
   - "tests/**"
 ---
 

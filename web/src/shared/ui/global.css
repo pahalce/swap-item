@@ -1,0 +1,175 @@
+/* Declares ui-sdk's cascade layer first, so every style below wins over it. */
+@import "@ui-sdk/core/layer.css";
+
+:root {
+  color-scheme: light dark;
+
+  --font:
+    system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Segoe UI",
+    sans-serif;
+
+  --bg: #f6f7f4;
+  --surface: #ffffff;
+  --surface-sunken: #edf1ec;
+  --text: #17302a;
+  --text-muted: #56675f;
+  --border: #dbe3dc;
+  --border-strong: #b4c3b8;
+  --accent: #156a50;
+  --accent-hover: #0f5340;
+  --on-accent: #ffffff;
+  --accent-soft: #dff1e7;
+  --accent-text: #0f5a43;
+  --warn-soft: #fdefd3;
+  --warn-text: #7d4400;
+  --danger: #b3261e;
+  --danger-soft: #fdeceb;
+  --overlay: rgb(15 30 26 / 0.55);
+  --ring: #156a50;
+
+  --radius-s: 8px;
+  --radius-m: 12px;
+  --radius-l: 18px;
+  --radius-full: 999px;
+
+  --shadow-1: 0 1px 2px rgb(23 48 42 / 0.06), 0 1px 1px rgb(23 48 42 / 0.04);
+  --shadow-2: 0 10px 30px rgb(23 48 42 / 0.12), 0 2px 6px rgb(23 48 42 / 0.06);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  --text-xs: 0.75rem;
+  --text-s: 0.8125rem;
+  --text-m: 0.9375rem;
+  --text-l: 1.0625rem;
+  --text-xl: clamp(1.375rem, 1.1rem + 1.2vw, 1.75rem);
+
+  --page: 1120px;
+  --gutter: clamp(16px, 4vw, 32px);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1714;
+    --surface: #16211d;
+    --surface-sunken: #1e2c27;
+    --text: #e6efe9;
+    --text-muted: #a1b3a9;
+    --border: #2a3a33;
+    --border-strong: #41574c;
+    --accent: #4cc39a;
+    --accent-hover: #6ad3ad;
+    --on-accent: #06241a;
+    --accent-soft: #17382d;
+    --accent-text: #7fdcb9;
+    --warn-soft: #3a2a10;
+    --warn-text: #f1c27a;
+    --danger: #ff8a80;
+    --danger-soft: #3b1c1a;
+    --overlay: rgb(0 0 0 / 0.65);
+    --ring: #6ad3ad;
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-2: 0 12px 32px rgb(0 0 0 / 0.5);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scrollbar-gutter: stable;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font: var(--text-m) / 1.7 var(--font);
+  font-feature-settings: "palt";
+  -webkit-font-smoothing: antialiased;
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ul,
+ol,
+figure {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+  /* Break Japanese between phrases instead of in the middle of a word. */
+  word-break: auto-phrase;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+a {
+  color: var(--accent-text);
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: from-font;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+img,
+video,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-s);
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

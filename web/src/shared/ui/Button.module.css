@@ -1,0 +1,92 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--text);
+  font-weight: 650;
+  font-size: var(--text-m);
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 0.15s var(--ease),
+    border-color 0.15s var(--ease),
+    transform 0.1s var(--ease);
+}
+
+.button:active:not([data-disabled], [data-pending]) {
+  transform: scale(0.98);
+}
+
+.button[data-size="l"] {
+  min-height: 52px;
+  padding: 0 var(--space-5);
+  font-size: var(--text-l);
+  border-radius: var(--radius-l);
+}
+
+.button[data-block] {
+  display: flex;
+  width: 100%;
+}
+
+.button[data-variant="solid"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.button[data-variant="solid"]:hover:not([data-disabled]) {
+  background: var(--accent-hover);
+}
+
+.button[data-variant="outline"] {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+
+.button[data-variant="outline"]:hover:not([data-disabled]),
+.button[data-variant="ghost"]:hover:not([data-disabled]) {
+  background: var(--surface-sunken);
+}
+
+.button[data-variant="ghost"] {
+  color: var(--text-muted);
+}
+
+.button[data-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.button[data-pending] {
+  cursor: progress;
+}
+
+.spinner {
+  display: none;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+.button[data-pending] .spinner {
+  display: block;
+}
+
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}

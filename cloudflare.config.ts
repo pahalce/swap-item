@@ -13,9 +13,19 @@ export default defineConfig(({ mode }) => {
       compatibilityDate: "2026-12-08",
       entrypoint,
       triggers: [triggers.scheduled({ schedule: "*/15 * * * *" })],
+      // Requests that match no asset reach the Worker anyway. The app's HTML is an
+      // asset too, but only the Worker may serve it, with a nonce and the security
+      // headers (src/edge/shell.ts), so a direct request for the file goes to the
+      // Worker, which has no such route.
+      assets: {
+        htmlHandling: "none",
+        notFoundHandling: "none",
+        runWorkerFirst: ["/", "/index.html"],
+      },
       env: {
         DB: bindings.d1(environment.database),
         PHOTOS: bindings.r2({ name: environment.workerName + "-photos" }),
+        ASSETS: bindings.assets(),
       },
     },
   };

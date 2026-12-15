@@ -1,0 +1,21 @@
+.page {
+  display: grid;
+  gap: var(--space-4);
+  width: min(100%, 720px);
+  margin: 0 auto;
+}
+
+.title {
+  font-size: var(--text-xl);
+}
+
+.frame {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius-l);
+  background: #0d1a16;
+}
+
+.lead {
+  color: var(--text-muted);
+}

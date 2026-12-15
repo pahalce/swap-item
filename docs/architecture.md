@@ -25,6 +25,8 @@
 | エラーや理由、次の手順など利用者とAIが読む文面 | `src/adapters/inbound/messages.ts` | Worker経由の応答に含まれる文面を検証         |
 | 依存の組み立て、認証後の利用者の固定           | `src/composition.ts`               | Worker経由で他人の操作が拒否されることを検証 |
 | HTTPルーティング、Cronの起動                   | `src/index.ts`                     | Workerのリクエストとビルドを検証             |
+| Workerと画面の間のJSONの形とパス               | `src/adapters/inbound/web.ts`      | Workerの応答と画面の読み取りを同じスキーマで |
+| 画面の表示、操作、画面内の状態                 | `web/src/`（下の「画面」）         | 純粋関数のテストと、実ブラウザでの操作テスト |
 
 ## 依存方向
 
@@ -81,3 +83,55 @@ Workerのscheduledハンドラーとローカルの `pnpm match:local` は同じ
 各操作は撮影の現在の状態を読み、`capture/domain.ts` の純粋関数が進めてよいかと拒否する理由を決める。有効期限（撮影30分、動画URL10分）も同じファイルに置く。書き込みは同じ条件をSQLでも確かめるため、読み取り後に状態が変わった場合は何も変更しない。
 
 登録時に最新の確認ID、所有者、期限、動画IDを照合し、商品作成と仮登録の消費をD1の同一バッチで行う。R2の動画はコピーしない。期限切れや連携解除で撮影情報が消えても仮動画の削除記録は残し、定期処理で最大100件ずつ削除する。登録後の動画と既存写真は、Workerが閲覧権限を照合して配信する。
+
+## 画面
+
+商品の一覧・自分の商品・提案された品の動画・撮影の各ページは、`web/` のシングルページアプリ（Vite、React、[ui-sdk](https://ui-sdk.dev/)）が表示する。Workerと同じViteでビルドし、同じWorkerの静的アセットとして配信する。招待と鍵の発行（`/guide`、`/start`、`/welcome/:code`）は鍵をHTMLに一度だけ載せるため、Workerが直接HTMLを返す。
+
+### 配信
+
+- アプリのHTMLは静的アセットだが、Workerを通して返す（`src/edge/shell.ts`）。応答ごとにnonceを作り、ViteがHTMLに書いた置き換え用の文字列と差し替え、CSP・`no-store`・`Referrer-Policy` を付ける。`cloudflare.config.ts` の `runWorkerFirst` で、アセットとして直接は取れないようにしている。
+- 画面が読むデータは `/items/api/*` と `/capture/:token/state` のJSON。形とパスは `src/adapters/inbound/web.ts` のValibotスキーマで、Workerが作り、画面が同じスキーマで読む。片方を変えるともう片方の型検査が落ちる。
+- 鍵はログインのPOSTにだけ載り、以後は `HttpOnly`・`SameSite=Strict` のCookieで認証する。画面のJavaScriptは鍵もセッションも保持しない。
+
+### 層
+
+依存は上から下への一方向。lint（`vite.config.ts`）が検査する。
+
+| 層                                              | 置くもの                                                     | 依存できる先                             |
+| ----------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------- |
+| `web/src/app/`                                  | ルーティング、共通の枠、機能の組み合わせ                     | すべて                                   |
+| `web/src/features/<機能>/`                      | 1つのページとその部品・ロジック・テスト                      | `domain`、`data`（シェルのみ）、`shared` |
+| `web/src/domain/`                               | 契約から導いた型と、品物・レポートについての純粋な関数       | 契約（`web.ts`）                         |
+| `web/src/data/`                                 | Workerの呼び出し。応答を契約のスキーマで読み `Result` で返す | `domain`、`shared`、契約                 |
+| `web/src/shared/ui/`                            | ui-sdkの部品を包んだ見た目つきの部品、デザイントークン       | `shared/lib`                             |
+| `web/src/shared/lib/`、`shared/infrastructure/` | `Result`、`fetch` の入口など、この製品を知らない道具         | なし                                     |
+
+機能は他の機能をimportしない。機能をまたぐ組み合わせ（未ログインならページの代わりにログインフォームを出す、など）は `app/` で行う。関連するものは機能のフォルダーに並べて置く（コロケーション）。View、CSS Modules、ロジック、テストが同じ場所にある。
+
+### コアとシェル
+
+機能の中は、純粋な部分（コア）と外に触れる部分（シェル）に分ける。
+
+| 種類   | ファイル                                              | 内容                                                                      |
+| ------ | ----------------------------------------------------- | ------------------------------------------------------------------------- |
+| コア   | `key.ts`、`paging.ts`、`machine.ts`、`report.ts` など | 引数だけで結果が決まる関数。入力の検証、URLとの変換、状態遷移、表示の判断 |
+| コア   | `*View.tsx`、`*Form.tsx`                              | propsだけで表示が決まるコンポーネント。データ取得もルーターも知らない     |
+| シェル | `query.ts`、`action.ts`                               | TanStack Query での読み書き。`useApi()` から `data/` の関数を受け取る     |
+| シェル | `*Page.tsx`                                           | URL・取得結果・端末（カメラ、時計、アップロード）をコアにつなぐ           |
+
+コアは `@/data`、TanStack Query、`fetch`、`window`、`document`、`Date.now` を使えない（lint）。撮影ページでは、カメラ・1秒ごとの時計・送信の結果をシェルがイベントにして `reduce(state, event)` に渡し、次の画面は `machine.ts` が決める。
+
+外への出口は差し替えられる。`App` は `http`（`fetch` の代わり）と `location`（アドレスバーの代わり）を、`ApiProvider` は `data/` の関数一式を、`CapturePage` は `camera` と `leave` を受け取る。テストはモジュールのモックを使わず、これらを渡す。
+
+### 画面のテスト
+
+| 種類                       | ファイル                        | 実行環境                             | 確認すること                                         |
+| -------------------------- | ------------------------------- | ------------------------------------ | ---------------------------------------------------- |
+| ロジック（`web-logic`）    | `web/src/**/*.test.ts`          | Node                                 | コアの関数、`data/` が応答をどう読むか               |
+| 画面（`web-ui`）           | `web/src/**/*.browser.test.tsx` | Vitestのブラウザモード（Playwright） | 入力・クリック・キー操作と、役割・名前で見える結果   |
+| Workerとの境界（`worker`） | `src/catalog.test.ts` など      | NodeとMiniflare                      | 配信のヘッダー、認証、JSONが契約のスキーマに合うこと |
+
+- 機能のテストは `testing/render.tsx` の `fakeApi`（設定していない呼び出しは失敗する）と `renderAt` を使う。テストデータは契約のスキーマを通すので、Workerが返さない形は作れない。
+- アプリ全体のテスト（`app/App.browser.test.tsx`）は、セッションを持つ `fakeServer` を `http` に渡し、ログインからログアウト、セッション切れ、画面幅ごとの配置を確認する。
+- `vp test` は3つのプロジェクトをすべて実行する。画面だけなら `vp test --project web-ui`。対象のブラウザは `BROWSERS` で選ぶ（既定は `chromium`）。CIは `chromium,firefox,webkit` の3エンジンで実行する。
