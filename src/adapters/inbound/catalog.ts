@@ -112,7 +112,7 @@ function layout(title: string, body: unknown, loggedIn = true) {
     </html>`;
 }
 
-export function loginPage(path: string, invalid = false) {
+export function loginPage(path: string, invalid = false, google = false) {
   const title = path.startsWith("/items/watch/")
     ? "交換相手の動画"
     : path === "/items"
@@ -122,6 +122,7 @@ export function loginPage(path: string, invalid = false) {
     title,
     html`<section class="panel">
       <h1>${title}</h1>
+      ${google ? html`<p><a href="/items/auth">Google でログイン・接続の管理</a></p>` : ""}
       <p>登録時に発行された鍵でログインしてください。動画と商品一覧を30分間閲覧できます。</p>
       <form method="post" action="${path}">
         <label for="key">ChatGPT用の接続URL または Muse用の鍵</label>
@@ -323,13 +324,19 @@ el("send").onclick=async()=>{
 openCamera();
 `;
 
-export function inventoryPage(items: Array<OwnItem>, nonce: string, report: MatchingReport | null) {
+export function inventoryPage(
+  items: Array<OwnItem>,
+  nonce: string,
+  report: MatchingReport | null,
+  authEnabled = false,
+) {
   const title = "自分の商品";
   return layout(
     title,
     html`<div class="heading">
         <div>
           <h1>${title}</h1>
+          ${authEnabled ? html`<a href="/items/auth">Google アカウントと接続の管理</a>` : ""}
           <p>登録商品 ${items.length}件 · 交換は参加者全員の承認で成立します。</p>
         </div>
       </div>

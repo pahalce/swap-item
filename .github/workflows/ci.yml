@@ -50,3 +50,6 @@ jobs:
 
       - name: Build
         run: vp build
+
+      - name: Exercise OAuth through the built Worker with a simulated Google issuer
+        run: node --test tests/oauth-worker.mjs

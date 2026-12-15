@@ -127,3 +127,43 @@ export const pendingVideos = sqliteTable("pending_videos", {
   approval: text(),
   read: integer("read", { mode: "boolean" }).notNull().default(false),
 });
+
+export const googleIdentities = sqliteTable("google_identities", {
+  subject: text().primaryKey(),
+  owner: text().notNull().unique(),
+});
+
+export const webSessions = sqliteTable("web_sessions", {
+  digest: text().primaryKey(),
+  owner: text().notNull(),
+  expires: integer().notNull(),
+});
+
+export const loginFlows = sqliteTable("login_flows", {
+  digest: text().primaryKey(),
+  state: text().notNull(),
+  nonce: text().notNull(),
+  verifier: text().notNull(),
+  authorization: text(),
+  linkSession: text("link_session"),
+  expires: integer().notNull(),
+});
+
+export const clientConnections = sqliteTable(
+  "client_connections",
+  {
+    owner: text().notNull(),
+    client: text().notNull(),
+    generation: text().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.owner, t.client] })],
+);
+
+export const redeemedCredentials = sqliteTable(
+  "redeemed_credentials",
+  {
+    digest: text().primaryKey(),
+    expires: integer().notNull(),
+  },
+  (t) => [index("redeemed_expiry").on(t.expires)],
+);
