@@ -1,26 +1,32 @@
+import type { AuthBindings } from "./edge/mcp-oauth.ts";
 import { streamVideo, uploadVideo } from "./edge/video.ts";
 import { photoStore, photoPath } from "./edge/photos.ts";
 import { handleApi, handleMcp, specification } from "./adapters/inbound/tools.ts";
-import {
-  guidePage,
-  keysPage,
-  unavailablePage,
-  welcomePage,
-} from "./adapters/inbound/onboarding.ts";
+import { guidePage } from "./adapters/inbound/views/onboarding/guide.ts";
+import { keysPage } from "./adapters/inbound/views/onboarding/keys.ts";
+import { welcomePage, unavailablePage } from "./adapters/inbound/views/onboarding/invitation.ts";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
-import {
-  watchPage,
-  capturePage,
-  loginPage,
-  catalogPage,
-  reportPanel,
-  inventoryPage,
-} from "./adapters/inbound/catalog.ts";
+import { catalogPage } from "./adapters/inbound/views/catalog/browse.ts";
+import { inventoryPage } from "./adapters/inbound/views/catalog/inventory.ts";
+import { loginPage } from "./adapters/inbound/views/catalog/login.ts";
+import { reportPanel } from "./adapters/inbound/views/catalog/report.ts";
+import { watchPage } from "./adapters/inbound/views/catalog/watch.ts";
+import { capturePage } from "./adapters/inbound/views/catalog/capture.ts";
 import { services, sessionSeconds } from "./composition.ts";
 import type { Context } from "hono";
 import { Hono } from "hono";
 
 const app = new Hono<{ Bindings: Env }>();
+
+function configured(env: Env & Partial<AuthBindings>): env is AuthBindings {
+  return Boolean(
+    env.AUTH_ORIGIN &&
+    env.GOOGLE_CLIENT_ID &&
+    env.GOOGLE_CLIENT_SECRET &&
+    env.MCP_REDIRECT_URIS &&
+    env.OAUTH_KV,
+  );
+}
 
 app.get("/health", async (c) => {
   c.header("Cache-Control", "no-store");
@@ -200,7 +206,7 @@ app.on("GET", paths, async (c) => {
   const token = getCookie(c, cookieName);
   const pages = token && (await services(c.env.DB).itemPages(token));
   if (!pages) {
-    return c.html(loginPage(c.req.path));
+    return c.html(loginPage(c.req.path, false, configured(c.env)));
   }
   const videoId = c.req.param("id");
   if (videoId) {
@@ -212,7 +218,9 @@ app.on("GET", paths, async (c) => {
   if (c.req.path === "/items/mine") {
     const nonce = crypto.randomUUID();
     protect(c, nonce, true);
-    return c.html(inventoryPage(await pages.mine(), nonce, await pages.report()));
+    return c.html(
+      inventoryPage(await pages.mine(), nonce, await pages.report(), configured(c.env)),
+    );
   }
   const query = c.req.query("q")?.trim().slice(0, 200) ?? "";
   const offset = Number(c.req.query("offset") ?? 0);
@@ -266,8 +274,25 @@ app.on("POST", ["/mcp/:invite?", "/api/:operation"], async (c) => {
   return operation ? handleApi(operation, c.req.raw, actions) : handleMcp(c.req.raw, actions);
 });
 
-export default Object.assign(app, {
+export default {
+  request: app.request.bind(app),
+  async fetch(request: Request, env: Env, ctx: ExecutionContext) {
+    const path = new URL(request.url).pathname;
+    if (
+      path === "/items/auth" ||
+      path.startsWith("/items/auth/") ||
+      path.startsWith("/oauth/") ||
+      path.startsWith("/.well-known/")
+    ) {
+      if (!configured(env)) {
+        return new Response(null, { status: 404 });
+      }
+      const { authFetch } = await import("./edge/auth.ts");
+      return authFetch(request, env, ctx);
+    }
+    return app.fetch(request, env, ctx);
+  },
   async scheduled(_event: ScheduledController, env: Env) {
     await services(env.DB, env.PHOTOS).findExchanges();
   },
-});
+};

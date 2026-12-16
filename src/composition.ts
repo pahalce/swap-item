@@ -1,3 +1,4 @@
+import { identityStore } from "./adapters/outbound/d1/identity.ts";
 import { parse } from "valibot";
 import { d1Captures } from "./adapters/outbound/d1/captures.ts";
 import { discardVideos, videoPath } from "./edge/video.ts";
@@ -25,7 +26,7 @@ import { createSearch } from "./modules/matching/application.ts";
 import { digest, ownerId } from "./modules/shared/domain.ts";
 import { photoStore } from "./edge/photos.ts";
 
-async function hash(text: string) {
+export async function hash(text: string) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return parse(digest, new Uint8Array(bytes).toHex());
 }
@@ -61,10 +62,16 @@ export function services(binding: D1Database, photos?: R2Bucket) {
       return started ? token : null;
     },
     async logout(token: string) {
-      await endSession(db, await hash(token));
+      if (token.startsWith("g.")) {
+        await identities(binding).endSession(token);
+      } else {
+        await endSession(db, await hash(token));
+      }
     },
     async itemPages(token: string) {
-      const owner = await sessionOwner(db, await hash(token), Date.now());
+      const owner = token.startsWith("g.")
+        ? await identities(binding).sessionOwner(token)
+        : await sessionOwner(db, await hash(token), Date.now());
       if (!owner) {
         return null;
       }
@@ -118,4 +125,8 @@ export function services(binding: D1Database, photos?: R2Bucket) {
       await capture.cleanup();
     },
   };
+}
+
+export function identities(db: D1Database) {
+  return identityStore(db, Date.now, () => crypto.randomUUID(), hash);
 }

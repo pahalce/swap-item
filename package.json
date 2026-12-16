@@ -20,10 +20,12 @@
     "seed:local": "node scripts/seed.ts --local"
   },
   "dependencies": {
+    "@cloudflare/workers-oauth-provider": "^1.4.2",
     "@modelcontextprotocol/server": "^2.5.0",
     "@valibot/to-json-schema": "^1.8.1",
     "drizzle-orm": "^0.45.4",
     "hono": "^5.0.0",
+    "oauth4webapi": "^3.8.9",
     "valibot": "^1.6.0"
   },
   "devDependencies": {
