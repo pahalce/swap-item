@@ -16,7 +16,15 @@ import {
   string,
 } from "valibot";
 import type { InferOutput } from "valibot";
-import { itemId, itemIdInput, itemView, normalize, tags, tagsInput } from "../item/domain.ts";
+import {
+  itemId,
+  itemIdInput,
+  itemView,
+  normalize,
+  setConditions,
+  tags,
+  tagsInput,
+} from "../item/domain.ts";
 import type { Criteria, ItemId, Listing } from "../item/domain.ts";
 import { match, maxSize } from "../matching/domain.ts";
 
@@ -41,6 +49,11 @@ export const candidatesInput = strictObject({
   includeMultiParty: optional(boolean()),
   limit: pageSize,
   excludeItemIds,
+});
+export const simulationInput = strictObject({
+  itemId: itemIdInput,
+  alternatives: setConditions.entries.alternatives,
+  includeMultiParty: candidatesInput.entries.includeMultiParty,
 });
 export const resultItem = object({
   id: itemId,
@@ -138,10 +151,10 @@ export type Candidate = Node &
 // user's item, so receiving X would close a cycle of k participants. Each item
 // keeps its first (shortest) chain, so a found cycle is real but not every
 // cycle is found. Conditions of other users are never returned.
-export function exchangeCandidates(
+function reachableItems(
   mine: Mine,
   listings: ReadonlyArray<Candidate>,
-  { includeMultiParty, limit, excludeItemIds }: Omit<InferOutput<typeof candidatesInput>, "itemId">,
+  includeMultiParty?: boolean,
 ) {
   const largest = includeMultiParty === false ? 2 : maxSize;
   const reached = new Map<ItemId, number>();
@@ -166,30 +179,71 @@ export function exchangeCandidates(
     }
     frontier = next;
   }
-  const excluded = new Set(excludeItemIds);
-  const wanted = {
+  return listings.flatMap((item) => {
+    const participants = reached.get(item.id);
+    return participants && item.status === "listed" ? [{ item, participants }] : [];
+  });
+}
+
+function preferences(mine: Mine) {
+  return {
     criteria: mine.status === "draft" ? [] : mine.criteria,
     interests: mine.interests,
   };
-  const ranked = listings
-    .flatMap((item) => {
-      const participants = reached.get(item.id);
-      if (!participants || item.status !== "listed" || excluded.has(item.id)) {
-        return [];
-      }
-      return {
-        id: item.id,
-        title: item.title,
-        description: item.description,
-        tags: item.tags,
-        match: {
-          type: participants === 2 ? "direct" : "multi_party",
-          participants,
-          wantsYourItem: participants === 2,
-          matchesYourConditions: match(wanted, item) !== null,
-        },
-      } as const;
-    })
+}
+
+export function simulateMatching(
+  mine: Mine,
+  listings: ReadonlyArray<Candidate>,
+  criteria: Criteria,
+  includeMultiParty?: boolean,
+) {
+  const current = preferences(mine);
+  const proposed = { ...current, criteria };
+  const counts = { current: 0, simulated: 0, added: 0, removed: 0 };
+  for (const { item } of reachableItems(mine, listings, includeMultiParty)) {
+    const before = match(current, item) !== null;
+    const after = match(proposed, item) !== null;
+    if (before) {
+      counts.current++;
+    }
+    if (after) {
+      counts.simulated++;
+    }
+    if (!before && after) {
+      counts.added++;
+    }
+    if (before && !after) {
+      counts.removed++;
+    }
+  }
+  return counts;
+}
+
+export function exchangeCandidates(
+  mine: Mine,
+  listings: ReadonlyArray<Candidate>,
+  { includeMultiParty, limit, excludeItemIds }: Omit<InferOutput<typeof candidatesInput>, "itemId">,
+) {
+  const excluded = new Set(excludeItemIds);
+  const wanted = preferences(mine);
+  const ranked = reachableItems(mine, listings, includeMultiParty)
+    .filter(({ item }) => !excluded.has(item.id))
+    .map(
+      ({ item, participants }) =>
+        ({
+          id: item.id,
+          title: item.title,
+          description: item.description,
+          tags: item.tags,
+          match: {
+            type: participants === 2 ? "direct" : "multi_party",
+            participants,
+            wantsYourItem: participants === 2,
+            matchesYourConditions: match(wanted, item) !== null,
+          },
+        }) as const,
+    )
     .sort(
       (a, b) =>
         a.match.participants - b.match.participants ||
