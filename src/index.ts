@@ -2,21 +2,16 @@ import type { AuthBindings } from "./edge/mcp-oauth.ts";
 import { streamVideo, uploadVideo } from "./edge/video.ts";
 import { photoStore, photoPath } from "./edge/photos.ts";
 import { handleApi, handleMcp, specification } from "./adapters/inbound/tools.ts";
-import {
-  guidePage,
-  keysPage,
-  unavailablePage,
-  welcomePage,
-} from "./adapters/inbound/onboarding.ts";
+import { guidePage } from "./adapters/inbound/views/onboarding/guide.ts";
+import { keysPage } from "./adapters/inbound/views/onboarding/keys.ts";
+import { welcomePage, unavailablePage } from "./adapters/inbound/views/onboarding/invitation.ts";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
-import {
-  watchPage,
-  capturePage,
-  loginPage,
-  catalogPage,
-  reportPanel,
-  inventoryPage,
-} from "./adapters/inbound/catalog.ts";
+import { catalogPage } from "./adapters/inbound/views/catalog/browse.ts";
+import { inventoryPage } from "./adapters/inbound/views/catalog/inventory.ts";
+import { loginPage } from "./adapters/inbound/views/catalog/login.ts";
+import { reportPanel } from "./adapters/inbound/views/catalog/report.ts";
+import { watchPage } from "./adapters/inbound/views/catalog/watch.ts";
+import { capturePage } from "./adapters/inbound/views/catalog/capture.ts";
 import { services, sessionSeconds } from "./composition.ts";
 import type { Context } from "hono";
 import { Hono } from "hono";

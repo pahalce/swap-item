@@ -3,7 +3,8 @@ import { generateRandomCodeVerifier, generateRandomNonce, generateRandomState } 
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
-import { html } from "hono/html";
+import { accountPage } from "../adapters/inbound/views/auth/account.ts";
+import { consentPage } from "../adapters/inbound/views/auth/consent.ts";
 import { parse, object, string, array } from "valibot";
 import { hash as fingerprint, identities } from "../composition.ts";
 import { googleLogin, googleSubject } from "./google.ts";
@@ -71,24 +72,7 @@ auth.get("/items/auth", async (c) => {
   const store = identities(c.env.DB);
   const owner = session && (await store.sessionOwner(session));
   const connections = owner ? await store.clients(owner) : [];
-  return c.html(
-    html`<html lang="ja">
-      <meta charset="utf-8" />
-      <title>アカウント接続</title>
-      <h1>アカウント接続</h1>
-      <p>
-        既存の出品を引き継ぐには、先に<a href="/items">従来の鍵でログイン</a>してから Google
-        アカウントを連携してください。初回の Google ログインでは新しい利用者 ID が作成されます。
-      </p>
-      <form method="post" action="/items/auth/login">
-        <button>
-          ${session && !session.startsWith("g.") ? "この利用者に Google アカウントを連携" : "Google でログイン"}
-        </button>
-      </form>
-      <a href="/items/mine">自分の商品</a
-      >${connections.map((row) => html`<form method="post" action="/items/auth/disconnect"><button name="client" value="${row.client}">${row.client} の接続を解除</button></form>`)}
-    </html>`,
-  );
+  return c.html(accountPage(Boolean(session && !session.startsWith("g.")), connections));
 });
 auth.post("/items/auth/login", (c) => {
   const session = getCookie(c, "item_session");
@@ -111,26 +95,7 @@ auth.get("/oauth/authorize", async (c) => {
     return c.body(null, 400);
   }
   const consent = await api.beginConsent(request);
-  const page = html`<html lang="ja">
-    <meta charset="utf-8" />
-    <title>接続の許可</title>
-    <h1>自分の商品一覧の読み取りを許可しますか？</h1>
-    <p>クライアント ${request.clientId}</p>
-    <p>戻り先 ${request.redirectUri}</p>
-    <p>
-      次に選ぶ Google アカウントで接続します。既存の鍵を使う方は、先に<a href="/items/auth"
-        >アカウント連携</a
-      >を済ませてください。
-    </p>
-    <form method="post" action="/items/auth/consent">
-      <input type="hidden" name="handle" value="${consent.handle}" /><button
-        name="decision"
-        value="approve"
-      >
-        許可して Google に進む</button
-      ><button name="decision" value="deny">拒否</button>
-    </form>
-  </html>`;
+  const page = consentPage(request.clientId, request.redirectUri, consent.handle);
   return new Response(await page, {
     headers: new Headers([...consent.headers, ["Content-Type", "text/html; charset=utf-8"]]),
   });
