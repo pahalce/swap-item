@@ -17,6 +17,7 @@
     "prepare": "vp config && cf workers types",
     "match:local": "node scripts/match.ts",
     "invite": "node scripts/invite.ts",
+    "capture": "node scripts/capture.ts",
     "local": "pnpm run db:migrate:local && node scripts/local.ts"
   },
   "dependencies": {
