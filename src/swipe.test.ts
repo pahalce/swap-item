@@ -34,9 +34,13 @@ async function member() {
     send,
     async deck(itemId: string) {
       const card = object({ id: string() });
-      const shape = object({ cards: array(card), hasMore: boolean(), likes: array(card) });
+      const shape = object({ cards: array(card), hasPassed: boolean(), likes: array(card) });
       const deck = parse(shape, await (await send("/deck?item=" + itemId)).json());
-      return { cards: deck.cards.map(({ id }) => id), likes: deck.likes.map(({ id }) => id) };
+      return {
+        ...deck,
+        cards: deck.cards.map(({ id }) => id),
+        likes: deck.likes.map(({ id }) => id),
+      };
     },
     async like(itemId: string, targetId: string) {
       const response = await send("/decisions", { itemId, targetId, decision: "like" });
@@ -153,7 +157,7 @@ describe("スワイプの記録", () => {
 
     // Assert
     expect(match).toEqual({ participants: 2 });
-    expect(await deck(mine)).toEqual({ cards: [], likes: [camera] });
+    expect(await deck(mine)).toMatchObject({ cards: [], likes: [camera] });
   });
   it("右スワイプで一致した時、次の定期探索で提案が届くこと", async () => {
     // Arrange
@@ -183,6 +187,26 @@ describe("スワイプの記録", () => {
     expect((await deck(book)).cards).toEqual([]);
     expect((await deck(game)).cards).toEqual([]);
   });
+  it("見送った品がまだ交換できる時だけ、見直せると伝えること", async () => {
+    // Arrange
+    const { owner, send, deck } = await member();
+    const book = await add(owner, "本", "絵");
+    const camera = await add("other", "カメラ", "本");
+    const before = await deck(book);
+
+    // Act
+    await send("/decisions", { itemId: book, targetId: camera, decision: "pass" });
+    const passed = await deck(book);
+    await d1.db.prepare("UPDATE items SET exchanged=1 WHERE id=?").bind(camera).run();
+    const exchanged = await deck(book);
+
+    // Assert
+    expect([before, passed, exchanged].map(({ hasPassed }) => hasPassed)).toEqual([
+      false,
+      true,
+      false,
+    ]);
+  });
   it("候補に入れた品を左にスワイプし直した時、候補と、それに基づく回答待ちの提案が消えること", async () => {
     // Arrange
     const me = await member();
@@ -195,7 +219,7 @@ describe("スワイプの記録", () => {
     await me.send("/decisions", { itemId: mine, targetId: camera, decision: "pass" });
 
     // Assert
-    expect(await me.deck(mine)).toEqual({ cards: [], likes: [] });
+    expect(await me.deck(mine)).toMatchObject({ cards: [], likes: [] });
     const proposals = await d1.db.prepare("SELECT status FROM proposals").all();
     expect(proposals.results).toEqual([{ status: "cancelled" }]);
   });
@@ -228,7 +252,7 @@ describe("スワイプの記録", () => {
 
     // Assert
     expect(response.status).toBe(200);
-    expect(await deck(mine)).toEqual({ cards: [camera], likes: [] });
+    expect(await deck(mine)).toMatchObject({ cards: [camera], likes: [] });
   });
   it("見送った品をもう一度見る時、本人の見送りだけが消え、候補は残ること", async () => {
     // Arrange

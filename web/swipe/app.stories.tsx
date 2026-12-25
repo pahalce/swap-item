@@ -3,26 +3,28 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { App } from "./app.tsx";
 import { RequestError } from "./client.ts";
-import type { Card, Client } from "./client.ts";
+import type { Client, DealtCard } from "./client.ts";
 import { toaster } from "./session.ts";
 
-const card = (id: string, title: string, photo: string | null = null): Card => ({
+const card = (id: string, title: string, photo: string | null = null): DealtCard => ({
   id,
   title,
   description: `${title}です。動作を確認しました。`,
   tags: ["雑貨", "美品"],
   photo,
   video: null,
+  participants: null,
+  wanted: false,
 });
 const book = card("book", "小説の文庫本セット");
 const game = card("game", "ボードゲーム", "/seed/burner.jpg");
 const cards = [
-  card("camera", "フィルムカメラ", "/seed/camera.jpg"),
-  card("binoculars", "双眼鏡", "/seed/binoculars.jpg"),
+  { ...card("camera", "フィルムカメラ", "/seed/camera.jpg"), participants: 2, wanted: true },
+  { ...card("binoculars", "双眼鏡", "/seed/binoculars.jpg"), participants: 3 },
   card("kettle", "ステンレスケトル", "/seed/kettle.jpg"),
   card("guitar", "アコースティックギター", "/seed/guitar.jpg"),
 ];
-const deck = { cards, hasMore: false, likes: [] };
+const deck = { cards, hasMore: false, hasPassed: false, likes: [] };
 
 function fakeClient(changes: Partial<Client> = {}) {
   return {
@@ -111,8 +113,8 @@ export const 最初の画面: Story = {
   name: "開いた時、先頭のカードと渡す品が表示されること",
   play: async ({ canvas }) => {
     await expectTop("フィルムカメラ");
-    await expect(canvas.getByRole("combobox")).toHaveTextContent("小説の文庫本セット");
-    await expect(canvas.getByRole("button", { name: "ひとつ戻す" })).toBeDisabled();
+    await expect(canvas.getByRole("combobox")).toHaveAccessibleName("渡す品 小説の文庫本セット");
+    await expect(canvas.getByRole("button", { name: "戻す" })).toBeDisabled();
   },
 };
 
@@ -240,7 +242,7 @@ export const ひとつ戻す: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "交換したい" }));
     await canvas.findByRole("button", { name: "交換候補 1件" });
 
-    await userEvent.click(canvas.getByRole("button", { name: "ひとつ戻す" }));
+    await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
 
     await expectTop("フィルムカメラ");
     await expect(canvas.getByRole("button", { name: "交換候補 0件" })).toBeVisible();
@@ -276,8 +278,8 @@ export const 直接の相手: Story = {
   play: async () => {
     await throwCard(160);
 
-    const dialog = await screen.findByRole("dialog", { name: "相手も希望しています" });
-    await expect(dialog).toHaveTextContent("成立には全員の承認が必要です");
+    const dialog = await screen.findByRole("dialog", { name: "交換できそうです" });
+    await expect(dialog).toHaveTextContent("全員が承認すると成立します");
     await userEvent.click(within(dialog).getByRole("button", { name: "続ける" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await expectTop("双眼鏡");
@@ -290,7 +292,7 @@ export const 輪でつながる: Story = {
   play: async () => {
     await throwCard(160);
 
-    await screen.findByRole("dialog", { name: "3人でつながりました" });
+    await screen.findByRole("dialog", { name: "3人で交換できそうです" });
   },
 };
 
@@ -355,7 +357,7 @@ export const 渡す品がなくなった: Story = {
   play: async () => {
     await throwCard(160);
 
-    await screen.findByText("渡す品が交換済みか、削除されています");
+    await screen.findByText("この渡す品は、もう交換に出せません");
     await waitFor(() => expect(screen.getByRole("button", { name: "選び直す" })).toBeVisible());
   },
 };
@@ -373,7 +375,7 @@ export const 出し直しの取り消し: Story = {
     await throwCard(160);
     await screen.findByText("送れませんでした。このカードはもう一度出てきます");
 
-    await userEvent.click(canvas.getByRole("button", { name: "ひとつ戻す" }));
+    await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
 
     await expectTop("フィルムカメラ");
     await expect(
@@ -409,7 +411,7 @@ export const 出し直したカードを戻す: Story = {
     await throwCard(160);
     await canvas.findByRole("heading", { name: "全部見ました" });
 
-    await userEvent.click(canvas.getByRole("button", { name: "ひとつ戻す" }));
+    await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
 
     await expectTop("フィルムカメラ");
     await waitFor(() => expect(Math.abs(shiftOf(topCard()))).toBeLessThan(0.5));
@@ -419,25 +421,84 @@ export const 出し直したカードを戻す: Story = {
 };
 
 export const フォーカスの行き先: Story = {
-  name: "キーボードで選び終えた時、フォーカスが次のカード、最後は案内へ移ること",
+  name: "キーボードで選び終えた時、フォーカスが消えずに案内へ移ること",
   args: {
     data: {
       offers: [book],
       drafts: 0,
       offerId: book.id,
-      deck: { ...deck, cards: cards.slice(0, 2) },
+      deck: { ...deck, cards: cards.slice(0, 1) },
     },
   },
   play: async ({ canvas }) => {
-    canvas.getByRole("button", { name: "フィルムカメラの詳細" }).focus();
+    canvas.getByRole("button", { name: "詳細" }).focus();
 
     await userEvent.keyboard("{ArrowRight}");
-    await waitFor(() => expect(canvas.getByRole("button", { name: "双眼鏡の詳細" })).toHaveFocus());
 
-    await userEvent.keyboard("{ArrowRight}");
     await waitFor(() =>
       expect(canvas.getByRole("heading", { name: "全部見ました" })).toHaveFocus(),
     );
+  },
+};
+
+const reasons = () => [...topCard().querySelectorAll("[data-reason]")].map((el) => el.textContent);
+export const カードの理由: Story = {
+  name: "つながり方が異なるカードの時、それぞれの理由が出て、理由がなければ何も出ないこと",
+  play: async () => {
+    await expect(reasons()).toEqual(["お互いの希望が合っています"]);
+
+    await throwCard(-160);
+    await expectTop("双眼鏡");
+    await expect(reasons()).toEqual(["3人で交換がつながります"]);
+
+    await throwCard(-160);
+    await expectTop("ステンレスケトル");
+    await expect(reasons()).toEqual([]);
+  },
+};
+
+export const 詳細から決める: Story = {
+  name: "詳細を読んで「交換したい」を押した時、詳細が閉じて候補に入ること",
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "詳細" }));
+    const sheet = await screen.findByRole("dialog", { name: "フィルムカメラ" });
+
+    await userEvent.click(within(sheet).getByRole("button", { name: "交換したい" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await expectTop("双眼鏡");
+    await expect(canvas.getByRole("button", { name: "交換候補 1件" })).toBeVisible();
+  },
+};
+
+export const 最初のカードまで戻す: Story = {
+  name: "キーボードで戻すボタンを押して最初のカードに戻った時、フォーカスが消えないこと",
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "見送る" }));
+    canvas.getByRole("button", { name: "戻す" }).focus();
+
+    await userEvent.keyboard("{Enter}");
+
+    await expectTop("フィルムカメラ");
+    await waitFor(() => expect(canvas.getByRole("button", { name: "見送る" })).toHaveFocus());
+  },
+};
+
+export const 見送りがない: Story = {
+  name: "見送った品がないまま全部見た時、見直すボタンを出さないこと",
+  args: {
+    data: {
+      offers: [book],
+      drafts: 0,
+      offerId: book.id,
+      deck: { ...deck, cards: cards.slice(0, 1) },
+    },
+  },
+  play: async ({ canvas }) => {
+    await throwCard(160);
+
+    await canvas.findByRole("heading", { name: "全部見ました" });
+    await expect(canvas.queryByRole("button", { name: "見送った品をもう一度見る" })).toBeNull();
   },
 };
 
@@ -501,7 +562,12 @@ export const 渡す品を変える: Story = {
   name: "渡す品を変えた時、その品のカードに入れ替わること",
   args: {
     client: fakeClient({
-      deck: fn(async () => ({ cards: cards.slice(2), hasMore: false, likes: cards.slice(0, 1) })),
+      deck: fn(async () => ({
+        cards: cards.slice(2),
+        hasMore: false,
+        hasPassed: false,
+        likes: cards.slice(0, 1),
+      })),
     }),
   },
   play: async ({ canvas }) => {
@@ -509,8 +575,12 @@ export const 渡す品を変える: Story = {
     await userEvent.click(await screen.findByRole("option", { name: "ボードゲーム" }));
 
     await expectTop("ステンレスケトル");
-    await expect(canvas.getByRole("combobox")).toHaveTextContent("ボードゲーム");
+    await expect(canvas.getByRole("combobox")).toHaveAccessibleName("渡す品 ボードゲーム");
     await expect(canvas.getByRole("button", { name: "交換候補 1件" })).toBeVisible();
+
+    // The picker has the focus, and the keys of the deck still work.
+    await userEvent.keyboard("{ArrowRight}");
+    await expectTop("アコースティックギター");
   },
 };
 
@@ -521,7 +591,7 @@ export const 続きが届く: Story = {
       offers: [book],
       drafts: 0,
       offerId: book.id,
-      deck: { cards: cards.slice(0, 2), hasMore: true, likes: [] },
+      deck: { cards: cards.slice(0, 2), hasMore: true, hasPassed: false, likes: [] },
     },
     client: fakeClient(),
   },

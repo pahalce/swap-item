@@ -221,16 +221,34 @@ export function exchangeCandidates(
   };
 }
 
-// Show the items that could close an exchange first, fewest participants first.
-// `cards` keep their given order otherwise.
-export function dealDeck(
+// What each card means for the user's item: how many people an exchange would take if
+// one is already within reach, and whether the item is what the user asked for.
+export function describeCards(
   mine: Mine,
   listings: ReadonlyArray<Candidate>,
   cards: ReadonlyArray<Card>,
 ) {
   const reached = participantsByItem(mine, listings, maxSize);
-  const rank = (item: Card) => reached.get(item.id) ?? maxSize + 1;
-  const ordered = [...cards].sort((a, b) => rank(a) - rank(b));
+  const criteria = mine.status === "draft" ? [] : mine.criteria;
+  return cards.map((item) => ({
+    ...item,
+    participants: reached.get(item.id) ?? null,
+    wanted: match({ criteria }, item) !== null,
+  }));
+}
+
+const rank = (item: { participants: number | null }) => item.participants ?? maxSize + 1;
+
+// Show the items that could close an exchange first, fewest participants first, then
+// those the user asked for. `cards` keep their given order otherwise.
+export function dealDeck(
+  mine: Mine,
+  listings: ReadonlyArray<Candidate>,
+  cards: ReadonlyArray<Card>,
+) {
+  const ordered = describeCards(mine, listings, cards).sort(
+    (a, b) => rank(a) - rank(b) || Number(b.wanted) - Number(a.wanted),
+  );
   return { cards: ordered.slice(0, deckSize), hasMore: ordered.length > deckSize };
 }
 

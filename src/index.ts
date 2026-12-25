@@ -53,7 +53,7 @@ function protect(c: Context, nonce = "", images = false, bundle = false) {
   const scripts = bundle ? "'self'" : `'${nonce ? "nonce-" + nonce : "none"}'`;
   c.header(
     "Content-Security-Policy",
-    `default-src 'none'; ${images ? "img-src 'self' https:; media-src 'self' blob:; connect-src 'self';" : ""} style-src ${bundle ? "'self' " : ""}'unsafe-inline'; script-src ${scripts}; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+    `default-src 'none'; ${images ? "img-src 'self' https:; media-src 'self' blob:; connect-src 'self'; font-src 'self';" : ""} style-src ${images ? "'self' " : ""}'unsafe-inline'; script-src ${scripts}; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
   );
 }
 

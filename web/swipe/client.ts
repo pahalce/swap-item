@@ -10,7 +10,14 @@ const card = object({
   photo: nullable(string()),
   video: nullable(string()),
 });
-const deck = object({ cards: array(card), hasMore: boolean(), likes: array(card) });
+// What the card means for the item the user offers.
+const dealt = object({ ...card.entries, participants: nullable(number()), wanted: boolean() });
+const deck = object({
+  cards: array(dealt),
+  hasMore: boolean(),
+  hasPassed: boolean(),
+  likes: array(dealt),
+});
 export const pageData = object({
   offers: array(card),
   // Items that cannot be offered yet because they have no conditions.
@@ -20,6 +27,7 @@ export const pageData = object({
 });
 const decided = object({ match: nullable(object({ participants: number() })) });
 export type Card = InferOutput<typeof card>;
+export type DealtCard = InferOutput<typeof dealt>;
 export type Deck = InferOutput<typeof deck>;
 export type PageData = InferOutput<typeof pageData>;
 type Choice = { itemId: string; targetId: string; decision: Decision };

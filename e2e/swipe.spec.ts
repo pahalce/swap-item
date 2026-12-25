@@ -27,7 +27,7 @@ test("品を次々に投げて相手とつながり、思い直した品は戻�
 
   await test.step("右へ投げると候補に入り、相手も希望していると分かる", async () => {
     await swipe.throwCard(170);
-    const match = page.getByRole("dialog", { name: "相手も希望しています" });
+    const match = page.getByRole("dialog", { name: "交換できそうです" });
     await expect(match).toBeVisible();
     await match.getByRole("button", { name: "続ける" }).click();
     await expect(match).toBeHidden();
@@ -40,7 +40,7 @@ test("品を次々に投げて相手とつながり、思い直した品は戻�
     await expect(swipe.title()).toHaveText("ギター");
     await expect.poll(world.passes).toEqual(["ケトル"]);
 
-    await page.getByRole("button", { name: "ひとつ戻す" }).click();
+    await page.getByRole("button", { name: "戻す" }).click();
     await expect(swipe.title()).toHaveText("ケトル");
     await expect.poll(world.passes).toEqual([]);
   });

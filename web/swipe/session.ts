@@ -2,31 +2,32 @@ import { announce } from "@ui-sdk/core";
 import { createToaster } from "@ui-sdk/react/toast";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { nameOf, RequestError } from "./client.ts";
-import type { Card, Client, Deck, PageData } from "./client.ts";
+import type { Card, Client, DealtCard, Deck, PageData } from "./client.ts";
 import type { Decision } from "./motion.ts";
 
 // `choice` tells apart two decisions on one card, so that a late answer to an undone one
 // changes nothing.
-type Entry = { key: string; card: Card; decision: Decision | null; choice: number };
-export type Match = { card: Card; participants: number };
+type Entry = { key: string; card: DealtCard; decision: Decision | null; choice: number };
+export type Match = { card: DealtCard; participants: number };
 type State = {
   offerId: string | null;
   // The whole session in order. `index` is the card on top; earlier ones are decided.
   entries: ReadonlyArray<Entry>;
   index: number;
   hasMore: boolean;
-  likes: ReadonlyArray<Card>;
+  hasPassed: boolean;
+  likes: ReadonlyArray<DealtCard>;
 };
 type Action =
   | { type: "dealt"; offerId: string; deck: Deck }
   | { type: "refilled"; offerId: string; deck: Deck }
   | { type: "decided"; key: string; decision: Decision; choice: number }
   | { type: "undone"; key: string }
-  | { type: "returned"; card: Card }
+  | { type: "returned"; card: DealtCard }
   | { type: "unliked"; id: string }
-  | { type: "reliked"; card: Card };
+  | { type: "reliked"; card: DealtCard };
 
-const fresh = (cards: ReadonlyArray<Card>): Array<Entry> =>
+const fresh = (cards: ReadonlyArray<DealtCard>): Array<Entry> =>
   cards.map((card) => ({ key: card.id, card, decision: null, choice: 0 }));
 
 function reduce(state: State, action: Action): State {
@@ -37,6 +38,7 @@ function reduce(state: State, action: Action): State {
         entries: fresh(action.deck.cards),
         index: 0,
         hasMore: action.deck.hasMore,
+        hasPassed: action.deck.hasPassed,
         likes: action.deck.likes,
       };
     case "refilled": {
@@ -50,6 +52,7 @@ function reduce(state: State, action: Action): State {
         ...state,
         entries: [...state.entries, ...fresh(added)],
         hasMore: action.deck.hasMore,
+        hasPassed: action.deck.hasPassed,
       };
     }
     case "decided": {
@@ -114,6 +117,9 @@ const flightMs = 320;
 const retryMs = 4000;
 export const toaster = createToaster();
 
+// A long name must not push the reason out of a short message.
+const brief = (name: string) => (name.length > 20 ? `${name.slice(0, 20)}…` : name);
+
 function explain(error: unknown, card: Card | null) {
   const failure = error instanceof RequestError ? error.failure : "offline";
   if (failure === "signed_out") {
@@ -123,14 +129,16 @@ function explain(error: unknown, card: Card | null) {
       action: { label: "ログイン", onAction: () => location.reload() },
     });
   } else if (failure === "no_offer") {
-    toaster.error("渡す品が交換済みか、削除されています", {
+    toaster.error("この渡す品は、もう交換に出せません", {
       id: "no-offer",
       duration: Infinity,
       action: { label: "選び直す", onAction: () => location.assign("/items/swipe") },
     });
   } else if (failure === "unavailable") {
     toaster(
-      card ? `「${nameOf(card)}」は交換済みか、公開が終わっています` : "読み込めませんでした",
+      card
+        ? `「${brief(nameOf(card))}」は交換済みか、公開が終わっています`
+        : "読み込めませんでした",
     );
   } else {
     toaster.error(
@@ -149,6 +157,7 @@ export function useSwipeSession(data: PageData, client: Client) {
     entries: fresh(data.deck?.cards ?? []),
     index: 0,
     hasMore: data.deck?.hasMore ?? false,
+    hasPassed: data.deck?.hasPassed ?? false,
     likes: data.deck?.likes ?? [],
   });
   const [matches, setMatches] = useState<ReadonlyArray<Match>>([]);
@@ -238,7 +247,7 @@ export function useSwipeSession(data: PageData, client: Client) {
   );
 
   const unlike = useCallback(
-    (card: Card) => {
+    (card: DealtCard) => {
       const { offerId } = latest.current;
       if (!offerId) {
         return;
@@ -322,6 +331,7 @@ export function useSwipeSession(data: PageData, client: Client) {
   const closeMatch = useCallback(() => setMatches((all) => all.slice(1)), []);
   return {
     ...state,
+    hasPassed: state.hasPassed || state.entries.some(({ decision }) => decision === "pass"),
     match: matches[0] ?? null,
     shownOfferId: picked ?? state.offerId,
     loading: picked !== null,

@@ -10,12 +10,13 @@ import {
 import { Toast, ToastAction, ToastRegion, ToastTitle } from "@ui-sdk/react/toast";
 import { useState } from "react";
 import { nameOf } from "./client.ts";
-import type { Card, Client, PageData } from "./client.ts";
-import { SwipeDeck } from "./deck.tsx";
+import type { Card, Client, DealtCard, PageData } from "./client.ts";
+import { Reasons, SwipeDeck } from "./deck.tsx";
 import { CheckIcon, ChevronIcon, SwapIcon } from "./icons.tsx";
 import { Media } from "./media.tsx";
 import { toaster, useSwipeSession } from "./session.ts";
-import { DetailSheet, LikesSheet, MatchDialog } from "./sheets.tsx";
+import { DetailSheet, LikesSheet, MatchDialog, Tags } from "./sheets.tsx";
+import { outlookOf } from "./words.ts";
 
 const hintKey = "swipe-hint";
 function firstVisit() {
@@ -29,6 +30,7 @@ function firstVisit() {
   }
 }
 
+// What the user gives, between the two answers: the trade is always in sight.
 function OfferPicker({
   offers,
   offer,
@@ -38,19 +40,21 @@ function OfferPicker({
   offer: Card;
   onChange: (id: string) => void;
 }) {
-  const face = (
+  const tile = (
     <>
-      <span data-thumb>
+      <span data-tile="offer">
         <Media item={offer} />
       </span>
-      <span data-offer-text>
-        <small>渡す品</small>
-        <span>{nameOf(offer)}</span>
-      </span>
+      渡す品
     </>
   );
   if (offers.length === 1) {
-    return <div data-offer>{face}</div>;
+    return (
+      <div data-offer>
+        {tile}
+        <span data-hidden>{nameOf(offer)}</span>
+      </div>
+    );
   }
   return (
     <Select
@@ -59,12 +63,14 @@ function OfferPicker({
       items={offers.map((item) => ({ value: item.id, label: nameOf(item) }))}
       presentation="auto"
     >
-      <SelectLabel data-hidden>渡す品</SelectLabel>
-      <SelectTrigger data-offer>
-        {face}
-        <ChevronIcon />
+      <SelectTrigger data-offer aria-label={`渡す品 ${nameOf(offer)}`}>
+        {tile}
+        <span data-change>
+          <ChevronIcon />
+        </span>
       </SelectTrigger>
       <SelectContent>
+        <SelectLabel>渡す品を選ぶ</SelectLabel>
         {offers.map((item) => (
           <SelectItem key={item.id} value={item.id}>
             <span data-thumb>
@@ -81,10 +87,48 @@ function OfferPicker({
   );
 }
 
+// Wide screens have room to answer the next question before it is asked.
+function SidePanel({ card }: { card: DealtCard }) {
+  return (
+    <aside data-panel aria-label="この品について">
+      <Reasons card={card} />
+      <h2>{nameOf(card)}</h2>
+      {card.title && card.description ? <p data-about>{card.description}</p> : null}
+      <Tags card={card} />
+      <p data-outlook>{outlookOf(card)}</p>
+      <dl data-keys>
+        <div>
+          <dt>
+            <kbd>←</kbd>
+          </dt>
+          <dd>見送る</dd>
+        </div>
+        <div>
+          <dt>
+            <kbd>→</kbd>
+          </dt>
+          <dd>交換したい</dd>
+        </div>
+        <div>
+          <dt>
+            <kbd>↑</kbd>
+          </dt>
+          <dd>詳細</dd>
+        </div>
+        <div>
+          <dt>
+            <kbd>Backspace</kbd>
+          </dt>
+          <dd>戻す</dd>
+        </div>
+      </dl>
+    </aside>
+  );
+}
+
 function NoOffer({ drafts }: { drafts: number }) {
   return (
     <section data-message>
-      <SwapIcon />
       <h1>{drafts ? "あと一歩で始められます" : "まず、渡す品を登録しましょう"}</h1>
       <p>
         {drafts
@@ -110,13 +154,17 @@ export function App({
   const session = useSwipeSession(data, client);
   const [showHint, setShowHint] = useState(hint);
   const [holding, setHolding] = useState(false);
-  const [detail, setDetail] = useState<Card | null>(null);
+  const [opened, setOpened] = useState<string | null>(null);
   const offer = data.offers.find(({ id }) => id === session.shownOfferId) ?? null;
+  const top = session.entries[session.index] ?? null;
+  // The details close by themselves when their card is decided.
+  const detail = top && top.key === opened ? top.card : null;
   return (
     <div data-app>
       <header>
-        <a data-brand href="/items" aria-label="swap-item">
+        <a data-brand href="/items">
           <SwapIcon />
+          swap-item
         </a>
         <nav>
           <a href="/items/swipe" aria-current="page">
@@ -125,44 +173,42 @@ export function App({
           <a href="/items">一覧</a>
           <a href="/items/mine">自分の商品</a>
         </nav>
-        {offer ? <LikesSheet likes={session.likes} onRemove={session.unlike} /> : null}
-      </header>
-      <main>
         {offer ? (
-          <>
-            <OfferPicker
-              offers={data.offers}
-              offer={offer}
-              onChange={(id) => {
-                setShowHint(false);
-                session.changeOffer(id);
-              }}
-            />
-            <SwipeDeck
-              key={session.offerId}
-              entries={session.entries}
-              index={session.index}
-              onDecide={session.decide}
-              onUndo={session.undo}
-              onOpen={(key) =>
-                setDetail(session.entries.find((entry) => entry.key === key)?.card ?? null)
-              }
-              onHoldingChange={setHolding}
-              hint={showHint}
-              loading={session.loading}
-              empty={
-                session.hasMore ? (
-                  <section data-message role="status">
-                    <h1 tabIndex={-1}>次の品を探しています</h1>
-                  </section>
-                ) : (
-                  <section data-message>
-                    <h1 tabIndex={-1}>
-                      {session.entries.length ? "全部見ました" : "いま見られる品はありません"}
-                    </h1>
-                    <p>
-                      新しい品は出品されるとここに出てきます。候補に入れた品は、15分ごとの探索で交換相手を探します。
-                    </p>
+          <LikesSheet offer={offer} likes={session.likes} onRemove={session.unlike} />
+        ) : null}
+      </header>
+      {offer ? (
+        <main>
+          <SwipeDeck
+            key={session.offerId}
+            entries={session.entries}
+            index={session.index}
+            onDecide={session.decide}
+            onUndo={session.undo}
+            onOpen={setOpened}
+            onHoldingChange={setHolding}
+            hint={showHint}
+            loading={session.loading}
+            empty={
+              session.hasMore ? (
+                <section data-message role="status">
+                  <h1 tabIndex={-1}>次の品を探しています</h1>
+                </section>
+              ) : (
+                <section data-message>
+                  <h1 tabIndex={-1}>
+                    {session.entries.length ? "全部見ました" : "いま見られる品はありません"}
+                  </h1>
+                  <p>
+                    新しく出品された品は、ここに並びます。
+                    {session.likes.length ? (
+                      <>
+                        <br />
+                        候補に入れた{session.likes.length}件で、交換できる組み合わせを探しています。
+                      </>
+                    ) : null}
+                  </p>
+                  {session.hasPassed ? (
                     <Button
                       data-button="quiet"
                       disabled={session.loading}
@@ -170,16 +216,31 @@ export function App({
                     >
                       見送った品をもう一度見る
                     </Button>
-                  </section>
-                )
-              }
-            />
-          </>
-        ) : (
+                  ) : null}
+                </section>
+              )
+            }
+          />
+          <OfferPicker
+            offers={data.offers}
+            offer={offer}
+            onChange={(id) => {
+              setShowHint(false);
+              session.changeOffer(id);
+            }}
+          />
+          {top ? <SidePanel card={top.card} /> : null}
+        </main>
+      ) : (
+        <main data-single>
           <NoOffer drafts={data.drafts} />
-        )}
-      </main>
-      <DetailSheet card={detail} onClose={() => setDetail(null)} />
+        </main>
+      )}
+      <DetailSheet
+        card={detail}
+        onClose={() => setOpened(null)}
+        onDecide={(decision) => opened && session.decide(opened, decision)}
+      />
       {/* A match waits until the finger is off the next card. */}
       <MatchDialog
         match={holding || detail ? null : session.match}

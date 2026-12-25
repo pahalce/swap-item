@@ -152,6 +152,14 @@ export function d1Discovery(db: Database): DiscoveryRepository {
         .run();
       return result.meta.changes === 1;
     },
+    async hasPassed(owner) {
+      const row = await client
+        .prepare(`SELECT 1 FROM passes p JOIN items i ON i.id=p.target
+       WHERE p.owner=? AND ${offered} LIMIT 1`)
+        .bind(owner)
+        .first();
+      return row !== null;
+    },
     async forgetPasses(owner, targetId) {
       await client
         .prepare("DELETE FROM passes WHERE owner=? AND target=coalesce(?,target)")

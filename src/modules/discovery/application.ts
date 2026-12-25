@@ -4,6 +4,7 @@ import type { OwnerId } from "../shared/domain.ts";
 import {
   browseTerms,
   dealDeck,
+  describeCards,
   emptySearch,
   exchangeCandidates,
   matchOf,
@@ -27,13 +28,18 @@ export function swipeActions(
 ) {
   return {
     async deck({ itemId }: InferOutput<typeof deckInput>) {
-      const [network, undecided, likes] = await Promise.all([
+      const [network, undecided, likes, hasPassed] = await Promise.all([
         repo.network(owner, itemId),
         repo.undecided(owner, itemId),
         repo.liked(owner, itemId),
+        repo.hasPassed(owner),
       ]);
       return network
-        ? ok({ ...dealDeck(network.mine, network.listings, undecided), likes })
+        ? ok({
+            ...dealDeck(network.mine, network.listings, undecided),
+            hasPassed,
+            likes: describeCards(network.mine, network.listings, likes),
+          })
         : err("item_not_found");
     },
     async decide({ decision, ...pair }: InferOutput<typeof swipeInput>) {

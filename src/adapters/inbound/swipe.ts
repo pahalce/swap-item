@@ -1,9 +1,15 @@
 import { html, raw } from "hono/html";
-import type { Card } from "../../modules/discovery/domain.ts";
+import type { describeCards } from "../../modules/discovery/domain.ts";
 import { canOffer } from "../../modules/item/domain.ts";
 import type { Item } from "../../modules/item/domain.ts";
 
-type Deck = { cards: ReadonlyArray<Card>; hasMore: boolean; likes: ReadonlyArray<Card> };
+type Card = ReturnType<typeof describeCards>[number];
+type Deck = {
+  cards: ReadonlyArray<Card>;
+  hasMore: boolean;
+  hasPassed: boolean;
+  likes: ReadonlyArray<Card>;
+};
 
 // The client bundle is built from web/swipe with a fixed name (vite.config.ts). The dev
 // server serves the source and injects its CSS.
@@ -36,7 +42,7 @@ export function swipePage(
           name="viewport"
           content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
         />
-        <meta name="theme-color" content="#f3f4ef" />
+        <meta name="theme-color" content="#eceef2" />
         <title>スワイプで探す | swap-item</title>
         ${assets}
       </head>

@@ -30,6 +30,8 @@ const config = {
     "catalogReferences",
     "cycles",
   ],
+  // Imported by web/fonts.css, which Knip does not read.
+  ignoreDependencies: ["@fontsource/line-seed-jp"],
   // Test helpers only matter outside production analysis.
   project: [
     "**/*.{js,cjs,mjs,ts,cts,mts,tsx}!",

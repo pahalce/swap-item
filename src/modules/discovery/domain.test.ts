@@ -2,7 +2,7 @@ import { array, object, parse } from "valibot";
 import { describe, expect, it } from "vite-plus/test";
 import { itemId, listing, tags } from "../item/domain.ts";
 import { ownerId } from "../shared/domain.ts";
-import { card, dealDeck, exchangeCandidates, matchOf } from "./domain.ts";
+import { card, dealDeck, describeCards, exchangeCandidates, matchOf } from "./domain.ts";
 
 it("本人の別の品を経由しないと循環しない時、交換相手の候補に含めないこと", () => {
   // Arrange
@@ -62,6 +62,27 @@ describe("スワイプする品の並び", () => {
     // Assert
     expect(deck.cards).toHaveLength(20);
     expect(deck.hasMore).toBe(true);
+  });
+});
+
+describe("カードに添える情報", () => {
+  it("つながり方と希望の一致が異なる品がある時、それぞれを区別して伝えること", () => {
+    // Arrange
+    const wanting = {
+      ...mine,
+      status: "listed" as const,
+      criteria: parse(listing.entries.criteria, [["時計"]]),
+    };
+
+    // Act
+    const described = describeCards(wanting, listings, cardsOf(["カメラ", "靴", "時計"]));
+
+    // Assert
+    expect(described.map(({ participants, wanted }) => ({ participants, wanted }))).toEqual([
+      { participants: 2, wanted: false },
+      { participants: 3, wanted: false },
+      { participants: null, wanted: true },
+    ]);
   });
 });
 

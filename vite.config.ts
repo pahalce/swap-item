@@ -164,10 +164,12 @@ export default defineConfig({
   environments: {
     client: {
       build: {
+        // A policy of the page allows fonts from this origin only, not as data URLs.
+        assetsInlineLimit: 0,
         // The Worker writes the page, so the names must be known without a manifest.
         // Workers static assets revalidate by ETag, so a fixed name never goes stale.
         rolldownOptions: {
-          input: { swipe: "web/swipe/main.tsx" },
+          input: { swipe: "web/swipe/main.tsx", fonts: "web/fonts.css" },
           output: {
             entryFileNames: "app/[name].js",
             chunkFileNames: "app/[name]-[hash].js",

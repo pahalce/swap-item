@@ -100,8 +100,9 @@ export const swipeDeck = definePrimitive({
     let filling = false;
     // How fast the last throw was lifting the cards below, for them to go on with.
     let liftSpeed = 0;
-    // The focused element is about to go away with its card or be disabled.
+    // The focused button is about to be disabled, because the deck ends.
     let refocus = false;
+    let startAgain = false;
     let hints: Array<ReturnType<typeof setTimeout>> = [];
     let armed: Decision | null = null;
     // Set while a decision or undo made from the keyboard is applied: it shows at once.
@@ -208,10 +209,14 @@ export const swipeDeck = definePrimitive({
     function tick(now: number) {
       if (refocus) {
         refocus = false;
-        const next =
-          topBody()?.el.querySelector<HTMLElement>("[data-more]") ??
-          context.element("root")?.querySelector<HTMLElement>("[data-message] h1");
-        next?.focus({ preventScroll: true });
+        context
+          .element("root")
+          ?.querySelector<HTMLElement>("[data-message] h1")
+          ?.focus({ preventScroll: true });
+      }
+      if (startAgain) {
+        startAgain = false;
+        context.element("pass")?.focus({ preventScroll: true });
       }
       let moving = false;
       for (const body of bodies.values()) {
@@ -259,11 +264,9 @@ export const swipeDeck = definePrimitive({
       const side = decision === "like" ? 1 : -1;
       const vx = throwing?.vx ?? side * 0.9;
       stopHint();
-      const focused = body.el.ownerDocument.activeElement;
+      const last = !entries()[context.options().index + 1];
       refocus =
-        body.el.contains(focused) ||
-        (!entries()[context.options().index + 1] &&
-          context.element("root")?.contains(focused) === true);
+        last && context.element("root")?.contains(body.el.ownerDocument.activeElement) === true;
       liftSpeed = lift() < 1 ? Math.max(0, vx * side) / (size.width * liftWidth) : 0;
       const canceled = dispatch(
         context,
@@ -363,6 +366,11 @@ export const swipeDeck = definePrimitive({
       const previous = entries()[context.options().index - 1];
       if (previous && !holding) {
         stopHint();
+        const button = context.element("undo");
+        if (context.options().index === 1 && button === button?.ownerDocument.activeElement) {
+          // The button is about to be disabled, because this is the first card.
+          startAgain = true;
+        }
         dispatch(context, "onUndo", previous.key, { reason: "press", event });
       }
     }
@@ -495,6 +503,12 @@ export const swipeDeck = definePrimitive({
           dispatch(context, "onOpenCard", key, { reason: "press", event });
         }
       },
+      openTop(event?: Event) {
+        const entry = top();
+        if (entry && !holding) {
+          dispatch(context, "onOpenCard", entry.key, { reason: "press", event });
+        }
+      },
       choose(decision: Decision, event?: Event) {
         if (!holding) {
           decide(decision, "press", event);
@@ -510,7 +524,9 @@ export const swipeDeck = definePrimitive({
           event.altKey ||
           event.shiftKey ||
           (isElement(target) &&
-            target.closest("input,textarea,select,[role=combobox],[role=listbox],[role=dialog]"))
+            target.closest(
+              "input,textarea,select,[role=combobox][aria-expanded=true],[role=listbox],[role=dialog]",
+            ))
         ) {
           return;
         }
@@ -595,6 +611,10 @@ export const swipeDeck = definePrimitive({
     like: slot({
       attrs: (state) => ({ type: "button", disabled: disabled(!state.entries[state.index]) }),
       press: ({ api }, event) => api.choose("like", event),
+    }),
+    detail: slot({
+      attrs: (state) => ({ type: "button", disabled: disabled(!state.entries[state.index]) }),
+      press: ({ api }, event) => api.openTop(event),
     }),
     undo: slot({
       attrs: (state) => ({ type: "button", disabled: disabled(state.index === 0) }),

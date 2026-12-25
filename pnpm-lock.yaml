@@ -197,6 +197,9 @@ importers:
 
   .:
     dependencies:
+      '@fontsource/line-seed-jp':
+        specifier: 5.3.3
+        version: 5.3.3
       '@modelcontextprotocol/server':
         specifier: ^2.5.0
         version: 2.5.0
@@ -850,6 +853,9 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource/line-seed-jp@5.3.3':
+    resolution: {integrity: sha512-OivTLcqGk27Pmr51bG1mKn+Iig/SzjgJKTaH3yV7QbG29VKIwq0wFNdOGEOOuJAWH1DajwHmgcG5kOWrwlXZ6g==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -3342,6 +3348,8 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@fontsource/line-seed-jp@5.3.3': {}
 
   '@img/colour@1.1.0': {}
 

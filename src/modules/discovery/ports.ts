@@ -32,6 +32,8 @@ export type DiscoveryRepository = {
   // False when the target is not another owner's published, unexchanged item.
   // Passing on the same item again succeeds without a second record.
   pass: (owner: OwnerId, targetId: ItemId, now: number) => Promise<boolean>;
+  // Whether anything the user passed on can still be exchanged.
+  hasPassed: (owner: OwnerId) => Promise<boolean>;
   // Forget one pass, or every pass of the user when no target is given.
   forgetPasses: (owner: OwnerId, targetId: ItemId | null) => Promise<void>;
   interests: (owner: OwnerId) => Promise<Array<InferOutput<typeof interest>>>;
