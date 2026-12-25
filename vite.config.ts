@@ -146,6 +146,11 @@ export default defineConfig({
   // rejects an explicit undefined, so fall back to an empty list.
   // Tests run in Node with Miniflare (tests/d1.ts), so the Workers runtime plugin stays out of Vitest.
   plugins: lazyPlugins(() => (process.env.VITEST ? [] : [cloudflarePlugin()])) ?? [],
+  test: {
+    // テストファイルごとにプロセスを作り直さず、起動と読み込みの時間を省く。
+    // 同じプロセスで続けて動くため、偽の時刻やモックは各テストの後に必ず戻す。
+    isolate: false,
+  },
   build: {
     minify: true,
   },
