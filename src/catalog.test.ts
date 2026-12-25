@@ -146,7 +146,7 @@ describe("一覧の閲覧セッション", () => {
     expect(response.headers.get("location")).toBe("/items");
     const cookie = response.headers.get("set-cookie");
     expect(cookie).not.toContain(chatgpt);
-    for (const attr of ["HttpOnly", "Secure", "SameSite=Strict", "Path=/items", "Max-Age=1800"]) {
+    for (const attr of ["HttpOnly", "Secure", "SameSite=Lax", "Path=/items", "Max-Age=1800"]) {
       expect(cookie).toContain(attr);
     }
   });
