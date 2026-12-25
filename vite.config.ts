@@ -155,13 +155,13 @@ export default defineConfig({
   // lazyPlugins returns undefined when plugins are skipped; exactOptionalPropertyTypes
   // rejects an explicit undefined, so fall back to an empty list.
   // Tests run in Node with Miniflare (tests/d1.ts), so the Workers runtime plugin stays out of Vitest.
-  // Stories run in browsers (vitest.browser.config.ts) and e2e/ in Playwright.
-  test: { include: ["{src,web,lint,scripts}/**/*.test.ts"] },
   plugins: lazyPlugins(() => (process.env.VITEST ? [] : [cloudflarePlugin()])) ?? [],
   test: {
     // テストファイルごとにプロセスを作り直さず、起動と読み込みの時間を省く。
     // 同じプロセスで続けて動くため、偽の時刻やモックは各テストの後に必ず戻す。
     isolate: false,
+    // Stories run in browsers (vitest.browser.config.ts) and e2e/ in Playwright.
+    include: ["{src,web,lint,scripts}/**/*.test.ts"],
   },
   build: {
     minify: true,
