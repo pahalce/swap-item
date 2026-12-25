@@ -513,7 +513,7 @@ export const 長い文字と壊れた画像: Story = {
       offerId: "long",
       deck: {
         ...deck,
-        cards: [{ ...card("bad", `👨‍👩‍👧${long}`, "/missing.jpg"), tags: [unbroken, unbroken] }],
+        cards: [{ ...card("bad", `👨‍👩‍👧${long}`, "/missing.jpg"), tags: [unbroken, long] }],
       },
     },
     client: fakeClient({ decide: fn(async () => ({ participants: 2 })) }),
