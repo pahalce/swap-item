@@ -1,9 +1,74 @@
 import type { InferOutput } from "valibot";
 import { err, ok } from "../shared/domain.ts";
 import type { OwnerId } from "../shared/domain.ts";
-import { browseTerms, emptySearch, exchangeCandidates, searchTerms } from "./domain.ts";
-import type { browseInput, candidatesInput, InterestInput, searchInput } from "./domain.ts";
+import {
+  browseTerms,
+  dealDeck,
+  describeCards,
+  emptySearch,
+  exchangeCandidates,
+  matchOf,
+  searchTerms,
+} from "./domain.ts";
+import type {
+  browseInput,
+  candidatesInput,
+  deckInput,
+  InterestInput,
+  searchInput,
+  swipeInput,
+} from "./domain.ts";
 import type { DiscoveryRepository } from "./ports.ts";
+
+export function swipeActions(
+  repo: DiscoveryRepository,
+  owner: OwnerId,
+  newId: () => string,
+  now: () => number,
+) {
+  return {
+    async deck({ itemId }: InferOutput<typeof deckInput>) {
+      const [network, undecided, likes, hasPassed] = await Promise.all([
+        repo.network(owner, itemId),
+        repo.undecided(owner, itemId),
+        repo.liked(owner, itemId),
+        repo.hasPassed(owner),
+      ]);
+      return network
+        ? ok({
+            ...dealDeck(network.mine, network.listings, undecided),
+            hasPassed,
+            likes: describeCards(network.mine, network.listings, likes),
+          })
+        : err("item_not_found");
+    },
+    async decide({ decision, ...pair }: InferOutput<typeof swipeInput>) {
+      if (decision === "pass") {
+        // An earlier like may still stand, for example when its undo never arrived.
+        await repo.remove(owner, pair);
+        return (await repo.pass(owner, pair.targetId, now()))
+          ? ok({ match: null })
+          : err("target_unavailable");
+      }
+      const registered = await repo.register(owner, pair, newId());
+      const network = await repo.network(owner, pair.itemId);
+      if (!network) {
+        return err("item_not_found");
+      }
+      return registered
+        ? ok({ match: matchOf(network.mine, network.listings, pair.targetId) })
+        : err("interest_unavailable");
+    },
+    async undo({ decision, ...pair }: InferOutput<typeof swipeInput>) {
+      if (decision === "pass") {
+        await repo.forgetPasses(owner, pair.targetId);
+        return ok(pair);
+      }
+      return (await repo.remove(owner, pair)) ? ok(pair) : err("interest_not_found");
+    },
+    forgetPasses: () => repo.forgetPasses(owner, null),
+  };
+}
 
 export function discoveryActions(repo: DiscoveryRepository, owner: OwnerId, newId: () => string) {
   return {

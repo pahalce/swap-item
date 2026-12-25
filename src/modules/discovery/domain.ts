@@ -57,6 +57,17 @@ export const interest = object({
 });
 export type InterestInput = InferOutput<typeof interestInput>;
 
+// Swiping: `like` adds the target as an exchange candidate for the user's item,
+// `pass` keeps it out of every deck of this user until they ask to see it again.
+export const deckInput = strictObject({ itemId: itemIdInput });
+export const swipeInput = strictObject({
+  itemId: itemIdInput,
+  targetId: itemIdInput,
+  decision: picklist(["like", "pass"]),
+});
+export const card = object({ ...itemView.entries, tags });
+export type Card = InferOutput<typeof card>;
+
 const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
 // Words dropped from a query before matching: search data, not text shown to anyone.
 /* oxlint-disable review/no-user-text */
@@ -133,17 +144,14 @@ export type Candidate = Node &
     status: "private" | "listed";
   };
 
+const deckSize = 20;
+
 // Walk the "wants" graph backwards from the user's item. Reaching listing X in
 // k steps means a chain of k-1 other owners ends with someone who wants the
 // user's item, so receiving X would close a cycle of k participants. Each item
 // keeps its first (shortest) chain, so a found cycle is real but not every
 // cycle is found. Conditions of other users are never returned.
-export function exchangeCandidates(
-  mine: Mine,
-  listings: ReadonlyArray<Candidate>,
-  { includeMultiParty, limit, excludeItemIds }: Omit<InferOutput<typeof candidatesInput>, "itemId">,
-) {
-  const largest = includeMultiParty === false ? 2 : maxSize;
+function participantsByItem(mine: Mine, listings: ReadonlyArray<Candidate>, largest: number) {
   const reached = new Map<ItemId, number>();
   let frontier: Array<{ item: Pick<Node, "id" | "tags">; owners: Array<Listing["owner"]> }> = [
     { item: mine, owners: [mine.owner] },
@@ -166,6 +174,15 @@ export function exchangeCandidates(
     }
     frontier = next;
   }
+  return reached;
+}
+
+export function exchangeCandidates(
+  mine: Mine,
+  listings: ReadonlyArray<Candidate>,
+  { includeMultiParty, limit, excludeItemIds }: Omit<InferOutput<typeof candidatesInput>, "itemId">,
+) {
+  const reached = participantsByItem(mine, listings, includeMultiParty === false ? 2 : maxSize);
   const excluded = new Set(excludeItemIds);
   const wanted = {
     criteria: mine.status === "draft" ? [] : mine.criteria,
@@ -202,4 +219,42 @@ export function exchangeCandidates(
     candidates: ranked.slice(0, size),
     hasMore: ranked.length > size,
   };
+}
+
+// What each card means for the user's item: how many people an exchange would take if
+// one is already within reach, and whether the item is what the user asked for.
+export function describeCards(
+  mine: Mine,
+  listings: ReadonlyArray<Candidate>,
+  cards: ReadonlyArray<Card>,
+) {
+  const reached = participantsByItem(mine, listings, maxSize);
+  const criteria = mine.status === "draft" ? [] : mine.criteria;
+  return cards.map((item) => ({
+    ...item,
+    participants: reached.get(item.id) ?? null,
+    wanted: match({ criteria }, item) !== null,
+  }));
+}
+
+const rank = (item: { participants: number | null }) => item.participants ?? maxSize + 1;
+
+// Show the items that could close an exchange first, fewest participants first, then
+// those the user asked for. `cards` keep their given order otherwise.
+export function dealDeck(
+  mine: Mine,
+  listings: ReadonlyArray<Candidate>,
+  cards: ReadonlyArray<Card>,
+) {
+  const ordered = describeCards(mine, listings, cards).sort(
+    (a, b) => rank(a) - rank(b) || Number(b.wanted) - Number(a.wanted),
+  );
+  return { cards: ordered.slice(0, deckSize), hasMore: ordered.length > deckSize };
+}
+
+// Once the user wants the target, an exchange is possible if the target's owner
+// is already connected to the user's item. Null means nobody is, for now.
+export function matchOf(mine: Mine, listings: ReadonlyArray<Candidate>, target: ItemId) {
+  const participants = participantsByItem(mine, listings, maxSize).get(target);
+  return participants ? { participants } : null;
 }

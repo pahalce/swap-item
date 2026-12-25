@@ -24,6 +24,7 @@ export const errorMessages = {
   search_terms_required:
     "検索する語句またはタグを指定してください。条件なしで探す場合はbrowse_itemsを使います。",
   interest_unavailable: "交換候補に追加できません。双方の品と条件を確認してください。",
+  target_unavailable: "この品は交換済みか、公開が終わっています。",
   interest_not_found: "解除できる候補がありません。",
   proposal_unavailable: "回答できる提案がありません。",
   already_answered: "この提案には回答済みです。回答は変更できません。",

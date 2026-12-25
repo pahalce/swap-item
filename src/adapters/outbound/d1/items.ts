@@ -179,6 +179,7 @@ export function d1Items(db: Database): ItemRepository {
           db.$client
             .prepare(`DELETE FROM interests WHERE (give=? OR target=?) AND ${owned}`)
             .bind(id, id, id, owner),
+          db.$client.prepare(`DELETE FROM passes WHERE target=? AND ${owned}`).bind(id, id, owner),
           db.$client
             .prepare("DELETE FROM items WHERE id=? AND owner=? AND exchanged=0")
             .bind(id, owner),

@@ -2,7 +2,7 @@ import { parse } from "valibot";
 import { d1Captures } from "./adapters/outbound/d1/captures.ts";
 import { discardVideos, videoPath } from "./edge/video.ts";
 import { d1Discovery } from "./adapters/outbound/d1/discovery.ts";
-import { discoveryActions } from "./modules/discovery/application.ts";
+import { discoveryActions, swipeActions } from "./modules/discovery/application.ts";
 import { createDb } from "./adapters/outbound/d1/client.ts";
 import { browseItems, d1Items, canViewPhoto, canViewVideo } from "./adapters/outbound/d1/items.ts";
 import { latestReport, publishReports } from "./adapters/outbound/d1/reports.ts";
@@ -73,6 +73,7 @@ export function services(binding: D1Database, photos?: R2Bucket) {
         canViewPhoto: (id: string, photo: string) => canViewPhoto(db, owner, id, photo),
         report: () => latestReport(db, owner),
         mine: () => d1Items(db).inventory(owner),
+        ...swipeActions(d1Discovery(db), owner, () => crypto.randomUUID(), Date.now),
         browse: (query: string, offset: number, limit: number) =>
           browseItems(db, query, offset, limit),
       };

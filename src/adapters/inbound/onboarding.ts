@@ -7,8 +7,8 @@ const INVITATION_LIFETIME_DAYS = INVITATION_LIFETIME_MS / 86_400_000;
 // keys. The guide and the keys page share the connection and usage steps.
 
 const style = `
-:root{color-scheme:light dark;--bg:#fafaf7;--fg:#1d1d1b;--muted:#5f5f5a;--card:#fff;--line:#deded8;--accent:#1f6f50;--warn:#8a4b00;--warn-bg:#fff4e0}
-@media (prefers-color-scheme:dark){:root{--bg:#161615;--fg:#ececea;--muted:#a3a39d;--card:#1f1f1d;--line:#34342f;--accent:#6fcf9f;--warn:#ffc46b;--warn-bg:#2d2414}}
+:root{color-scheme:light dark;--bg:#eceef2;--fg:#14161c;--muted:#5b616e;--card:#fff;--line:#d9dce3;--accent:#c92e0f;--warn:#8a4b00;--warn-bg:#fff4e0}
+@media (prefers-color-scheme:dark){:root{--bg:#14161c;--fg:#eceef2;--muted:#a2a8b5;--card:#1e2128;--line:#343842;--accent:#ff9176;--warn:#ffc46b;--warn-bg:#2d2414}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
 main{max-width:720px;margin:0 auto;padding:32px 16px 64px}

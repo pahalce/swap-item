@@ -90,6 +90,22 @@ export const interests = sqliteTable(
   ],
 );
 
+// Items a user swiped away. They stay out of that user's decks only.
+export const passes = sqliteTable(
+  "passes",
+  {
+    owner: text().notNull(),
+    target: text()
+      .notNull()
+      .references(() => items.id),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.owner, table.target] }),
+    index("passes_target").on(table.target),
+  ],
+);
+
 export const itemSessions = sqliteTable("item_sessions", {
   digest: text().primaryKey(),
   invitation: text()

@@ -75,6 +75,8 @@ export const inventoryItem = variant("status", [
   object({ ...owned, status: literal("exchanged"), criteria: nullable(criteria) }),
 ]);
 export type Item = InferOutput<typeof inventoryItem>;
+// Matching needs conditions, so only these can be offered for a candidate.
+export const canOffer = (item: Item) => item.status === "private" || item.status === "listed";
 export type ActiveItem = Exclude<Item, { status: "exchanged" }>;
 
 export const listing = object({
