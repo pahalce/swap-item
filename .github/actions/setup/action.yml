@@ -1,0 +1,42 @@
+name: Set up the project
+description: Node.jsと依存を用意し、node_modules/.binのコマンド（vpなど）を使えるようにする
+
+runs:
+  using: composite
+  steps:
+    # 同じバージョンがランナーにあればそのまま使う。setup-nodeは導入済みでも
+    # npmなどのバージョン表示に数秒かかることがあるため、ない時だけ使う。
+    - name: Use Node.js on the runner
+      id: node
+      shell: bash
+      run: |
+        node_bin="$RUNNER_TOOL_CACHE/node/$(cat .node-version)/${RUNNER_ARCH,,}/bin"
+        if [ -x "$node_bin/node" ]; then
+          echo "$node_bin" >> "$GITHUB_PATH"
+          echo "found=true" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Install Node.js
+      if: steps.node.outputs.found != 'true'
+      uses: actions/setup-node@v6
+      with:
+        node-version-file: .node-version
+        package-manager-cache: false
+
+    # pnpmのストアではなくnode_modulesを保存し、キャッシュがあればインストールを省く。
+    # 一部だけ古い依存が残らないよう、完全に一致するキーだけを使う（restore-keysは付けない）。
+    - name: Restore node_modules
+      id: node-modules
+      uses: actions/cache@v5
+      with:
+        path: node_modules
+        key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node-version', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
+
+    - name: Install dependencies
+      if: steps.node-modules.outputs.cache-hit != 'true'
+      shell: bash
+      run: npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile
+
+    - name: Add project commands to PATH
+      shell: bash
+      run: echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
