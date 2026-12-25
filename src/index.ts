@@ -16,6 +16,10 @@ import {
   reportPanel,
   inventoryPage,
 } from "./adapters/inbound/catalog.ts";
+import { proposalsPage } from "./adapters/inbound/proposals.ts";
+import { errorMessages } from "./adapters/inbound/messages.ts";
+import { respondInput } from "./modules/exchange/domain.ts";
+import { safeParse } from "valibot";
 import { services, sessionSeconds } from "./composition.ts";
 import type { Context } from "hono";
 import { Hono } from "hono";
@@ -122,7 +126,7 @@ app.on(["GET", "POST"], "/capture/:token", async (c) => {
   return uploadVideo(c.env.PHOTOS, c.req.raw, upload.value.attach);
 });
 
-const paths = ["/items", "/items/mine", "/items/watch/:id"];
+const paths = ["/items", "/items/mine", "/items/proposals", "/items/watch/:id"];
 const cookieName = "item_session";
 app.use("/items/*", async (c: Context, next) => {
   protect(c, "", true);
@@ -187,6 +191,24 @@ app.get("/items/photos/:id", async (c) => {
   return c.body(photo.body);
 });
 
+app.post("/items/proposals/:id", async (c) => {
+  const token = getCookie(c, cookieName);
+  const pages = token && (await services(c.env.DB).itemPages(token));
+  if (!pages) {
+    return c.body(null, 401);
+  }
+  const body: unknown = await c.req.json().catch(() => null);
+  const input = safeParse(respondInput, {
+    ...(typeof body === "object" ? body : null),
+    proposalId: c.req.param("id"),
+  });
+  if (!input.success) {
+    return c.json({ error: errorMessages.proposal_unavailable }, 400);
+  }
+  const result = await pages.respond(input.output);
+  return result.ok ? c.json(result.value) : c.json({ error: errorMessages[result.error] }, 409);
+});
+
 app.post("/items/logout", async (c) => {
   const token = getCookie(c, cookieName);
   if (token) {
@@ -213,6 +235,11 @@ app.on("GET", paths, async (c) => {
     const nonce = crypto.randomUUID();
     protect(c, nonce, true);
     return c.html(inventoryPage(await pages.mine(), nonce, await pages.report()));
+  }
+  if (c.req.path === "/items/proposals") {
+    const nonce = crypto.randomUUID();
+    protect(c, nonce, true);
+    return c.html(proposalsPage(await pages.proposals(), nonce));
   }
   const query = c.req.query("q")?.trim().slice(0, 200) ?? "";
   const offset = Number(c.req.query("offset") ?? 0);

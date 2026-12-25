@@ -73,7 +73,7 @@ dl div{flex:1;min-width:108px}dt{font-size:13px}dd{margin:0;font-size:26px;font-
 @media(max-width:560px){.grid{grid-template-columns:1fr;gap:16px}}
 `;
 
-function layout(title: string, body: unknown, loggedIn = true) {
+export function layout(title: string, body: unknown, loggedIn = true) {
   const link = (path: string, label: string) =>
     html`<a href="${path}" ${title === label ? html`aria-current="page"` : ""}>${label}</a>`;
   return html`<!doctype html>
@@ -100,7 +100,9 @@ function layout(title: string, body: unknown, loggedIn = true) {
                 <path d="M3 8h17l-5-5M21 16H4l5 5" /></svg
               >swap-item</a
             >
-            <nav>${link("/items", "みんなの商品")}${link("/items/mine", "自分の商品")}</nav>
+            <nav>
+              ${link("/items", "みんなの商品")}${link("/items/mine", "自分の商品")}${link("/items/proposals", "交換の提案")}
+            </nav>
             <div class="end">
               <a href="/guide">使い方</a
               >${loggedIn ? html`<form method="post" action="/items/logout"><button>ログアウト</button></form>` : ""}
@@ -117,12 +119,16 @@ export function loginPage(path: string, invalid = false) {
     ? "交換相手の動画"
     : path === "/items"
       ? "みんなの商品"
-      : "自分の商品";
+      : path === "/items/proposals"
+        ? "交換の提案"
+        : "自分の商品";
   return layout(
     title,
     html`<section class="panel">
       <h1>${title}</h1>
-      <p>登録時に発行された鍵でログインしてください。動画と商品一覧を30分間閲覧できます。</p>
+      <p>
+        登録時に発行された鍵でログインしてください。動画と商品一覧の閲覧、交換の提案への回答が30分間できます。
+      </p>
       <form method="post" action="${path}">
         <label for="key">ChatGPT用の接続URL または Muse用の鍵</label>
         <input type="password" id="key" name="key" required autocomplete="off" />
@@ -194,7 +200,7 @@ export function reportPanel(report: MatchingReport | null) {
       )}
     </dl>
     <p>
-      ${report.unanswered ? "確認が必要な提案があります。AIに「交換の提案を見せて」と伝えてください。" : report.waiting ? "あなたは承認済みです。全員が承認すると交換が成立します。" : report.searching ? "回答待ちの提案はありません。次の探索でまた相手を探します。" : "現在、探索対象の品はありません。"}
+      ${report.unanswered ? html`確認が必要な提案があります。<a href="/items/proposals">交換の提案</a>を開くか、AIに「交換の提案を見せて」と伝えてください。` : report.waiting ? "あなたは承認済みです。全員が承認すると交換が成立します。" : report.searching ? "回答待ちの提案はありません。次の探索でまた相手を探します。" : "現在、探索対象の品はありません。"}
     </p>
     ${report.drafts ? html`<p>条件未設定の品は探索が始まっていません。AIに「希望メモをもとに交換条件を相談したい」と伝えてください。</p>` : ""}`;
 }

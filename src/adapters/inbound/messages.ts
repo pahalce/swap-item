@@ -97,6 +97,15 @@ function describeOffer({ matched, ...offer }: Offer) {
   };
 }
 
+// The same facts as `reason`, worded for the person who looks at the proposal page.
+export function offerReason({ matched }: Pick<Offer, "matched">) {
+  return matched.kind === "criteria"
+    ? `あなたの希望「${matched.tags.join("・")}」に合う品です。`
+    : matched.kind === "interest"
+      ? "あなたが交換候補に選んだ品です。"
+      : matched.text;
+}
+
 export function searchHint(empty: ReturnType<typeof emptySearch>) {
   if (empty.cause === "no_listings") {
     return "現在、他の利用者の公開中の品はありません。時間をおいて再検索するか、本人の品を登録して自動探索を待ってください。";

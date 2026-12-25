@@ -68,7 +68,10 @@ export function services(binding: D1Database, photos?: R2Bucket) {
       if (!owner) {
         return null;
       }
+      const exchange = exchangeActions(d1Proposals(db), owner);
       return {
+        proposals: () => exchange.listProposals(),
+        respond: (input: Parameters<typeof exchange.respond>[0]) => exchange.respond(input),
         canViewVideo: (id: string) => canViewVideo(db, owner, id, videoPath(id)),
         canViewPhoto: (id: string, photo: string) => canViewPhoto(db, owner, id, photo),
         report: () => latestReport(db, owner),

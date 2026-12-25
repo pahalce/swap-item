@@ -149,4 +149,16 @@ export default defineConfig({
   build: {
     minify: true,
   },
+  // The Worker renders the pages. The browser loads this one script on the proposal page,
+  // under a fixed name because the Worker's bundle cannot see the client's manifest.
+  environments: {
+    client: {
+      build: {
+        rollupOptions: {
+          input: { proposals: "client/proposals.ts" },
+          output: { entryFileNames: "assets/[name].js" },
+        },
+      },
+    },
+  },
 });
