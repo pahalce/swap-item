@@ -1,5 +1,5 @@
 import { array, literal, object, parse, picklist, variant } from "valibot";
-import { interest, resultItem } from "../../../modules/discovery/domain.ts";
+import { card, interest, resultItem } from "../../../modules/discovery/domain.ts";
 import { listing } from "../../../modules/item/domain.ts";
 import type { DiscoveryRepository } from "../../../modules/discovery/ports.ts";
 import type { Database } from "./client.ts";
@@ -36,14 +36,23 @@ const decode = ({ searchable, criteria, ...row }: Row) => ({
   interests: JSON.parse(row.interests) as unknown,
 });
 
+// Published and still exchangeable, for a query that names the item `i`.
+const offered = "i.exchanged=0 AND i.criteria IS NOT NULL AND i.search_text IS NOT NULL";
+const cardColumns = "i.id,i.title,i.description,i.photo,i.video,i.tags";
+const cards = (rows: Array<{ tags: string }>) =>
+  parse(
+    array(card),
+    rows.map((row) => ({ ...row, tags: JSON.parse(row.tags) as unknown })),
+  );
+
 export function d1Discovery(db: Database): DiscoveryRepository {
   const client = db.$client;
   return {
     async browse(owner, { sort, limit, exclude }) {
       const order = sort === "random" ? "random()" : "created_at DESC,id DESC";
       const { results } = await client
-        .prepare(`SELECT id,title,description,tags FROM items
-       WHERE owner<>? AND exchanged=0 AND criteria IS NOT NULL AND search_text IS NOT NULL
+        .prepare(`SELECT id,title,description,tags FROM items i
+       WHERE i.owner<>? AND ${offered}
        AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY ${order} LIMIT ?`)
         .bind(owner, JSON.stringify(exclude), limit + 1)
         .all<{ tags: string }>();
@@ -78,7 +87,7 @@ export function d1Discovery(db: Database): DiscoveryRepository {
        SELECT id,title,description,tags,
          (SELECT count(*) FROM json_each(?) term WHERE instr(i.search_text,term.value)>0) AS score
        FROM items i
-       WHERE i.owner<>? AND i.exchanged=0 AND i.criteria IS NOT NULL AND i.search_text IS NOT NULL
+       WHERE i.owner<>? AND ${offered}
        AND NOT EXISTS (SELECT 1 FROM json_each(?) wanted WHERE wanted.value NOT IN (SELECT value FROM json_each(i.tags)))
      ) WHERE score>0 OR ?=0 ORDER BY score DESC,id LIMIT ? OFFSET ?`)
         .bind(JSON.stringify(terms), owner, JSON.stringify(tags), terms.length, limit + 1, offset)
@@ -112,6 +121,42 @@ export function d1Discovery(db: Database): DiscoveryRepository {
           .bind(itemId, targetId, itemId, owner),
       ]);
       return removed?.meta.changes === 1;
+    },
+    async undecided(owner, itemId) {
+      const { results } = await client
+        .prepare(`SELECT ${cardColumns} FROM items i
+       WHERE i.owner<>? AND ${offered}
+       AND NOT EXISTS (SELECT 1 FROM passes WHERE owner=? AND target=i.id)
+       AND NOT EXISTS (SELECT 1 FROM interests WHERE give=? AND target=i.id)
+       ORDER BY i.created_at DESC,i.id DESC`)
+        .bind(owner, owner, itemId)
+        .all<{ tags: string }>();
+      return cards(results);
+    },
+    async liked(owner, itemId) {
+      const { results } = await client
+        .prepare(`SELECT ${cardColumns} FROM interests f
+       JOIN items g ON g.id=f.give JOIN items i ON i.id=f.target
+       WHERE g.id=? AND g.owner=? AND g.exchanged=0 AND ${offered}
+       ORDER BY f.rowid DESC`)
+        .bind(itemId, owner)
+        .all<{ tags: string }>();
+      return cards(results);
+    },
+    async pass(owner, targetId, now) {
+      const result = await client
+        .prepare(`INSERT INTO passes(owner,target,created_at)
+       SELECT ?,i.id,? FROM items i WHERE i.id=? AND i.owner<>? AND ${offered}
+       ON CONFLICT(owner,target) DO UPDATE SET created_at=excluded.created_at`)
+        .bind(owner, now, targetId, owner)
+        .run();
+      return result.meta.changes === 1;
+    },
+    async forgetPasses(owner, targetId) {
+      await client
+        .prepare("DELETE FROM passes WHERE owner=? AND target=coalesce(?,target)")
+        .bind(owner, targetId)
+        .run();
     },
     async interests(owner) {
       const { results } = await client

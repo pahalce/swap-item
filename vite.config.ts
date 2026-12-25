@@ -135,6 +135,16 @@ export default defineConfig({
         rules: { "no-console": ["error", { allow: ["error", "warn"] }] },
       },
       {
+        // Assertions name a mock method without calling it.
+        files: ["web/**/*.stories.tsx"],
+        rules: { "typescript/unbound-method": "off" },
+      },
+      {
+        // Playwright fixtures receive a function called `use`; it is not a React hook.
+        files: ["e2e/**"],
+        rules: { "react-hooks/rules-of-hooks": "off" },
+      },
+      {
         // `cf/config` takes the worker entrypoint as a module namespace
         // (`import * as … with { type: "cf-worker" }`).
         files: ["cloudflare.config.ts"],
@@ -145,8 +155,26 @@ export default defineConfig({
   // lazyPlugins returns undefined when plugins are skipped; exactOptionalPropertyTypes
   // rejects an explicit undefined, so fall back to an empty list.
   // Tests run in Node with Miniflare (tests/d1.ts), so the Workers runtime plugin stays out of Vitest.
+  // Stories run in browsers (vitest.browser.config.ts) and e2e/ in Playwright.
+  test: { include: ["{src,web,lint,scripts}/**/*.test.ts"] },
   plugins: lazyPlugins(() => (process.env.VITEST ? [] : [cloudflarePlugin()])) ?? [],
   build: {
     minify: true,
+  },
+  environments: {
+    client: {
+      build: {
+        // The Worker writes the page, so the names must be known without a manifest.
+        // Workers static assets revalidate by ETag, so a fixed name never goes stale.
+        rolldownOptions: {
+          input: { swipe: "web/swipe/main.tsx" },
+          output: {
+            entryFileNames: "app/[name].js",
+            chunkFileNames: "app/[name]-[hash].js",
+            assetFileNames: "app/[name][extname]",
+          },
+        },
+      },
+    },
   },
 });

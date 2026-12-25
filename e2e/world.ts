@@ -1,0 +1,213 @@
+import { test as base, expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { migrate } from "drizzle-orm/d1/migrator";
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { createDb } from "../src/adapters/outbound/d1/client.ts";
+
+const output = ".cloudflare/output/v1/workers/default";
+const me = "owner-me";
+
+type ItemSeed = {
+  title: string;
+  owner?: string;
+  photo?: string | null;
+  tags?: Array<string>;
+  // What its owner wants in return. Without it the item is a draft.
+  wants?: string | null;
+};
+
+// The Worker as it is deployed, with its own database per Playwright worker.
+async function startWorker() {
+  const miniflare = new Miniflare(
+    convertV4MiniflareOptions({
+      host: "127.0.0.1",
+      port: 0,
+      modules: true,
+      scriptPath: `${output}/bundle/index.js`,
+      compatibilityDate: "2026-12-08",
+      d1Databases: { DB: "e2e" },
+      r2Buckets: ["PHOTOS"],
+      assets: { directory: `${output}/assets`, routerConfig: { has_user_worker: true } },
+    }),
+  );
+  const db = await miniflare.getD1Database("DB");
+  await migrate(createDb(db), { migrationsFolder: "./migrations" });
+  return { miniflare, db, origin: (await miniflare.ready).origin };
+}
+type Server = Awaited<ReturnType<typeof startWorker>>;
+
+function createWorld({ db, origin }: Server, page: Page) {
+  return {
+    origin,
+    async item({ title, owner = me, photo = null, tags = ["雑貨"], wants = "本" }: ItemSeed) {
+      const id = randomUUID();
+      await db
+        .prepare(
+          `INSERT INTO items(id,owner,title,description,photo,tags,criteria,search_text,exchanged,created_at)
+           VALUES (?,?,?,?,?,?,?,?,0,(SELECT COUNT(*) FROM items))`,
+        )
+        .bind(
+          id,
+          owner,
+          title,
+          `${title}の説明`,
+          photo,
+          JSON.stringify(tags),
+          wants && JSON.stringify([[wants]]),
+          wants && `${title} ${tags.join(" ")}`,
+        )
+        .run();
+      return id;
+    },
+    async login() {
+      const key = randomBytes(32).toString("hex");
+      await db
+        .prepare("INSERT INTO invitations(digest,owner) VALUES (?,?)")
+        .bind(createHash("sha256").update(key).digest("hex"), me)
+        .run();
+      await page.request.post(origin + "/items", { headers: { origin }, form: { key } });
+      return key;
+    },
+    async endSessions() {
+      await db.prepare("DELETE FROM item_sessions").run();
+    },
+    async likes() {
+      const { results } = await db
+        .prepare("SELECT t.title FROM interests i JOIN items t ON t.id=i.target ORDER BY t.title")
+        .all<{ title: string }>();
+      return results.map(({ title }) => title);
+    },
+    async passes() {
+      const { results } = await db
+        .prepare("SELECT t.title FROM passes p JOIN items t ON t.id=p.target ORDER BY t.title")
+        .all<{ title: string }>();
+      return results.map(({ title }) => title);
+    },
+  };
+}
+
+export const test = base.extend<
+  { world: ReturnType<typeof createWorld>; swipe: ReturnType<typeof createHands> },
+  { server: Server }
+>({
+  server: [
+    // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures from this pattern.
+    async ({}, use) => {
+      const server = await startWorker();
+      await use(server);
+      await server.miniflare.dispose();
+    },
+    { scope: "worker" },
+  ],
+  world: async ({ server, page }, use) => {
+    await server.db.batch(
+      ["passes", "interests", "item_sessions", "invitations", "items"].map((table) =>
+        server.db.prepare(`DELETE FROM ${table}`),
+      ),
+    );
+    await use(createWorld(server, page));
+  },
+  swipe: async ({ page, world, hasTouch }, use) => {
+    await use(createHands(page, world.origin, hasTouch));
+  },
+});
+export { expect };
+
+type Point = { x: number; y: number };
+
+function createHands(page: Page, origin: string, hasTouch: boolean) {
+  const top = page.locator("[data-place=top]");
+  // Playwright has a real touch input only for Chromium; elsewhere the same finger is
+  // described to the page as pointer events, which is all the deck listens to.
+  async function pointer() {
+    if (!hasTouch) {
+      return {
+        down: async (at: Point) => {
+          await page.mouse.move(at.x, at.y);
+          await page.mouse.down();
+        },
+        move: (at: Point) => page.mouse.move(at.x, at.y),
+        up: () => page.mouse.up(),
+      };
+    }
+    if (page.context().browser()?.browserType().name() === "chromium") {
+      const cdp = await page.context().newCDPSession(page);
+      const send = (type: "touchStart" | "touchMove" | "touchEnd", touchPoints: Array<Point>) =>
+        cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+      return {
+        down: (at: Point) => send("touchStart", [at]),
+        move: (at: Point) => send("touchMove", [at]),
+        up: () => send("touchEnd", []),
+      };
+    }
+    let last: Point = { x: 0, y: 0 };
+    const send = (type: string, at: Point) => {
+      last = at;
+      return page.evaluate(
+        ({ type, x, y }) => {
+          const target =
+            type === "pointerdown" ? document.elementFromPoint(x, y) : document.documentElement;
+          target?.dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+              pointerId: 7,
+              pointerType: "touch",
+              isPrimary: true,
+              button: type === "pointermove" ? -1 : 0,
+              buttons: type === "pointerup" ? 0 : 1,
+              clientX: x,
+              clientY: y,
+            }),
+          );
+        },
+        { type, ...at },
+      );
+    };
+    return {
+      down: (at: Point) => send("pointerdown", at),
+      move: (at: Point) => send("pointermove", at),
+      up: () => send("pointerup", last),
+    };
+  }
+
+  // Holds the top card and moves it by `x` in small steps, like a finger does.
+  async function hold(x: number, { y = 0, steps = 12, grip = 0.3 } = {}) {
+    const box = await top.boundingBox();
+    if (!box) {
+      throw new Error("カードがありません");
+    }
+    const from = { x: box.x + box.width / 2, y: box.y + box.height * grip };
+    const hand = await pointer();
+    await hand.down(from);
+    for (let step = 1; step <= steps; step++) {
+      await hand.move({ x: from.x + (x * step) / steps, y: from.y + (y * step) / steps });
+      await page.waitForTimeout(12);
+    }
+    return {
+      async moveTo(next: number) {
+        await hand.move({ x: from.x + next, y: from.y + y });
+        await page.waitForTimeout(16);
+      },
+      // A still finger has no speed left to throw with.
+      async rest() {
+        await page.waitForTimeout(150);
+      },
+      up: hand.up,
+    };
+  }
+  return {
+    top,
+    hold,
+    async open(item?: string) {
+      await page.goto(`${origin}/items/swipe${item ? `?item=${item}` : ""}`);
+    },
+    async throwCard(x: number, options = {}) {
+      const held = await hold(x, options);
+      await held.up();
+    },
+    title: () => top.getByRole("heading"),
+  };
+}

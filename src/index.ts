@@ -16,6 +16,10 @@ import {
   reportPanel,
   inventoryPage,
 } from "./adapters/inbound/catalog.ts";
+import { describeInventory, swipePage } from "./adapters/inbound/swipe.ts";
+import { errorMessages } from "./adapters/inbound/messages.ts";
+import { deckInput, swipeInput } from "./modules/discovery/domain.ts";
+import { safeParse } from "valibot";
 import { services, sessionSeconds } from "./composition.ts";
 import type { Context } from "hono";
 import { Hono } from "hono";
@@ -42,13 +46,14 @@ function sameOrigin(c: Context) {
 // Invitation pages carry secrets: never cache, index, frame or leak them via Referer.
 // "same-origin" rather than "no-referrer": under no-referrer browsers send `Origin: null`
 // on form POSTs, which sameOrigin() rejects with 403.
-function protect(c: Context, nonce = "", images = false) {
+function protect(c: Context, nonce = "", images = false, bundle = false) {
   c.header("Cache-Control", "no-store");
   c.header("Referrer-Policy", "same-origin");
   c.header("X-Robots-Tag", "noindex");
+  const scripts = bundle ? "'self'" : `'${nonce ? "nonce-" + nonce : "none"}'`;
   c.header(
     "Content-Security-Policy",
-    `default-src 'none'; ${images ? "img-src 'self' https:; media-src 'self' blob:; connect-src 'self';" : ""} style-src 'unsafe-inline'; script-src '${nonce ? "nonce-" + nonce : "none"}'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+    `default-src 'none'; ${images ? "img-src 'self' https:; media-src 'self' blob:; connect-src 'self';" : ""} style-src ${bundle ? "'self' " : ""}'unsafe-inline'; script-src ${scripts}; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
   );
 }
 
@@ -122,7 +127,12 @@ app.on(["GET", "POST"], "/capture/:token", async (c) => {
   return uploadVideo(c.env.PHOTOS, c.req.raw, upload.value.attach);
 });
 
-const paths = ["/items", "/items/mine", "/items/watch/:id"];
+const paths = ["/items", "/items/mine", "/items/swipe", "/items/watch/:id"];
+// Logging in again on the swipe page keeps the item being offered.
+function loginReturn(c: Context) {
+  const item = c.req.path === "/items/swipe" ? c.req.query("item") : undefined;
+  return item ? `${c.req.path}?${new URLSearchParams({ item })}` : c.req.path;
+}
 const cookieName = "item_session";
 app.use("/items/*", async (c: Context, next) => {
   protect(c, "", true);
@@ -139,7 +149,7 @@ app.on("POST", paths, async (c) => {
   const secret = value.startsWith(prefix) ? value.slice(prefix.length) : value;
   const token = /^[a-f0-9]{64}$/u.test(secret) ? await services(c.env.DB).login(secret) : null;
   if (!token) {
-    return c.html(loginPage(c.req.path, true), 401);
+    return c.html(loginPage(loginReturn(c), true), 401);
   }
   setCookie(c, cookieName, token, {
     path: "/items",
@@ -148,7 +158,7 @@ app.on("POST", paths, async (c) => {
     secure: c.req.url.startsWith("https:"),
     maxAge: sessionSeconds,
   });
-  return c.redirect(c.req.path, 303);
+  return c.redirect(loginReturn(c), 303);
 });
 
 app.get("/items/report", async (c) => {
@@ -196,11 +206,57 @@ app.post("/items/logout", async (c) => {
   return c.redirect("/items", 303);
 });
 
+async function swipePages(c: Context<{ Bindings: Env }>) {
+  const token = getCookie(c, cookieName);
+  return token ? services(c.env.DB).itemPages(token) : null;
+}
+
+app.get("/items/swipe/deck", async (c) => {
+  const pages = await swipePages(c);
+  if (!pages) {
+    return c.body(null, 401);
+  }
+  const input = safeParse(deckInput, { itemId: c.req.query("item") });
+  const deck = input.success ? await pages.deck(input.output) : null;
+  return deck?.ok ? c.json(deck.value) : c.json({ error: errorMessages.item_not_found }, 404);
+});
+
+app.on("POST", ["/items/swipe/decisions", "/items/swipe/undo"], async (c) => {
+  const pages = await swipePages(c);
+  if (!pages) {
+    return c.body(null, 401);
+  }
+  const input = safeParse(swipeInput, await c.req.json().catch(() => null));
+  if (!input.success) {
+    return c.body(null, 400);
+  }
+  const result = c.req.path.endsWith("/undo")
+    ? await pages.undo(input.output)
+    : await pages.decide(input.output);
+  if (result.ok) {
+    return c.json(result.value);
+  }
+  // 404 is about the user's own item, 409 about the other one.
+  return c.json(
+    { error: errorMessages[result.error] },
+    result.error === "item_not_found" ? 404 : 409,
+  );
+});
+
+app.post("/items/swipe/reset", async (c) => {
+  const pages = await swipePages(c);
+  if (!pages) {
+    return c.body(null, 401);
+  }
+  await pages.forgetPasses();
+  return c.body(null, 204);
+});
+
 app.on("GET", paths, async (c) => {
   const token = getCookie(c, cookieName);
   const pages = token && (await services(c.env.DB).itemPages(token));
   if (!pages) {
-    return c.html(loginPage(c.req.path));
+    return c.html(loginPage(loginReturn(c)));
   }
   const videoId = c.req.param("id");
   if (videoId) {
@@ -213,6 +269,12 @@ app.on("GET", paths, async (c) => {
     const nonce = crypto.randomUUID();
     protect(c, nonce, true);
     return c.html(inventoryPage(await pages.mine(), nonce, await pages.report()));
+  }
+  if (c.req.path === "/items/swipe") {
+    protect(c, "", true, true);
+    const inventory = describeInventory(await pages.mine(), c.req.query("item"));
+    const deck = inventory.offer ? await pages.deck({ itemId: inventory.offer.id }) : null;
+    return c.html(swipePage(inventory, deck?.ok ? deck.value : null));
   }
   const query = c.req.query("q")?.trim().slice(0, 200) ?? "";
   const offset = Number(c.req.query("offset") ?? 0);

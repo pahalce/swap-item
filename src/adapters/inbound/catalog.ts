@@ -100,7 +100,9 @@ function layout(title: string, body: unknown, loggedIn = true) {
                 <path d="M3 8h17l-5-5M21 16H4l5 5" /></svg
               >swap-item</a
             >
-            <nav>${link("/items", "みんなの商品")}${link("/items/mine", "自分の商品")}</nav>
+            <nav>
+              ${link("/items/swipe", "スワイプ")}${link("/items", "みんなの商品")}${link("/items/mine", "自分の商品")}
+            </nav>
             <div class="end">
               <a href="/guide">使い方</a
               >${loggedIn ? html`<form method="post" action="/items/logout"><button>ログアウト</button></form>` : ""}
@@ -115,9 +117,11 @@ function layout(title: string, body: unknown, loggedIn = true) {
 export function loginPage(path: string, invalid = false) {
   const title = path.startsWith("/items/watch/")
     ? "交換相手の動画"
-    : path === "/items"
-      ? "みんなの商品"
-      : "自分の商品";
+    : path.startsWith("/items/swipe")
+      ? "スワイプ"
+      : path === "/items"
+        ? "みんなの商品"
+        : "自分の商品";
   return layout(
     title,
     html`<section class="panel">
