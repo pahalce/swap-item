@@ -21,20 +21,9 @@ const operations = [
 // The MCP server asks the schema for its JSON Schema, so pass the same options there.
 function standardSchema<T extends GenericSchema>(schema: T) {
   const standard = toStandardJsonSchema(schema)["~standard"];
-  type Options = Parameters<typeof standard.jsonSchema.input>[0];
-  const configured = (options: Options) => ({
-    ...options,
-    libraryOptions: { ...options.libraryOptions, ...jsonSchemaConfig },
-  });
-  return {
-    "~standard": {
-      ...standard,
-      jsonSchema: {
-        input: (options: Options) => standard.jsonSchema.input(configured(options)),
-        output: (options: Options) => standard.jsonSchema.output(configured(options)),
-      },
-    },
-  };
+  const input: typeof standard.jsonSchema.input = (options) =>
+    standard.jsonSchema.input({ ...options, libraryOptions: jsonSchemaConfig });
+  return { "~standard": { ...standard, jsonSchema: { ...standard.jsonSchema, input } } };
 }
 
 export function specification(origin: string) {

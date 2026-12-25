@@ -38,11 +38,7 @@ export function itemActions(
     ): Promise<
       Result<
         { item: ActiveItem; unmatched: Array<Tags> },
-        | "publish_requires_conditions"
-        | "invalid_tags"
-        | "invalid_criteria"
-        | "item_limit_reached"
-        | "stale_confirmation"
+        "invalid_tags" | "invalid_criteria" | "item_limit_reached" | "stale_confirmation"
       >
     > {
       const item = draftItem(input, source);

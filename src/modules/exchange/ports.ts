@@ -1,7 +1,6 @@
 import type { OwnerId } from "../shared/domain.ts";
-import type { Offer, Participant, ProposalId, recordDecision } from "./domain.ts";
+import type { Change, Offer, Participant, ProposalId } from "./domain.ts";
 
-type Change = Extract<ReturnType<typeof recordDecision>, { ok: true }>["value"];
 export type ProposalRepository = {
   offers: (owner: OwnerId, recommendationsOnly?: boolean) => Promise<Array<Offer>>;
   pendingParticipants: (proposalId: ProposalId) => Promise<Array<Participant>>;

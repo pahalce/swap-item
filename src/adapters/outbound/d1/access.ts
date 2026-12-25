@@ -13,7 +13,7 @@ export async function lookupOwner(db: Database, key: Digest) {
   );
 }
 export async function healthy(db: Database) {
-  return (await db.$client.prepare("SELECT 1 AS ok").first("ok")) === 1;
+  await db.$client.prepare("SELECT 1").run();
 }
 
 export async function startSession(

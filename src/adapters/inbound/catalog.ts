@@ -1,6 +1,6 @@
 import type { MatchingReport } from "../../modules/matching/domain.ts";
 import { html, raw } from "hono/html";
-import { videoPath } from "../../edge/video.ts";
+import { videoLimit, videoPath } from "../../edge/video.ts";
 import type { Item as OwnItem } from "../../modules/item/domain.ts";
 
 type Item = Pick<OwnItem, "video" | "title" | "id" | "description" | "tags" | "photo">;
@@ -33,7 +33,6 @@ input{min-width:0;border:0;background:white;padding:6px;width:215px;font-size:14
 .primary{background:#14161c;color:white;border-radius:12px;padding:10px 20px;font-size:14px}
 .primary:hover{background:#2b2e37}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
-article,details.panel{margin:0 0 24px;padding:18px 22px}summary{cursor:pointer;color:#14161c;font-weight:bold}details form{margin-top:16px}
 .panel{border-radius:28px;background:white;overflow:hidden;overflow-wrap:anywhere}
 .photo{width:100%;aspect-ratio:3/2;display:grid;place-items:center;background:#e2e5eb;color:#5b616e}
 .photo img{display:block;width:100%;height:100%;object-fit:cover;min-height:0;min-width:0}
@@ -52,9 +51,9 @@ h2{font-size:18px;line-height:1.45;margin:0 0 10px;white-space:pre-line}
 .panel input{display:block;width:100%;border:1px solid #b9bec9;padding:12px;border-radius:8px;margin:10px 0 20px}
 .panel form{margin-top:24px}
 [role=alert]{color:#b02808}
-.grid article{background:white;border-radius:28px;overflow:hidden;overflow-wrap:anywhere;padding:8px;margin:0}.grid .photo,.grid video{border-radius:21px;overflow:hidden}
+.grid article{background:white;border-radius:28px;overflow:hidden;overflow-wrap:anywhere;padding:8px}.grid .photo,.grid video{border-radius:21px;overflow:hidden}
 .media{max-width:620px;margin:32px auto}
-.media .tags,.media button{margin-top:14px}
+.media button{margin-top:14px}
 .media button{width:100%;padding:12px}.media button:disabled{opacity:.5;cursor:default}
 .media [hidden],#message:empty{display:none}body:has(#camera) nav{display:none}body:has(#camera) .bar{padding-block:12px}
 .media video,article video{width:100%;max-height:420px;background:#14161c}
@@ -268,7 +267,7 @@ function preview(blob){
  video.hidden=video.autoplay=video.muted=false;
  video.controls=true;
  video.src=URL.createObjectURL(blob);
- el("send").hidden=!blob.size||blob.size>80000000;
+ el("send").hidden=!blob.size||blob.size>${videoLimit};
  message(el("send").hidden?"動画が長すぎます。短く撮り直してください。":"");
 }
 function nativeCamera(){

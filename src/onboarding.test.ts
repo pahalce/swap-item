@@ -1,5 +1,6 @@
 import { finishVideo } from "../tests/video.ts";
 
+import { literal, object, parse, string, tuple } from "valibot";
 import { describe, expect, it } from "vite-plus/test";
 
 import { setupTestD1 } from "../tests/d1.ts";
@@ -34,13 +35,13 @@ function copied(page: string, id: string) {
   return value;
 }
 
-function callTool(path: string, headers: Record<string, string>, name: string, args = {}) {
-  return app.request(
-    path,
+async function listItems(page: string) {
+  const response = await app.request(
+    "/mcp",
     {
       method: "POST",
       headers: {
-        ...headers,
+        Authorization: `Bearer ${copied(page, "muse-key")}`,
         "Content-Type": "application/json",
         Accept: "application/json, text/event-stream",
       },
@@ -48,11 +49,17 @@ function callTool(path: string, headers: Record<string, string>, name: string, a
         jsonrpc: "2.0",
         id: 1,
         method: "tools/call",
-        params: { name, arguments: args },
+        params: { name: "list_items", arguments: {} },
       }),
     },
     { DB: d1.db },
   );
+  expect(response.status).toBe(200);
+  const content = tuple([object({ text: string() })]);
+  return parse(
+    object({ result: object({ content, isError: literal(false) }) }),
+    await response.json(),
+  ).result.content[0].text;
 }
 
 async function registerBook(path: string) {
@@ -82,14 +89,12 @@ describe("招待リンクからのオンボーディング", () => {
     const page = await response.text();
     const chatgpt = new URL(copied(page, "chatgpt"));
     const museUrl = new URL(copied(page, "muse-url"));
-    const museKey = copied(page, "muse-key");
     expect(chatgpt.pathname).toMatch(/^\/mcp\/[a-f0-9]{64}$/u);
     expect(museUrl.pathname).toBe("/mcp");
     expect(page).toContain(`${ORIGIN}/openapi.json`);
     expect(page).toContain("owner-a");
     await registerBook(chatgpt.pathname);
-    const listed = await callTool("/mcp", { Authorization: `Bearer ${museKey}` }, "list_items");
-    expect(JSON.stringify(await listed.json())).toContain("文庫本");
+    expect(await listItems(page)).toContain("文庫本");
   });
 
   it("発行済みの招待リンクを再び使った時、無効の案内を返し鍵を追加しないこと", async () => {
@@ -155,29 +160,23 @@ describe("招待リンクからのオンボーディング", () => {
 
     // Assert
     expect(response.status).toBe(404);
+    expect(await response.text()).toContain("この招待リンクは使えません");
   });
 });
 
 describe("使い方ガイド", () => {
-  it("トップページを開いた時、使い方ガイドへ転送すること", async () => {
-    // Act
-    const response = await open("/");
+  it.each(["/", "/start"])(
+    "%s をブラウザで開いた時、使い方ガイドへ転送し鍵を発行しないこと",
+    async (path) => {
+      // Act
+      const response = await open(path);
 
-    // Assert
-    expect(response.status).toBe(302);
-    expect(response.headers.get("Location")).toBe("/guide");
-  });
-
-  it("鍵発行用の /start をブラウザで開いた時、使い方ガイドへ転送し鍵を発行しないこと", async () => {
-    // Act
-    const response = await open("/start");
-
-    // Assert
-    expect(response.status).toBe(302);
-    expect(response.headers.get("Location")).toBe("/guide");
-    const { results } = await d1.db.prepare("SELECT 1 FROM invitations").all();
-    expect(results).toEqual([]);
-  });
+      // Assert
+      expect(response.status).toBe(302);
+      expect(response.headers.get("Location")).toBe("/guide");
+      expect(await keyCount()).toBe(0);
+    },
+  );
 
   it("使い方ガイドを開いた時、鍵を含まずにChatGPTとMuseの接続手順を表示すること", async () => {
     // Act
@@ -193,10 +192,6 @@ describe("使い方ガイド", () => {
   });
 });
 
-function start(origin = ORIGIN) {
-  return app.request("/start", { method: "POST", headers: { Origin: origin } }, { DB: d1.db });
-}
-
 function ownerOf(page: string) {
   return page.match(/利用者ID: <code>([^<]+)<\/code>/u)?.[1];
 }
@@ -207,7 +202,7 @@ describe("招待なしで利用を始める", () => {
     const guide = await (await open("/guide")).text();
 
     // Act
-    const response = await start();
+    const response = await issue("/start");
 
     // Assert
     expect(guide).toContain('action="/start"');
@@ -215,31 +210,21 @@ describe("招待なしで利用を始める", () => {
     const page = await response.text();
     const chatgpt = new URL(copied(page, "chatgpt"));
     await registerBook(chatgpt.pathname);
-    const listed = await callTool(
-      "/mcp",
-      { Authorization: `Bearer ${copied(page, "muse-key")}` },
-      "list_items",
-    );
-    expect(JSON.stringify(await listed.json())).toContain("文庫本");
+    expect(await listItems(page)).toContain("文庫本");
   });
 
   it("2回利用を始めた時、それぞれ別の利用者として登録されること", async () => {
     // Arrange
-    const first = await (await start()).text();
+    const first = await (await issue("/start")).text();
     await registerBook(new URL(copied(first, "chatgpt")).pathname);
 
     // Act
-    const second = await (await start()).text();
+    const second = await (await issue("/start")).text();
 
     // Assert
     expect(ownerOf(first)).toMatch(/^[0-9a-f-]{36}$/u);
     expect(ownerOf(second)).not.toBe(ownerOf(first));
-    const listed = await callTool(
-      "/mcp",
-      { Authorization: `Bearer ${copied(second, "muse-key")}` },
-      "list_items",
-    );
-    expect(JSON.stringify(await listed.json())).not.toContain("文庫本");
+    expect(await listItems(second)).toBe("[]");
   });
 
   it("フォームのあるページを開いた時、同一オリジンへのPOSTでOriginを送らせ、他オリジンへはRefererを漏らさないこと", async () => {
@@ -253,20 +238,15 @@ describe("招待なしで利用を始める", () => {
     expect(welcome.headers.get("Referrer-Policy")).toBe("same-origin");
   });
 
-  it("Origin: null で利用開始を要求された時、403を返すこと", async () => {
-    // Act
-    const response = await start("null");
+  it.each(["null", "https://attacker.example"])(
+    "オリジン %s から利用開始を要求された時、403を返し鍵を発行しないこと",
+    async (origin) => {
+      // Act
+      const response = await issue("/start", origin);
 
-    // Assert
-    expect(response.status).toBe(403);
-  });
-
-  it("別のオリジンから利用開始を要求された時、403を返し鍵を発行しないこと", async () => {
-    // Act
-    const response = await start("https://attacker.example");
-
-    // Assert
-    expect(response.status).toBe(403);
-    expect(await keyCount()).toBe(0);
-  });
+      // Assert
+      expect(response.status).toBe(403);
+      expect(await keyCount()).toBe(0);
+    },
+  );
 });

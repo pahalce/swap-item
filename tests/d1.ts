@@ -1,5 +1,4 @@
 import { createDb } from "../src/adapters/outbound/d1/client.ts";
-import type { Database } from "../src/adapters/outbound/d1/client.ts";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { afterAll, beforeAll, beforeEach } from "vite-plus/test";
@@ -14,34 +13,28 @@ const migrations = readMigrationFiles({ migrationsFolder: "./migrations" }).flat
  * テストファイルごとにインメモリのD1（Miniflare）を起動し、各テストの前に空のスキーマへ戻す。
  * 永続化しないため、worktreeやテストworkerの間で状態を共有しない。
  */
-export function setupTestD1(): {
-  readonly photos: Awaited<ReturnType<Miniflare["getR2Bucket"]>>;
-  readonly db: D1Database;
-  readonly client: Database;
-} {
+export function setupTestD1() {
   let miniflare: Miniflare | undefined;
-  let photos: Awaited<ReturnType<Miniflare["getR2Bucket"]>> | undefined;
+  let photos: Awaited<ReturnType<Miniflare["getR2Bucket"]>>;
   let connection: ReturnType<typeof connectD1> | undefined;
+  let database: D1Database;
 
   beforeAll(async () => {
     miniflare = new Miniflare(
       convertV4MiniflareOptions({
         modules: true,
         script: D1_WORKER,
-        compatibilityDate: "2026-12-08",
         r2Buckets: ["PHOTOS"],
         d1Databases: { DB: "test" },
       }),
     );
     photos = await miniflare.getR2Bucket("PHOTOS");
     connection = connectD1((await miniflare.ready).href);
+    database = connection.database;
   });
 
   beforeEach(async () => {
-    if (connection === undefined) {
-      throw new Error("Test D1 has not started");
-    }
-    await resetDatabase(connection.database);
+    await resetDatabase(database);
   });
 
   afterAll(async () => {
@@ -51,19 +44,13 @@ export function setupTestD1(): {
 
   return {
     get photos() {
-      if (!photos) {
-        throw new Error("R2 has not started");
-      }
       return photos;
     },
     get client() {
-      return createDb(this.db);
+      return createDb(database);
     },
     get db() {
-      if (connection === undefined) {
-        throw new Error("Test D1 has not started");
-      }
-      return connection.database;
+      return database;
     },
   };
 }

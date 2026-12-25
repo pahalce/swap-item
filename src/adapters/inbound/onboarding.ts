@@ -15,13 +15,11 @@ main{max-width:720px;margin:0 auto;padding:32px 16px 64px}
 h1{font-size:1.6rem;line-height:1.4;margin:0 0 8px}
 h2{font-size:1.2rem;margin:40px 0 12px}
 h3{font-size:1rem;margin:20px 0 8px}
-p,li{color:var(--fg)}
 .lead,.note{color:var(--muted)}
 section.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin:16px 0}
 ol,ul{padding-left:1.4em}
 li{margin:4px 0}
 .warn{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:12px 16px}
-.warn strong{color:inherit}
 button{font:inherit;cursor:pointer;border-radius:8px}
 .primary{background:var(--accent);color:var(--bg);border:0;padding:12px 24px;font-weight:600}
 .field{margin:12px 0}
@@ -56,7 +54,6 @@ function page(title: string, body: unknown, nonce?: string) {
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
-        <meta name="robots" content="noindex" />
         <title>${title}</title>
         <style>
           ${raw(style)}

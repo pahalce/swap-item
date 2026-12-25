@@ -15,7 +15,7 @@ import type { OwnerId } from "../../../modules/shared/domain.ts";
 
 // The table keeps a status as three columns: `exchanged`, a nullable `criteria`,
 // and `search_text`, which is filled only while the item is shown in search.
-function status(row: { exchanged: boolean; criteria: unknown; searchable: boolean }) {
+export function status(row: { exchanged: boolean; criteria: unknown; searchable: boolean }) {
   if (row.exchanged) {
     return "exchanged";
   }
@@ -24,6 +24,9 @@ function status(row: { exchanged: boolean; criteria: unknown; searchable: boolea
   }
   return row.searchable ? "listed" : "private";
 }
+// The same "listed" state as a condition on the row aliased `item`.
+export const published = (item: string) =>
+  `${item}.exchanged=0 AND ${item}.criteria IS NOT NULL AND ${item}.search_text IS NOT NULL`;
 
 export function d1Items(db: Database): ItemRepository {
   return {
@@ -142,7 +145,7 @@ export function d1Items(db: Database): ItemRepository {
     async offered(owner, criteria) {
       const { results } = await db.$client
         .prepare(`SELECT EXISTS (SELECT 1 FROM items i
-          WHERE i.owner<>? AND i.exchanged=0 AND i.criteria IS NOT NULL AND i.search_text IS NOT NULL
+          WHERE i.owner<>? AND ${published("i")}
           AND NOT EXISTS (SELECT 1 FROM json_each(g.value) t
             WHERE t.value NOT IN (SELECT value FROM json_each(i.tags)))) AS found
           FROM json_each(?) g ORDER BY g.key`)
@@ -196,7 +199,6 @@ export function d1Items(db: Database): ItemRepository {
 }
 
 // The web catalog includes the viewer's public items and their photos.
-// Keep the MCP search response limited to id, description and tags.
 export async function browseItems(db: Database, query: string, offset: number, limit: number) {
   const rows = await db
     .select({
@@ -228,7 +230,7 @@ export async function browseItems(db: Database, query: string, offset: number, l
 export async function canViewPhoto(db: Database, owner: OwnerId, id: string, photo: string) {
   const row = await db.$client
     .prepare(`SELECT 1 FROM items i WHERE i.id=? AND i.photo=? AND
-    (i.owner=? OR (i.exchanged=0 AND i.criteria IS NOT NULL AND i.search_text IS NOT NULL)
+    (i.owner=? OR (${published("i")})
     OR EXISTS (SELECT 1 FROM participants WHERE owner=? AND receive=i.id)) LIMIT 1`)
     .bind(id, photo, owner, owner)
     .first();
@@ -238,7 +240,7 @@ export async function canViewPhoto(db: Database, owner: OwnerId, id: string, pho
 export async function canViewVideo(db: Database, owner: OwnerId, id: string, path: string) {
   const row = await db.$client
     .prepare(`SELECT 1 FROM items i WHERE i.id=? AND i.video=? AND
-    (i.owner=? OR (i.exchanged=0 AND i.criteria IS NOT NULL AND i.search_text IS NOT NULL)
+    (i.owner=? OR (${published("i")})
     OR EXISTS (SELECT 1 FROM participants t JOIN proposals p ON p.id=t.proposal
       WHERE t.owner=? AND t.receive=i.id AND p.status IN ('pending','accepted'))) LIMIT 1`)
     .bind(id, path, owner, owner)

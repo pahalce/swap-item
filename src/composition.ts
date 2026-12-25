@@ -23,7 +23,7 @@ import { exchangeActions } from "./modules/exchange/application.ts";
 import { proposalId } from "./modules/exchange/domain.ts";
 import { createSearch } from "./modules/matching/application.ts";
 import { digest, ownerId } from "./modules/shared/domain.ts";
-import { photoStore } from "./edge/photos.ts";
+import { discardMedia } from "./edge/photos.ts";
 
 async function hash(text: string) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -38,7 +38,7 @@ export const sessionSeconds = 30 * 60;
 
 // This file only wires adapters to use cases and fixes the authenticated owner.
 // Rules, lifetimes and state checks belong to the modules.
-export function services(binding: D1Database, photos?: R2Bucket) {
+export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">) {
   const db = createDb(binding);
   const capture = captureActions(
     d1Captures(db),
@@ -90,7 +90,7 @@ export function services(binding: D1Database, photos?: R2Bucket) {
         d1Items(db),
         owner,
         Date.now,
-        photos ? (media) => photoStore(photos).discard(media) : undefined,
+        photos ? (media) => discardMedia(photos, media) : undefined,
       );
       return {
         report: () => latestReport(db, owner),

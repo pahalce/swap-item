@@ -1,7 +1,6 @@
-import { object, parse, string } from "valibot";
 import { describe, expect, it } from "vite-plus/test";
 
-import { book, setupMcp } from "../tests/mcp.ts";
+import { book, rejected, setupMcp } from "../tests/mcp.ts";
 import { services } from "./composition.ts";
 
 const { d1, call, publish, list, register, proposal, vote } = setupMcp();
@@ -28,24 +27,18 @@ describe("AIの商品検索と自動提案", () => {
   it("キーワードと必須タグを併用した時、公開中の他人の品の検索用情報だけが返ること", async () => {
     // Arrange
     const description = "軽いＡＢＣテント";
-    const register = async (user: string, tags: Array<string>) =>
-      parse(
-        object({ id: string() }),
-        await publish(user, {
-          videoAnalysis: { title: "テント", description, tags },
-        }),
-      ).id;
     const tags = ["キャンプ", "美品"];
-    const id = await register("b", tags);
+    const tent = { title: "テント", description, tags };
+    const id = await register("b", tent);
     for (const [user, itemId, searchable] of [
-      ["a", await register("a", tags), true],
+      ["a", await register("a", tent), true],
       ["b", id, true],
-      ["c", await register("c", tags), false],
-      ["d", await register("d", ["キャンプ"]), true],
+      ["c", await register("c", tent), false],
+      ["d", await register("d", { ...tent, tags: ["キャンプ"] }), true],
     ] as const) {
       await call(user, "set_conditions", { itemId, alternatives: [["時計"]], searchable });
     }
-    await register("c", tags);
+    await register("c", tent);
 
     // Act
     const result = await call("a", "search_items", { keywords: ["abc", "バーナー"], tags });
@@ -156,7 +149,7 @@ describe("AIの商品検索と自動提案", () => {
     const hidden = await call("a", "register_interest", { itemId, targetId });
 
     // Assert
-    expect([foreign, self, hidden]).toEqual(["error", "error", "error"]);
+    expect([foreign, self, hidden]).toEqual(Array(3).fill(rejected("交換候補に追加できません")));
   });
 });
 

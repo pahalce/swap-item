@@ -31,7 +31,7 @@ jobs:
         uses: ./.github/actions/setup
 
       - name: Run tests
-        run: vp test --passWithNoTests --maxWorkers=100%
+        run: vp test --maxWorkers=100%
 
   check:
     name: Check and build

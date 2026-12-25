@@ -17,6 +17,18 @@ describe("GET /health", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ status: "ok", database: "ok" });
   });
+
+  it("D1への問い合わせが失敗する時、503とerrorのステータスを返すこと", async () => {
+    // Arrange
+    const env = { DB: { prepare: () => ({ run: () => Promise.reject(new Error("D1 is down")) }) } };
+
+    // Act
+    const response = await app.request("/health", {}, env);
+
+    // Assert
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ status: "unavailable", database: "error" });
+  });
 });
 
 describe("ステートレスMCPの未対応メソッド", () => {

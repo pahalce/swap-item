@@ -1,10 +1,10 @@
 import { object, parse, string } from "valibot";
 import { describe, expect, it } from "vite-plus/test";
 
-import { setupMcp } from "../tests/mcp.ts";
+import { rejected, setupMcp } from "../tests/mcp.ts";
 import { services } from "./composition.ts";
 
-const { d1, call, publish, list, proposal, vote } = setupMcp();
+const { d1, call, message, publish, list, proposal, vote } = setupMcp();
 
 describe("交換の提案と回答", () => {
   it("3人の希望が循環する時、各自に理由付きで提案し最後の承認で成立すること", async () => {
@@ -47,12 +47,12 @@ describe("交換の提案と回答", () => {
     await vote("a", id);
 
     // Act
-    const change = await vote("a", id, "decline");
+    const change = await message("respond_to_proposal", { proposalId: id, decision: "decline" });
     const decline = await vote("b", id, "decline");
     await services(d1.db).findExchanges();
 
     // Assert
-    expect(change).toBe("error");
+    expect(change).toEqual({ status: 400, message: expect.stringContaining("回答済み") });
     expect(decline).toEqual({ status: "declined" });
     expect(await call("b", "list_proposals")).toMatchObject([
       { status: "declined", decision: "decline" },
@@ -72,7 +72,7 @@ describe("交換の提案と回答", () => {
     const results = await Promise.all(["a", "b", "c"].map((user) => vote(user, id)));
 
     // Assert
-    expect(results).not.toContain("error");
+    expect(results).not.toContainEqual({ rejected: expect.any(String) });
     expect(await call("a", "list_proposals")).toMatchObject([{ status: "accepted" }]);
   });
 
@@ -92,7 +92,7 @@ describe("交換の提案と回答", () => {
 
     // Assert
     expect(results).toContainEqual({ status: "accepted" });
-    expect(results).toContain("error");
+    expect(results).toContainEqual(rejected("回答できる提案がありません"));
     expect(await call("a", "list_proposals")).toEqual(
       expect.arrayContaining([expect.objectContaining({ status: "cancelled" })]),
     );
@@ -111,7 +111,7 @@ describe("交換の提案と回答", () => {
     await services(d1.db).findExchanges();
 
     // Assert
-    expect(await vote("a", id)).toBe("error");
+    expect(await vote("a", id)).toEqual(rejected("回答できる提案がありません"));
     expect(await call("a", "list_proposals")).toMatchObject([{ status: "cancelled" }]);
   });
 

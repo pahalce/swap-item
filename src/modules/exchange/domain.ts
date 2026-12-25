@@ -47,7 +47,7 @@ export type Offer = InferOutput<typeof offer>;
 export const participant = object({ owner: ownerId, decision: nullable(decision) });
 export type Participant = InferOutput<typeof participant>;
 
-type Change = InferOutput<typeof respondInput> & {
+export type Change = InferOutput<typeof respondInput> & {
   owner: OwnerId;
   // The number of votes read. Votes are never changed, so it works as a version.
   expectedVotes: number;

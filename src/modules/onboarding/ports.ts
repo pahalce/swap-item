@@ -5,6 +5,6 @@ export type OnboardingStore = {
   // Consume the invitation and register the key digests for its owner atomically.
   // Return the owner, or null when the invitation is unknown, expired or already used.
   redeem: (digest: Digest, keyDigests: Array<Digest>, now: number) => Promise<OwnerId | null>;
-  // Register the key digests for a new owner.
+  // Register all the key digests for a new owner atomically.
   register: (owner: OwnerId, keyDigests: Array<Digest>) => Promise<void>;
 };

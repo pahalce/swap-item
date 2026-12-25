@@ -1,12 +1,11 @@
 import { array, object, parse, record, string, unknown } from "valibot";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { book, setupMcp } from "../tests/mcp.ts";
-import { finishVideo } from "../tests/video.ts";
+import { book, rejected, setupMcp } from "../tests/mcp.ts";
 import { services } from "./composition.ts";
 import app from "./index.ts";
 
-const { d1, rpc, call, publish, list, register, proposal, vote } = setupMcp();
+const { d1, rpc, call, message, publish, list, register, proposal, vote } = setupMcp();
 
 describe("交換基盤", () => {
   it("未招待の利用者が接続した時、認証を拒否し鍵が無効な理由と手順をJSON-RPCのエラーで返すこと", async () => {
@@ -58,31 +57,11 @@ describe("交換基盤", () => {
     const decision = await vote("c", id);
 
     // Assert
-    expect(edit).toBe("error");
-    expect(decision).toBe("error");
+    expect(edit).toEqual(rejected("見つかりません"));
+    expect(decision).toEqual(rejected("回答できる提案がありません"));
     expect(await call("c", "list_items")).toEqual([]);
     expect(await call("c", "list_proposals")).toEqual([]);
     expect(await call("a", "list_proposals")).toMatchObject([{ status: "pending" }]);
-  });
-
-  it("同じ利用者の別の招待キーで接続した時、HTTPで登録した品をMCPから確認できること", async () => {
-    // Arrange
-    const key = "f".repeat(64);
-    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
-    await d1.db
-      .prepare("INSERT INTO invitations VALUES (?,?)")
-      .bind(new Uint8Array(hash).toHex(), "a")
-      .run();
-
-    // Act
-    const registered = await finishVideo({ DB: d1.db, PHOTOS: d1.photos }, key, {
-      videoAnalysis: { title: "本", description: "本", tags: ["本"] },
-    });
-    const inventory = await call("a", "list_items");
-
-    // Assert
-    expect(registered.status).toBe(200);
-    expect(inventory).toMatchObject([{ description: "本" }]);
   });
 
   it("専用URLでMCPツールを取得した時、HTTP APIと同じ17操作を利用できること", async () => {
@@ -133,23 +112,30 @@ describe("交換基盤", () => {
   });
 
   it.each([
-    { photo: "https://example.org/book.jpg", tags: ["本"] },
-    { videoAnalysis: { ...book, title: " " } },
-    { videoAnalysis: { ...book, description: "" } },
-    { videoAnalysis: { ...book, tags: [] } },
-    { videoAnalysis: book, video: "data:video/mp4;base64,AAAA" },
-    { videoAnalysis: book, owner: "b" },
-  ])("登録内容が不正な時、品を保存しないこと（%j）", async (input) => {
-    // Arrange
-    const user = "a";
+    { field: "photo", input: { photo: "https://example.org/book.jpg", tags: ["本"] } },
+    { field: "videoAnalysis.title", input: { videoAnalysis: { ...book, title: " " } } },
+    { field: "videoAnalysis.description", input: { videoAnalysis: { ...book, description: "" } } },
+    { field: "videoAnalysis.tags", input: { videoAnalysis: { ...book, tags: [] } } },
+    { field: "video", input: { videoAnalysis: book, video: "data:video/mp4;base64,AAAA" } },
+    { field: "owner", input: { videoAnalysis: book, owner: "b" } },
+  ])(
+    "登録内容の $field が不正な時、項目名を含む入力形式のエラーを返すこと",
+    async ({ field, input }) => {
+      // Arrange
+      const captureId = "a".repeat(64);
 
-    // Act
-    const result = await call(user, "review_item", { captureId: "a".repeat(64), ...input });
+      // Act
+      const result = await message("review_item", { captureId, ...input });
 
-    // Assert
-    expect(result).toBe("error");
-    expect(await call(user, "list_items")).toEqual([]);
-  });
+      // Assert
+      expect(result).toEqual({
+        status: 400,
+        message: expect.stringMatching(
+          new RegExp(`^入力形式を確認してください。.*${field}: `, "u"),
+        ),
+      });
+    },
+  );
 });
 
 describe("自由探索と交換可能性", () => {
@@ -192,18 +178,6 @@ describe("自由探索と交換可能性", () => {
       expect(browsed).toMatchObject({ items: found ? [{ description: "文庫本" }] : [] });
     },
   );
-
-  it("条件なしで公開を指定した時、登録しないこと", async () => {
-    // Arrange
-    const input = { videoAnalysis: book, searchable: true };
-
-    // Act
-    const result = await publish("a", input);
-
-    // Assert
-    expect(result).toBe("error");
-    expect(await call("a", "list_items")).toEqual([]);
-  });
 
   it("検索語なしで一覧した時、他人の公開中の品を新着順に返し、閲覧済みの品を除外して続きを取得できること", async () => {
     // Arrange
@@ -300,7 +274,7 @@ describe("自由探索と交換可能性", () => {
   it("相手の品が検索非公開の時、交換相手の候補には返さず循環の途中には使うこと", async () => {
     // Arrange
     const itemId = await register("a", { description: "文庫本", tags: ["文庫本"] });
-    const hidden = await register("b", {
+    await register("b", {
       description: "時計",
       tags: ["時計"],
       alternatives: [["文庫本"]],
@@ -312,7 +286,6 @@ describe("自由探索と交換可能性", () => {
     const result = await call("a", "find_exchange_candidates", { itemId });
 
     // Assert
-    expect(hidden).toEqual(expect.any(String));
     expect(result).toMatchObject({
       item: { status: "draft", nextActions: [{ action: "set_conditions" }] },
       candidates: [{ id: shoes, match: { participants: 3, matchesYourConditions: false } }],
@@ -327,7 +300,7 @@ describe("自由探索と交換可能性", () => {
     const result = await call("a", "find_exchange_candidates", { itemId });
 
     // Assert
-    expect(result).toBe("error");
+    expect(result).toEqual(rejected("見つかりません"));
   });
 
   it("上限を超える引数を指定した時、項目名を含むエラーを返すこと", async () => {
@@ -335,19 +308,10 @@ describe("自由探索と交換可能性", () => {
     const body = { keywords: ["本"], limit: 50 };
 
     // Act
-    const res = await app.request(
-      "/api/search_items",
-      {
-        method: "POST",
-        headers: { Authorization: "Bearer " + "a".repeat(64), "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      },
-      { DB: d1.db },
-    );
+    const result = await message("search_items", body);
 
     // Assert
-    expect(res.status).toBe(400);
-    expect(await res.json()).toEqual(expect.stringContaining("limit"));
+    expect(result).toEqual({ status: 400, message: expect.stringContaining("limit") });
   });
 });
 

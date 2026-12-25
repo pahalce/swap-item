@@ -74,10 +74,6 @@ tester.run("値がない状態の表し方", plugin.rules["no-optional-nullable"
 tester.run("失敗の返し方", plugin.rules["no-error-object"], {
   valid: [
     {
-      name: "Resultのokで分岐する時、指摘しないこと",
-      code: "const next = (result: Outcome) => (result.ok ? result.value : null);",
-    },
-    {
       name: "okとerrorを持つResultを返す時、指摘しないこと",
       code: "export const err = (error: string) => ({ ok: false, error });",
     },

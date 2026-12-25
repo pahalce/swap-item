@@ -9,7 +9,7 @@ export const matchingOperations = [
       description:
         "定期報告を頼まれた時に使う。scheduleに本人の指定（例「毎朝9時、日本時間」）を入れる。返ったtaskをMuse・ChatGPT自身の定期タスク機能で作成または更新し、成功時だけ設定済みと伝える。この操作自体は予約しない。",
       inputSchema: strictObject({ schedule: pipe(string(), minLength(1), maxLength(120)) }),
-      annotations: { readOnlyHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: true },
     },
     async ({ schedule }) =>
       ok({
@@ -29,7 +29,7 @@ export const matchingOperations = [
       description:
         "15分ごとのマッチング定期報告。checkedAtは集計時刻（Unixミリ秒）。探索対象の品(searching)、条件未設定(drafts)、本人の未回答(unanswered)、相手の回答待ち(waiting)、交換済み(exchanged)を0件でも伝える。reportがnullなら初回集計前または未登録。list_itemsで次の手順、list_proposalsで最新の提案を確認する。",
       inputSchema: strictObject({}),
-      annotations: { readOnlyHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: true },
     },
     async (_, actions) => ok({ report: await actions.report() }),
   ),

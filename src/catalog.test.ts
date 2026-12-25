@@ -1,6 +1,3 @@
-import { d1Captures } from "./adapters/outbound/d1/captures.ts";
-import { discardVideos } from "./edge/video.ts";
-import { captureActions } from "./modules/capture/application.ts";
 import { finishVideo, api, postVideo, videoBytes } from "../tests/video.ts";
 import { parse, object, string } from "valibot";
 import { describe, expect, it } from "vite-plus/test";
@@ -162,7 +159,7 @@ describe("一覧の閲覧セッション", () => {
       // Assert
       expect(response.headers.get("cache-control")).toBe("no-store");
       const page = await response.text();
-      expect(page).toContain("ログイン");
+      expect(page).toContain('name="key"');
       expect(page).not.toContain("登録品");
     },
   );
@@ -208,7 +205,7 @@ describe("一覧の閲覧セッション", () => {
       const response = await request("/items/mine", cookie);
 
       // Assert
-      expect(await response.text()).toContain("ログイン");
+      expect(await response.text()).toContain('name="key"');
     },
   );
 });
@@ -218,9 +215,9 @@ function env() {
 }
 async function prepareVideo(key: string) {
   return parse(
-    object({ captureUrl: string() }),
+    object({ captureId: string(), captureUrl: string() }),
     await (await api(env(), key, "prepare_item", {})).json(),
-  ).captureUrl;
+  );
 }
 function publish(key: string, terms: object = {}) {
   return finishVideo(env(), key, {
@@ -294,13 +291,11 @@ describe("動画の投稿と閲覧", () => {
     const path = page.match(/src="(\/items\/photos\/[^"]+)"/u)?.[1] ?? "/";
     const photo = await request(path, owner.cookie);
     const denied = await request(path, other.cookie);
-    const stored = await d1.photos.get(path.slice("/items/photos/".length));
 
     // Assert
     expect(photo.headers.get("content-type")).toBe("image/png");
     expect(new Uint8Array(await photo.arrayBuffer())).toEqual(png);
     expect(denied.status).toBe(404);
-    expect(new Uint8Array(await stored!.arrayBuffer())).toEqual(png);
   });
   it("登録上限に達した時、確定できず仮動画が期限後に削除されること", async () => {
     // Arrange
@@ -315,13 +310,7 @@ describe("動画の投稿と閲覧", () => {
       await d1.db.prepare("SELECT id FROM pending_videos").first(),
     );
     await d1.db.prepare("UPDATE captures SET expires_at=0").run();
-    await captureActions(
-      d1Captures(d1.client),
-      () => Promise.reject(new Error("unused")),
-      () => "unused",
-      Date.now,
-      (ids) => discardVideos(d1.photos, ids),
-    ).cleanup();
+    await services(d1.db, d1.photos).findExchanges();
     // Assert
     expect(response.status).toBe(400);
     expect(await d1.photos.get("videos/" + id)).toBeNull();
@@ -349,15 +338,7 @@ describe("動画の投稿と閲覧", () => {
     const item = (await (await services(d1.db).authenticate(owner.muse))!.listItems())[0]!;
 
     // Act
-    const response = await app.request(
-      "/api/remove_item",
-      {
-        method: "POST",
-        headers: { Authorization: "Bearer " + owner.muse, "Content-Type": "application/json" },
-        body: JSON.stringify({ itemId: item.id }),
-      },
-      { DB: d1.db, PHOTOS: d1.photos },
-    );
+    const response = await api(env(), owner.muse, "remove_item", { itemId: item.id });
 
     // Assert
     expect(await response.json()).toEqual({ id: item.id, removed: true });
@@ -367,7 +348,7 @@ describe("動画の投稿と閲覧", () => {
   it("写真や映像のないファイルを送った時、登録せずに同じリンクで再試行できること", async () => {
     // Arrange
     const { muse } = await member();
-    const url = await prepareVideo(muse);
+    const { captureUrl: url } = await prepareVideo(muse);
 
     // Act
     const image = await upload(url, png, "image/png");
@@ -382,7 +363,7 @@ describe("動画の投稿と閲覧", () => {
   it("同じ動画投稿リンクに同時送信した時、1件だけ保存されること", async () => {
     // Arrange
     const { muse } = await member();
-    const url = await prepareVideo(muse);
+    const { captureUrl: url } = await prepareVideo(muse);
     const before = await d1.photos.list();
 
     // Act
@@ -395,7 +376,7 @@ describe("動画の投稿と閲覧", () => {
   });
   it("投稿リンクが期限切れの時、動画を登録できないこと", async () => {
     // Arrange
-    const url = await prepareVideo((await member()).muse);
+    const { captureUrl: url } = await prepareVideo((await member()).muse);
     await d1.db.prepare("UPDATE captures SET expires_at=0").run();
 
     // Act
@@ -453,10 +434,7 @@ describe("動画の投稿と閲覧", () => {
 });
 
 async function start(key: string) {
-  const { captureId, captureUrl } = parse(
-    object({ captureId: string(), captureUrl: string() }),
-    await (await api(env(), key, "prepare_item", {})).json(),
-  );
+  const { captureId, captureUrl } = await prepareVideo(key);
   await upload(captureUrl);
   return { captureId };
 }

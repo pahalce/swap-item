@@ -11,15 +11,8 @@ export default defineConfig({
   },
   lint: {
     extends: [cloudflare],
-    // Oxlint reads env and ignorePatterns only from the root lint config.
+    // Oxlint reads env only from the root lint config.
     env: { ...cloudflare.env, worker: true },
-    ignorePatterns: [
-      ...cloudflare.ignorePatterns,
-      "dist/**",
-      ".cloudflare/**",
-      ".wrangler/**",
-      "migrations/**",
-    ],
     jsPlugins: [
       { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
       // Review checklist items (docs/review) that a linter can decide.
@@ -95,9 +88,6 @@ export default defineConfig({
         files: ["src/**/*.test.ts"],
         rules: {
           "review/no-user-text": "off",
-          "review/no-error-object": "off",
-          "no-restricted-globals": "off",
-          "no-restricted-properties": "off",
         },
       },
       {
