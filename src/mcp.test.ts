@@ -303,6 +303,23 @@ describe("自由探索と交換可能性", () => {
     expect(result).toEqual(rejected("見つかりません"));
   });
 
+  it("条件のない下書きで候補を探した時、先に条件を設定するよう案内すること", async () => {
+    // Arrange
+    const itemId = await register("a", { description: "文庫本", tags: ["文庫本"] });
+    await list("b", "時計", "文庫本");
+
+    // Act
+    const found = await call("a", "find_exchange_candidates", { itemId });
+    const empty = await call("b", "find_exchange_candidates", {
+      itemId: await register("b", { description: "靴", tags: ["靴"] }),
+    });
+
+    // Assert
+    const guidance = expect.stringMatching(/set_conditions.*register_interest/u);
+    expect(found).toMatchObject({ candidates: [{ match: { reason: guidance } }] });
+    expect(empty).toMatchObject({ candidates: [], hint: guidance });
+  });
+
   it("上限を超える引数を指定した時、項目名を含むエラーを返すこと", async () => {
     // Arrange
     const body = { keywords: ["本"], limit: 50 };

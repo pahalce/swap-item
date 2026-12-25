@@ -92,6 +92,35 @@ describe("登録案の確認", () => {
   );
 });
 
+describe("正規化すると長くなる語を含む登録案", () => {
+  // 「㍍」はNFKCで「メートル」になり、17字が上限の64字を超える。
+  const long = "㍍".repeat(17);
+  it.each([
+    {
+      name: "タグ",
+      input: { videoAnalysis: { ...draft.videoAnalysis, tags: [long] } },
+      error: "invalid_tags",
+    },
+    {
+      name: "交換条件",
+      input: { ...draft, alternatives: [[long]] },
+      error: "invalid_criteria",
+    },
+  ])(
+    "正規化後の $name が上限を超える時、本人に同意を求める前に拒否されること",
+    ({ input, error }) => {
+      // Arrange
+      const current = stages.確認済み;
+
+      // Act
+      const result = reviewDraft(current, input);
+
+      // Assert
+      expect(result).toEqual({ ok: false, error });
+    },
+  );
+});
+
 describe("同意した登録案の確定", () => {
   it("最新の登録案への同意で確定した時、その案と動画を登録対象として返すこと", () => {
     // Arrange

@@ -4,7 +4,7 @@ import { discardVideos, videoPath } from "./edge/video.ts";
 import { d1Discovery } from "./adapters/outbound/d1/discovery.ts";
 import { discoveryActions, swipeActions } from "./modules/discovery/application.ts";
 import { createDb } from "./adapters/outbound/d1/client.ts";
-import { browseItems, d1Items, canViewPhoto, canViewVideo } from "./adapters/outbound/d1/items.ts";
+import { browseItems, d1Items, canViewMedia } from "./adapters/outbound/d1/items.ts";
 import { latestReport, publishReports } from "./adapters/outbound/d1/reports.ts";
 import { d1Matching } from "./adapters/outbound/d1/matching.ts";
 import { d1Proposals } from "./adapters/outbound/d1/proposals.ts";
@@ -69,8 +69,8 @@ export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">)
         return null;
       }
       return {
-        canViewVideo: (id: string) => canViewVideo(db, owner, id, videoPath(id)),
-        canViewPhoto: (id: string, photo: string) => canViewPhoto(db, owner, id, photo),
+        canViewVideo: (id: string) => canViewMedia(db, owner, id, videoPath(id)),
+        canViewPhoto: (id: string, photo: string) => canViewMedia(db, owner, id, photo),
         report: () => latestReport(db, owner),
         mine: () => d1Items(db).inventory(owner),
         ...swipeActions(d1Discovery(db), owner, () => crypto.randomUUID(), Date.now),

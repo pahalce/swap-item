@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "cf dev",
     "build": "cf build",
-    "typecheck": "cf workers types && tsc && tsc -p web && tsc -p e2e",
+    "typecheck": "cf workers types && tsc && tsc -p scripts && tsc -p web && tsc -p e2e",
     "db:generate": "drizzle-kit generate",
     "lint": "vp lint",
     "test": "vp test",

@@ -71,6 +71,9 @@ export function itemActions(
       if (!removed) {
         return err(await unchanged(itemId));
       }
+      if (removed === "not_removed") {
+        return err("removal_failed");
+      }
       if (removed.photo) {
         await discardMedia(removed.photo);
       }

@@ -101,7 +101,7 @@ function normalizeCriteria(alternatives: ReadonlyArray<ReadonlyArray<string>>) {
 }
 
 // Normalizing can break a limit the raw input met (NFKC may lengthen a tag).
-function toTags(values: ReadonlyArray<string>): Result<Tags, "invalid_tags"> {
+export function toTags(values: ReadonlyArray<string>): Result<Tags, "invalid_tags"> {
   const parsed = safeParse(tags, normalize(values));
   return parsed.success ? ok(parsed.output) : err("invalid_tags");
 }

@@ -1,6 +1,6 @@
 import { finishVideo, api, postVideo, videoBytes } from "../tests/video.ts";
 import { parse, object, string } from "valibot";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
 import { services } from "./composition.ts";
 import app from "./index.ts";
@@ -417,6 +417,60 @@ describe("動画の投稿と閲覧", () => {
     expect(await playback.text()).toBe("ftyp");
     expect(unrelated.status).toBe(404);
     expect(after.status).toBe(404);
+  });
+  it("既存の非公開写真の品を受け取る提案がある時、辞退後は写真を閲覧できないこと", async () => {
+    // Arrange
+    const a = await member();
+    const b = await member();
+    const terms = { alternatives: [["本"]], searchable: false };
+    await publish(a.muse, terms);
+    await publish(b.muse, terms);
+    await services(d1.db).findExchanges();
+    const actions = await services(d1.db).authenticate(a.muse);
+    const [offer] = await actions!.listProposals();
+    const { id } = offer!.receive;
+    const path = "/items/photos/" + id;
+    await d1.photos.put(id, png, { httpMetadata: { contentType: "image/png" } });
+    await d1.db.prepare("UPDATE items SET photo=? WHERE id=?").bind(path, id).run();
+
+    // Act
+    const pending = await request(path, a.cookie);
+    await actions!.respond({ proposalId: offer!.id, decision: "decline" });
+    const declined = await request(path, a.cookie);
+    const own = await request(path, b.cookie);
+
+    // Assert
+    expect(pending.status).toBe(200);
+    expect(declined.status).toBe(404);
+    expect(own.status).toBe(200);
+  });
+  it("撮影リンクの到達確認をHEADで受けた時、リンクが使えることを返し撮影は続けられること", async () => {
+    // Arrange
+    const { captureUrl } = await prepareVideo((await member()).muse);
+
+    // Act
+    const probe = await app.request(captureUrl, { method: "HEAD" }, env());
+    const sent = await upload(captureUrl);
+
+    // Assert
+    expect(probe.status).toBe(200);
+    expect(sent.status).toBe(201);
+  });
+  it("動画を送った端末の接続が切れても、保存か後始末が終わるまで処理を続けること", async () => {
+    // Arrange
+    const { captureUrl } = await prepareVideo((await member()).muse);
+    const waitUntil = vi.fn<(work: Promise<unknown>) => void>();
+
+    // Act
+    await app.request(
+      captureUrl,
+      { method: "POST", headers: { "content-type": "image/png" }, body: png },
+      env(),
+      { waitUntil, passThroughOnException: () => {}, props: {} },
+    );
+
+    // Assert
+    expect(await waitUntil.mock.calls[0]?.[0]).toMatchObject({ status: 415 });
   });
   it("出品者が動画付きの品を削除した時、元動画も削除されること", async () => {
     // Arrange

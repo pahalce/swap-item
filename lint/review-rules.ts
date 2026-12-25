@@ -142,13 +142,12 @@ const noTypeAssertion = defineRule({
   },
 });
 
-export default definePlugin({
-  meta: { name: "review" },
-  rules: {
-    "no-async-domain": noAsyncDomain,
-    "no-user-text": noUserText,
-    "no-optional-nullable": noOptionalNullable,
-    "no-error-object": noErrorObject,
-    "no-type-assertion": noTypeAssertion,
-  },
-});
+export const rules = {
+  "no-async-domain": noAsyncDomain,
+  "no-user-text": noUserText,
+  "no-optional-nullable": noOptionalNullable,
+  "no-error-object": noErrorObject,
+  "no-type-assertion": noTypeAssertion,
+};
+
+export default definePlugin({ meta: { name: "review" }, rules });

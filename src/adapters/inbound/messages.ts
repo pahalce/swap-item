@@ -14,6 +14,8 @@ export const errorMessages = {
   item_limit_reached: `未交換の品は1人${maxActiveItems}件までです。`,
   item_not_found:
     "本人の未交換の品が見つかりません。list_itemsで品のIDを確認して指定してください。",
+  removal_failed:
+    "品を削除できませんでした。品は残っています。少し待ってからもう一度お試しください。",
   item_exchanged: "交換済みの品は変更も削除もできません。",
   capture_unavailable:
     "撮影リンクが無効か期限切れです。prepare_itemで新しい撮影リンクを発行してください。",
@@ -112,6 +114,11 @@ export function describeCandidates({
   candidates,
   hasMore,
 }: ReturnType<typeof exchangeCandidates>) {
+  // register_interest is refused while the user's own item has no conditions.
+  const add =
+    item.status === "draft"
+      ? "set_conditionsで本人の品の条件を設定した後、register_interestで交換候補に追加できます。"
+      : "register_interestで交換候補に追加できます。";
   return {
     item: { ...item, nextActions: nextActions(item.status) },
     candidates: candidates.map((candidate) => ({
@@ -124,14 +131,16 @@ export function describeCandidates({
             : `あなたを含む${candidate.match.participants}人の希望条件がつながります。`) +
           (candidate.match.matchesYourConditions
             ? "この品はあなたの条件にも合うため、自動探索で提案される見込みです。"
-            : "本人が希望すればregister_interestで交換候補に追加できます。"),
+            : "本人が希望すれば" + add),
       },
     })),
     hasMore,
     ...(candidates.length
       ? null
       : {
-          hint: "この品と交換が成立し得る公開中の品は見つかりませんでした。他の利用者の希望条件は日本語タグの完全一致で照合するため、この品のタグが相手の希望と表記違い（英語、カタカナと漢字など）だと一致しません。browse_itemsで他の品のタグを確認し、気に入った品があればregister_interestで交換候補に追加できます。",
+          hint:
+            "この品と交換が成立し得る公開中の品は見つかりませんでした。他の利用者の希望条件は日本語タグの完全一致で照合するため、この品のタグが相手の希望と表記違い（英語、カタカナと漢字など）だと一致しません。browse_itemsで他の品のタグを確認し、気に入った品があれば" +
+            add,
         }),
   };
 }

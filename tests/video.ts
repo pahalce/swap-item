@@ -16,6 +16,7 @@ export function postVideo(env: TestEnv, url: string, bytes = videoBytes, mime = 
       body: bytes,
     },
     { DB: env.DB, PHOTOS: testBucket(env.PHOTOS) },
+    { waitUntil: () => {}, passThroughOnException: () => {}, props: {} },
   );
 }
 
