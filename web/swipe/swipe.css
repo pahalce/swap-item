@@ -367,11 +367,19 @@ button[data-offer] {
 [data-more]:focus-visible {
   outline-color: #fff;
 }
+/* These fade on every frame of a drag. On their own layers they do not make the browser
+   paint the photo and the shadow of the card again each time. */
+[data-veil],
+[data-stamp],
+[data-fill] {
+  will-change: opacity;
+}
 /* Lower cards fade into the page, which separates their edges from the top card. */
 [data-veil] {
   position: absolute;
   inset: 0;
   opacity: 0;
+  border-radius: inherit;
   background: var(--paper);
   pointer-events: none;
 }

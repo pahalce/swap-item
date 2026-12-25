@@ -17,6 +17,8 @@ const target = (name: string, browser: "chromium" | "webkit", device: string) =>
 export default defineConfig({
   plugins: [storybookTest({ configDir: ".storybook" })],
   test: {
+    // WebKit draws without a GPU in CI, several times slower than a phone.
+    testTimeout: 30_000,
     browser: {
       enabled: true,
       headless: true,

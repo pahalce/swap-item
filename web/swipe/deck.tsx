@@ -47,8 +47,8 @@ const CardFace = memo(function CardFace({
         <button type="button" data-more aria-label={`${nameOf(item)}の詳細`}>
           <InfoIcon />
         </button>
-        <span data-veil aria-hidden="true" />
       </div>
+      <span data-veil aria-hidden="true" />
       <span data-stamp="like" aria-hidden="true">
         <SwapIcon />
         交換したい
