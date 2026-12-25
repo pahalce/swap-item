@@ -1,9 +1,9 @@
 import { array, boolean, object, optional, parse, safeParse, string, tuple } from "valibot";
-import { beforeEach } from "vite-plus/test";
+import { beforeEach, expect } from "vite-plus/test";
 
 import app from "../src/index.ts";
 import { setupTestD1 } from "./d1.ts";
-import { postVideo } from "./video.ts";
+import { api, postVideo } from "./video.ts";
 
 /**
  * 利用者a〜dを招待済みにしたD1と、MCPのツールを呼ぶ操作を用意する。
@@ -55,7 +55,7 @@ export function setupMcp() {
       throw new Error(JSON.stringify(data));
     }
     if (result.output.result.isError) {
-      return "error";
+      return { rejected: result.output.result.content[0].text };
     }
     return JSON.parse(result.output.result.content[0].text) as unknown;
   }
@@ -70,38 +70,36 @@ export function setupMcp() {
       await call(user, "get_capture_video", { captureId }),
     );
     await (await app.request(videoUrl, {}, { DB: d1.db, PHOTOS: d1.photos })).arrayBuffer();
-    const review = await call(user, "review_item", { captureId, ...input });
-    if (review === "error") {
-      return review;
-    }
-    const { confirmationId } = parse(object({ confirmationId: string() }), review);
+    const { confirmationId } = parse(
+      object({ confirmationId: string() }),
+      await call(user, "review_item", { captureId, ...input }),
+    );
     return call(user, "register_item", { captureId, confirmationId, confirmed: true });
   }
 
-  async function list(user: string, description: string, want: string) {
-    const { id } = parse(
-      object({ id: string() }),
-      await publish(user, {
-        videoAnalysis: { title: description, description, tags: [description] },
-      }),
-    );
-    await call(user, "set_conditions", { itemId: id, alternatives: [[want]] });
-    return id;
+  function list(user: string, description: string, want: string) {
+    return register(user, {
+      description,
+      tags: [description],
+      alternatives: [[want]],
+      searchable: true,
+    });
   }
   async function register(
     user: string,
     input: {
+      title?: string;
       description: string;
       tags: Array<string>;
       alternatives?: Array<Array<string>>;
       searchable?: boolean;
     },
   ) {
-    const { description, tags, ...terms } = input;
+    const { description, title = description, tags, ...terms } = input;
     return parse(
       object({ id: string() }),
       await publish(user, {
-        videoAnalysis: { title: description, description, tags },
+        videoAnalysis: { title, description, tags },
         ...terms,
       }),
     ).id;
@@ -113,7 +111,17 @@ export function setupMcp() {
     return call(user, "respond_to_proposal", { proposalId, decision });
   }
 
-  return { d1, rpc, call, publish, list, register, proposal, vote };
+  // HTTP APIで利用者aとして呼び、拒否の理由を確認する。
+  async function message(operation: string, input: object) {
+    const env = { DB: d1.db, PHOTOS: d1.photos };
+    const response = await api(env, "a".repeat(64), operation, input);
+    return { status: response.status, message: parse(string(), await response.json()) };
+  }
+
+  return { d1, rpc, call, message, publish, list, register, proposal, vote };
 }
 
+export const rejected = (reason: string): { rejected: unknown } => ({
+  rejected: expect.stringContaining(reason),
+});
 export const book = { title: "本", description: "文庫本", tags: ["本"] };

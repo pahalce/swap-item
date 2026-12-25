@@ -29,7 +29,7 @@ export const itemId = pipe(string(), minLength(1), brand("ItemId"));
 export const itemIdInput = pipe(string(), uuid(), brand("ItemId"));
 export type ItemId = InferOutput<typeof itemId>;
 
-const text = (max: number) => pipe(string(), minLength(1), maxLength(max), regex(/\S/));
+export const text = (max: number) => pipe(string(), minLength(1), maxLength(max), regex(/\S/));
 // What a client sends. Matching compares normalized values only, so these become
 // Tags and Criteria through toTags and toCriteria before they are stored or compared.
 export const tagsInput = pipe(array(text(64)), minLength(1), maxLength(20));
@@ -114,22 +114,15 @@ export function toCriteria(
 }
 
 export function searchText(description: string | null, values: Tags, title: string | null) {
-  return [title, description ?? "", ...values]
-    .filter(Boolean)
-    .join(" ")
-    .normalize("NFKC")
-    .toLowerCase();
+  return [title, description, ...values].filter(Boolean).join(" ").normalize("NFKC").toLowerCase();
 }
 
-// Decide what a registration creates. Conditions publish the item unless the
-// user opts out; publishing without conditions is not a state an item can be in.
+// Decide what a registration creates. Without conditions the item is a draft;
+// with them it stays private unless the user agreed to publish it.
 export function draftItem(
   { videoAnalysis, preference, alternatives, searchable }: InferOutput<typeof registerItem>,
   source: { id: ItemId; video: string },
-): Result<ActiveItem, "publish_requires_conditions" | "invalid_tags" | "invalid_criteria"> {
-  if (searchable !== undefined && !alternatives) {
-    return err("publish_requires_conditions");
-  }
+): Result<ActiveItem, "invalid_tags" | "invalid_criteria"> {
   const normalized = toTags(videoAnalysis.tags);
   if (!normalized.ok) {
     return normalized;
@@ -152,7 +145,7 @@ export function draftItem(
   }
   return ok({
     ...item,
-    status: searchable === false ? "private" : "listed",
+    status: searchable ? "listed" : "private",
     criteria: wanted.value,
   });
 }

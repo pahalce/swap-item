@@ -1,5 +1,5 @@
 import { streamVideo, uploadVideo } from "./edge/video.ts";
-import { photoStore, photoPath } from "./edge/photos.ts";
+import { photoPath } from "./edge/photos.ts";
 import { handleApi, handleMcp, specification } from "./adapters/inbound/tools.ts";
 import {
   guidePage,
@@ -29,9 +29,8 @@ const app = new Hono<{ Bindings: Env }>();
 app.get("/health", async (c) => {
   c.header("Cache-Control", "no-store");
   try {
-    if (await services(c.env.DB).healthy()) {
-      return c.json({ status: "ok", database: "ok" });
-    }
+    await services(c.env.DB).healthy();
+    return c.json({ status: "ok", database: "ok" });
   } catch (error) {
     console.error("D1 health check failed", error);
   }
@@ -187,7 +186,7 @@ app.get("/items/photos/:id", async (c) => {
   if (!pages || !(await pages.canViewPhoto(key, photoPath(key)))) {
     return c.body(null, 404);
   }
-  const photo = await photoStore(c.env.PHOTOS).get(key);
+  const photo = await c.env.PHOTOS.get(key);
   if (!photo) {
     return c.body(null, 404);
   }

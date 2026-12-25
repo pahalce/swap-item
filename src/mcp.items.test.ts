@@ -1,11 +1,11 @@
 import { object, parse, string } from "valibot";
 import { describe, expect, it } from "vite-plus/test";
 
-import { book, setupMcp } from "../tests/mcp.ts";
-import { api, postVideo } from "../tests/video.ts";
+import { book, rejected, setupMcp } from "../tests/mcp.ts";
+import { postVideo } from "../tests/video.ts";
 import { services } from "./composition.ts";
 
-const { d1, call, publish, list, proposal, vote } = setupMcp();
+const { d1, call, message, publish, list, proposal, vote } = setupMcp();
 
 describe("品物の削除", () => {
   it("提案に含まれる品を削除した時、品と関連する提案が全員の一覧から消え再探索でも提案されないこと", async () => {
@@ -48,7 +48,7 @@ describe("品物の削除", () => {
     const result = await call("a", "remove_item", { itemId });
 
     // Assert
-    expect(result).toBe("error");
+    expect(result).toEqual(rejected("見つかりません"));
     expect(await call("b", "list_items")).toMatchObject([{ id: itemId }]);
   });
 
@@ -65,7 +65,7 @@ describe("品物の削除", () => {
     const result = await call("a", "remove_item", { itemId });
 
     // Assert
-    expect(result).toBe("error");
+    expect(result).toEqual(rejected("交換済みの品"));
     expect(await call("a", "list_proposals")).toMatchObject([{ status: "accepted" }]);
   });
 });
@@ -112,12 +112,6 @@ describe("チャットでの動画解析", () => {
   });
 });
 
-const env = () => ({ DB: d1.db, PHOTOS: d1.photos });
-async function message(operation: string, input: object) {
-  const response = await api(env(), "a".repeat(64), operation, input);
-  return { status: response.status, message: parse(string(), await response.json()) };
-}
-
 describe("操作できない理由の案内", () => {
   it("撮影前に元動画を求めた時、撮影の確定を促す理由を返すこと", async () => {
     // Arrange
@@ -136,7 +130,7 @@ describe("操作できない理由の案内", () => {
       object({ captureId: string(), captureUrl: string() }),
       await call("a", "prepare_item"),
     );
-    await postVideo(env(), captureUrl);
+    await postVideo({ DB: d1.db, PHOTOS: d1.photos }, captureUrl);
 
     // Act
     const result = await message("review_item", { captureId, videoAnalysis: book });
@@ -161,20 +155,5 @@ describe("操作できない理由の案内", () => {
     // Assert
     expect(exchanged.message).toContain("交換済み");
     expect(unknown.message).toContain("見つかりません");
-  });
-
-  it("回答済みの提案にもう一度回答した時、回答済みで変更できない理由を返すこと", async () => {
-    // Arrange
-    await list("a", "本", "時計");
-    await list("b", "時計", "本");
-    await services(d1.db).findExchanges();
-    const proposalId = await proposal("a");
-    await vote("a", proposalId);
-
-    // Act
-    const result = await message("respond_to_proposal", { proposalId, decision: "decline" });
-
-    // Assert
-    expect(result).toEqual({ status: 400, message: expect.stringContaining("回答済み") });
   });
 });

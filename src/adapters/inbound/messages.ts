@@ -55,18 +55,13 @@ function nextActions(status: Item["status"]) {
   return [];
 }
 
-const itemStatus = (status: Item["status"]) => ({
-  status,
-  nextActions: nextActions(status),
-});
-
 export function describeItem(item: Item) {
   return {
     ...item,
     criteria: item.status === "draft" ? null : item.criteria,
     exchanged: item.status === "exchanged",
     searchable: item.status === "listed",
-    ...itemStatus(item.status),
+    nextActions: nextActions(item.status),
   };
 }
 
@@ -118,7 +113,7 @@ export function describeCandidates({
   hasMore,
 }: ReturnType<typeof exchangeCandidates>) {
   return {
-    item: { id: item.id, ...itemStatus(item.status) },
+    item: { ...item, nextActions: nextActions(item.status) },
     candidates: candidates.map((candidate) => ({
       ...candidate,
       match: {

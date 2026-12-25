@@ -77,16 +77,19 @@ describe("登録案の確認", () => {
     expect(result).toEqual({ ok: true, value: { ...input, searchable: false } });
   });
 
-  it("条件なしで公開を指定した案を出した時、公開には条件が必要として拒否されること", () => {
-    // Arrange
-    const input = { ...draft, searchable: true };
+  it.each([true, false])(
+    "条件なしで公開設定 %s を指定した案を出した時、公開には条件が必要として拒否されること",
+    (searchable) => {
+      // Arrange
+      const input = { ...draft, searchable };
 
-    // Act
-    const result = reviewDraft(stages.確認済み, input);
+      // Act
+      const result = reviewDraft(stages.確認済み, input);
 
-    // Assert
-    expect(result).toEqual({ ok: false, error: "publish_requires_conditions" });
-  });
+      // Assert
+      expect(result).toEqual({ ok: false, error: "publish_requires_conditions" });
+    },
+  );
 });
 
 describe("同意した登録案の確定", () => {

@@ -1,6 +1,6 @@
 export const videoPath = (id: string) => "/items/videos/" + id;
-const videoKey = (id: string) => "videos/" + id;
-const videoLimit = 80_000_000;
+export const videoKey = (id: string) => "videos/" + id;
+export const videoLimit = 80_000_000;
 
 const formats = new Set(["video/mp4", "video/quicktime", "video/webm"]);
 
@@ -95,14 +95,12 @@ export async function streamVideo(bucket: R2Bucket, id: string, range: string | 
   const match = range ? /^bytes=(\d*)-(\d*)$/u.exec(range) : null;
   const partial = Boolean(match && (match[1] || match[2]));
   if (match && partial) {
-    const invalid = () =>
-      new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + size } });
     start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
     if (match[1] && match[2]) {
       end = Math.min(end, Number(match[2]));
     }
     if (start > end) {
-      return invalid();
+      return new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + size } });
     }
   }
   const length = end - start + 1;

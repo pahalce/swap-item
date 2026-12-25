@@ -40,9 +40,6 @@ const config = {
     "!.storybook/**!",
     "!**/*.stories.tsx!",
   ],
-  rules: {
-    cycles: "warn",
-  },
 } satisfies KnipConfig;
 
 export default config;

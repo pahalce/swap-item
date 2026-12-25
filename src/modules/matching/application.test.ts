@@ -6,7 +6,7 @@ import { createSearch } from "./application.ts";
 import type { Position } from "./domain.ts";
 import type { MatchingRepository } from "./ports.ts";
 
-function fixture(count: number) {
+function fixture(count: number, { created } = { created: true }) {
   const items = parse(
     array(object({ ...listing.entries, pending: number() })),
     Array.from({ length: count }, (_, i) => ({
@@ -16,6 +16,7 @@ function fixture(count: number) {
       pending: 0,
       tags: ["本"],
       criteria: [["本"]],
+      interests: [],
     })),
   );
   const saved: Array<string> = [];
@@ -28,7 +29,7 @@ function fixture(count: number) {
     },
     propose: async (id) => {
       saved.push(id);
-      return true;
+      return created;
     },
   };
   return { repository, saved };
@@ -58,11 +59,7 @@ it("保存直前に候補が無効になった時、新規提案の上限まで�
 
 it("探索を一歩ずつ中断して再開した時、直接交換を先に全循環を一度ずつ扱うこと", async () => {
   // Arrange
-  const { repository, saved } = fixture(3);
-  repository.propose = async (id) => {
-    saved.push(id);
-    return false;
-  };
+  const { repository, saved } = fixture(3, { created: false });
   const search = createSearch(repository, hash, now, { steps: 1, attempts: 10, created: 10 });
 
   // Act
@@ -80,11 +77,7 @@ it("探索を一歩ずつ中断して再開した時、直接交換を先に全�
 
 it("40人全員の希望が一致して既知の候補しかない時、保存試行を40件で打ち切ること", async () => {
   // Arrange
-  const { repository, saved } = fixture(40);
-  repository.propose = async (id) => {
-    saved.push(id);
-    return false;
-  };
+  const { repository, saved } = fixture(40, { created: false });
 
   // Act
   await createSearch(repository, hash, now)();

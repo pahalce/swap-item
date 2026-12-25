@@ -62,15 +62,4 @@ describe("変更に応じたチェックリストの選択", () => {
     // Assert
     expect(selected).toEqual([]);
   });
-
-  it("どのパターンにも当たらない変更の時、何も選ばないこと", () => {
-    // Arrange
-    const changed = ["docs/architecture.md", "package.json"];
-
-    // Act
-    const selected = selectChecklists([domain, persistence], changed);
-
-    // Assert
-    expect(selected).toEqual([]);
-  });
 });

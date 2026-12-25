@@ -2,6 +2,7 @@ import {
   array,
   boolean,
   integer,
+  literal,
   maxLength,
   maxValue,
   minLength,
@@ -11,17 +12,24 @@ import {
   optional,
   picklist,
   pipe,
-  regex,
   strictObject,
-  string,
+  variant,
 } from "valibot";
 import type { InferOutput } from "valibot";
-import { itemId, itemIdInput, itemView, normalize, tags, tagsInput } from "../item/domain.ts";
-import type { Criteria, ItemId, Listing } from "../item/domain.ts";
+import {
+  itemId,
+  itemIdInput,
+  itemView,
+  listing,
+  normalize,
+  tags,
+  tagsInput,
+  text,
+} from "../item/domain.ts";
+import type { ItemId } from "../item/domain.ts";
 import { match, maxSize } from "../matching/domain.ts";
 
 const pageSize = optional(pipe(number(), integer(), minValue(1), maxValue(20)));
-const text = (size: number) => pipe(string(), minLength(1), maxLength(size), regex(/\S/));
 export const searchInput = strictObject({
   query: optional(text(200)),
   keywords: optional(pipe(array(text(64)), minLength(1), maxLength(10))),
@@ -42,19 +50,13 @@ export const candidatesInput = strictObject({
   limit: pageSize,
   excludeItemIds,
 });
-export const resultItem = object({
-  id: itemId,
+const summary = {
   title: itemView.entries.title,
   description: itemView.entries.description,
   tags,
-});
-export const interest = object({
-  itemId,
-  targetId: itemId,
-  title: itemView.entries.title,
-  description: itemView.entries.description,
-  tags,
-});
+};
+export const resultItem = object({ id: itemId, ...summary });
+export const interest = object({ itemId, targetId: itemId, ...summary });
 export type InterestInput = InferOutput<typeof interestInput>;
 
 // Swiping: `like` adds the target as an exchange candidate for the user's item,
@@ -135,14 +137,25 @@ export function browseTerms({ sort, limit, excludeItemIds }: InferOutput<typeof 
   return { sort: sort ?? "newest", limit: limit ?? 10, exclude: excludeItemIds ?? [] };
 }
 
-type Node = Pick<Listing, "id" | "owner" | "tags" | "criteria" | "interests">;
+const node = {
+  id: listing.entries.id,
+  owner: listing.entries.owner,
+  tags: listing.entries.tags,
+  interests: listing.entries.interests,
+};
 // The user's own unexchanged item. A draft has no conditions of its own yet.
-export type Mine = Pick<Node, "id" | "owner" | "tags" | "interests"> &
-  ({ status: "draft" } | { status: "private" | "listed"; criteria: Criteria });
-export type Candidate = Node &
-  Pick<InferOutput<typeof resultItem>, "title" | "description"> & {
-    status: "private" | "listed";
-  };
+export const mine = variant("status", [
+  object({ ...node, status: literal("draft") }),
+  object({ ...node, status: picklist(["private", "listed"]), criteria: listing.entries.criteria }),
+]);
+export type Mine = InferOutput<typeof mine>;
+export const candidate = object({
+  ...node,
+  ...summary,
+  status: picklist(["private", "listed"]),
+  criteria: listing.entries.criteria,
+});
+export type Candidate = InferOutput<typeof candidate>;
 
 const deckSize = 20;
 
@@ -153,19 +166,13 @@ const deckSize = 20;
 // cycle is found. Conditions of other users are never returned.
 function participantsByItem(mine: Mine, listings: ReadonlyArray<Candidate>, largest: number) {
   const reached = new Map<ItemId, number>();
-  let frontier: Array<{ item: Pick<Node, "id" | "tags">; owners: Array<Listing["owner"]> }> = [
-    { item: mine, owners: [mine.owner] },
-  ];
+  let frontier: Array<{ item: Pick<Candidate, "id" | "tags">; owners: Array<Candidate["owner"]> }> =
+    [{ item: mine, owners: [mine.owner] }];
   for (let participants = 2; participants <= largest && frontier.length; participants++) {
     const next: typeof frontier = [];
     for (const { item, owners } of frontier) {
       for (const other of listings) {
-        if (
-          other.id === mine.id ||
-          reached.has(other.id) ||
-          owners.includes(other.owner) ||
-          !match(other, item)
-        ) {
+        if (reached.has(other.id) || owners.includes(other.owner) || !match(other, item)) {
           continue;
         }
         reached.set(other.id, participants);
