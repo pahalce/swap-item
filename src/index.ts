@@ -154,7 +154,8 @@ app.on("POST", paths, async (c) => {
   setCookie(c, cookieName, token, {
     path: "/items",
     httpOnly: true,
-    sameSite: "Strict",
+    // Item links opened from a chat are cross-site; Strict would ask for the key every time.
+    sameSite: "Lax",
     secure: c.req.url.startsWith("https:"),
     maxAge: sessionSeconds,
   });
