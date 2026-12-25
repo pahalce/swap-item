@@ -79,7 +79,7 @@ function reduce(state: State, action: Action): State {
         entries: state.entries
           .with(state.index - 1, { ...entry, decision: null, choice: 0 })
           // The card may also be waiting further down because it could not be sent.
-          .filter(({ key, card }) => key === entry.key || card.id !== entry.card.id),
+          .filter(({ card }, at) => at < state.index || card.id !== entry.card.id),
         index: state.index - 1,
         likes: state.likes.filter(({ id }) => id !== entry.card.id),
       };

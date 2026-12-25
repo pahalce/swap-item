@@ -468,7 +468,7 @@ export const swipeDeck = definePrimitive({
             const vx = canceled ? 0 : speedX.velocity(end.timeStamp);
             const vy = canceled ? 0 : speedY.velocity(end.timeStamp);
             const decision =
-              canceled || !moved ? null : decisionAt(body.x.get(), { vx, vy }, size.width);
+              canceled || !moved ? null : decisionAt(body.x.get(), { vx, vy }, size.width, armed);
             const felt = armed;
             if (decision && decide(decision, "swipe", end, { vx, vy })) {
               // A flick is released before it reaches the threshold.
@@ -505,6 +505,7 @@ export const swipeDeck = definePrimitive({
         const target = event.target;
         if (
           holding ||
+          context.element("root")?.hasAttribute("inert") ||
           event.defaultPrevented ||
           event.altKey ||
           event.shiftKey ||

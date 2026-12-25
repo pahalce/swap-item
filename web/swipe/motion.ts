@@ -35,12 +35,19 @@ export function decisionAt(
   x: number,
   { vx, vy }: { vx: number; vy: number },
   width: number,
+  // The choice the card is showing. Letting go keeps that promise.
+  shown: Decision | null = null,
 ): Decision | null {
   const landing = x + projectDistance(vx, glide);
   const thrownBack = vx * x < 0 && Math.abs(vx) > returning;
   const reached = Math.abs(x) >= thresholdFor(width);
+  if (thrownBack) {
+    return null;
+  }
+  if (shown) {
+    return shown;
+  }
   if (
-    thrownBack ||
     Math.sign(landing) !== Math.sign(x) ||
     Math.abs(landing) < thresholdFor(width) ||
     (!reached && Math.abs(vy) > Math.abs(vx))

@@ -189,6 +189,21 @@ export const 思い直す: Story = {
   },
 };
 
+export const 表示どおりに決まる: Story = {
+  name: "「交換したい」が出たまま少し戻して離した時、表示のとおり候補に入ること",
+  play: async ({ canvas }) => {
+    const held = await hold(130);
+    await held.moveTo(110);
+    await expect(held.el.closest("[data-armed]")).toHaveAttribute("data-armed", "like");
+    held.rest();
+
+    held.up();
+
+    await expectTop("双眼鏡");
+    await expect(canvas.getByRole("button", { name: "交換候補 1件" })).toBeVisible();
+  },
+};
+
 export const 途中でつかむ: Story = {
   name: "戻る途中のカードをつかんだ時、その場から続けて動かせること",
   play: async () => {
@@ -366,6 +381,40 @@ export const 出し直しの取り消し: Story = {
         ({ textContent }) => textContent === "フィルムカメラ",
       ),
     ).toHaveLength(1);
+  },
+};
+
+function failsOnce() {
+  let failed = false;
+  return async () => {
+    if (!failed) {
+      failed = true;
+      throw new RequestError("offline");
+    }
+    return null;
+  };
+}
+export const 出し直したカードを戻す: Story = {
+  name: "もう一度出たカードを選んでから戻した時、そのカードが手元に戻り操作できること",
+  args: {
+    client: fakeClient({ decide: fn(failsOnce()) }),
+  },
+  play: async ({ canvas }) => {
+    await throwCard(160);
+    await screen.findByText("送れませんでした。このカードはもう一度出てきます");
+    for (const next of ["ステンレスケトル", "アコースティックギター", "フィルムカメラ"]) {
+      await throwCard(-160);
+      await expectTop(next);
+    }
+    await throwCard(160);
+    await canvas.findByRole("heading", { name: "全部見ました" });
+
+    await userEvent.click(canvas.getByRole("button", { name: "ひとつ戻す" }));
+
+    await expectTop("フィルムカメラ");
+    await waitFor(() => expect(Math.abs(shiftOf(topCard()))).toBeLessThan(0.5));
+    await throwCard(-160);
+    await canvas.findByRole("heading", { name: "全部見ました" });
   },
 };
 
