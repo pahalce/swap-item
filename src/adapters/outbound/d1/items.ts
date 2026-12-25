@@ -191,7 +191,10 @@ export function d1Items(db: Database): ItemRepository {
           console.error("Item removal failed", error);
           return null;
         });
-      return batch?.at(-1)?.meta.changes === 1
+      if (!batch) {
+        return "not_removed";
+      }
+      return batch.at(-1)?.meta.changes === 1
         ? { photo: current.photo, video: current.video }
         : null;
     },
@@ -227,23 +230,15 @@ export async function browseItems(db: Database, query: string, offset: number, l
   return parse(array(object({ ...itemView.entries, tags })), rows);
 }
 
-export async function canViewPhoto(db: Database, owner: OwnerId, id: string, photo: string) {
+// `path` is the item's own video or photo. The recipient may view it while the
+// proposal is open or once it is accepted, not after it was declined or cancelled.
+export async function canViewMedia(db: Database, owner: OwnerId, id: string, path: string) {
   const row = await db.$client
-    .prepare(`SELECT 1 FROM items i WHERE i.id=? AND i.photo=? AND
-    (i.owner=? OR (${published("i")})
-    OR EXISTS (SELECT 1 FROM participants WHERE owner=? AND receive=i.id)) LIMIT 1`)
-    .bind(id, photo, owner, owner)
-    .first();
-  return row !== null;
-}
-
-export async function canViewVideo(db: Database, owner: OwnerId, id: string, path: string) {
-  const row = await db.$client
-    .prepare(`SELECT 1 FROM items i WHERE i.id=? AND i.video=? AND
+    .prepare(`SELECT 1 FROM items i WHERE i.id=? AND (i.video=? OR i.photo=?) AND
     (i.owner=? OR (${published("i")})
     OR EXISTS (SELECT 1 FROM participants t JOIN proposals p ON p.id=t.proposal
       WHERE t.owner=? AND t.receive=i.id AND p.status IN ('pending','accepted'))) LIMIT 1`)
-    .bind(id, path, owner, owner)
+    .bind(id, path, path, owner, owner)
     .first();
   return row !== null;
 }

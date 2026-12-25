@@ -268,7 +268,7 @@ function preview(blob){
  video.controls=true;
  video.src=URL.createObjectURL(blob);
  el("send").hidden=!blob.size||blob.size>${videoLimit};
- message(el("send").hidden?"動画が長すぎます。短く撮り直してください。":"");
+ message(!blob.size?"動画を記録できませんでした。もう一度撮り直してください。":el("send").hidden?"動画が長すぎます。短く撮り直してください。":"");
 }
 function nativeCamera(){
  release();

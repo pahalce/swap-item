@@ -1,6 +1,6 @@
 import type { InferOutput } from "valibot";
 import { literal, object, picklist, variant } from "valibot";
-import { itemId, registerItem } from "../item/domain.ts";
+import { itemId, registerItem, toCriteria, toTags } from "../item/domain.ts";
 import type { ItemId } from "../item/domain.ts";
 import { digest, err, ok } from "../shared/domain.ts";
 import type { Digest, Result } from "../shared/domain.ts";
@@ -54,7 +54,12 @@ export function reviewDraft(
   input: Draft,
 ): Result<
   Draft,
-  "capture_unavailable" | "video_missing" | "video_not_viewed" | "publish_requires_conditions"
+  | "capture_unavailable"
+  | "video_missing"
+  | "video_not_viewed"
+  | "publish_requires_conditions"
+  | "invalid_tags"
+  | "invalid_criteria"
 > {
   if (!current) {
     return err("capture_unavailable");
@@ -65,10 +70,16 @@ export function reviewDraft(
   if (current.stage === "uploaded") {
     return err("video_not_viewed");
   }
+  // Check the normalized limits now, not after the user has agreed to the draft.
+  const tags = toTags(input.videoAnalysis.tags);
+  if (!tags.ok) {
+    return tags;
+  }
   if (!input.alternatives) {
     return input.searchable === undefined ? ok(input) : err("publish_requires_conditions");
   }
-  return ok({ ...input, searchable: input.searchable ?? false });
+  const wanted = toCriteria(input.alternatives);
+  return wanted.ok ? ok({ ...input, searchable: input.searchable ?? false }) : wanted;
 }
 
 // A newer review replaces the approval, so consent to an older draft registers nothing.

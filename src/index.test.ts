@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { setupTestD1 } from "../tests/d1.ts";
+import { services } from "./composition.ts";
 import app from "./index.ts";
 
 const d1 = setupTestD1();
@@ -29,6 +30,28 @@ describe("GET /health", () => {
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ status: "unavailable", database: "error" });
   });
+});
+
+describe("鍵を使う応答のキャッシュ", () => {
+  it.each(["/api/list_items", "/api/unknown", "/mcp"])(
+    "%s を有効な鍵で呼んだ時、応答の保存を禁止すること",
+    async (path) => {
+      // Arrange
+      const { muse } = await services(d1.db).onboarding.signUp();
+      const init = {
+        method: "POST",
+        headers: { Authorization: "Bearer " + muse, "Content-Type": "application/json" },
+        body: "{}",
+      };
+
+      // Act
+      const response = await app.request(path, init, { DB: d1.db });
+
+      // Assert
+      expect(response.status).not.toBe(401);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+    },
+  );
 });
 
 describe("ステートレスMCPの未対応メソッド", () => {

@@ -118,12 +118,16 @@ app.on(["GET", "POST"], "/capture/:token", async (c) => {
       return c.text("このリンクは使えません。チャットでもう一度リンクをもらってください。", 410);
     }
     const error = "撮影済みです。チャットに戻って「撮影したよ」と送ってください。";
-    return c.req.method === "GET" ? c.text(error, 410) : c.json({ error }, 410);
+    return c.req.method === "POST" ? c.json({ error }, 410) : c.text(error, 410);
   }
-  if (c.req.method === "GET") {
+  // Hono also routes HEAD here, which link previews use.
+  if (c.req.method !== "POST") {
     return c.html(capturePage(nonce));
   }
-  return uploadVideo(c.env.PHOTOS, c.req.raw, upload.value.attach);
+  // Finish even if the sender disconnects, so a rejected video is always deleted.
+  const uploaded = uploadVideo(c.env.PHOTOS, c.req.raw, upload.value.attach);
+  c.executionCtx.waitUntil(uploaded);
+  return uploaded;
 });
 
 const paths = ["/items", "/items/mine", "/items/swipe", "/items/watch/:id"];
@@ -325,7 +329,12 @@ app.on("POST", ["/mcp/:invite?", "/api/:operation"], async (c) => {
   }
   const actions = { ...authenticated, origin: new URL(c.req.url).origin };
   const operation = c.req.param("operation");
-  return operation ? handleApi(operation, c.req.raw, actions) : handleMcp(c.req.raw, actions);
+  // Headers set on `c` are not added to a Response built elsewhere.
+  const response = await (operation
+    ? handleApi(operation, c.req.raw, actions)
+    : handleMcp(c.req.raw, actions));
+  response.headers.set("Cache-Control", "no-store");
+  return response;
 });
 
 export default Object.assign(app, {

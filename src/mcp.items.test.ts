@@ -1,11 +1,15 @@
 import { object, parse, string } from "valibot";
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { book, rejected, setupMcp } from "../tests/mcp.ts";
 import { postVideo } from "../tests/video.ts";
 import { services } from "./composition.ts";
 
 const { d1, call, message, publish, list, proposal, vote } = setupMcp();
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("品物の削除", () => {
   it("提案に含まれる品を削除した時、品と関連する提案が全員の一覧から消え再探索でも提案されないこと", async () => {
@@ -67,6 +71,30 @@ describe("品物の削除", () => {
     // Assert
     expect(result).toEqual(rejected("交換済みの品"));
     expect(await call("a", "list_proposals")).toMatchObject([{ status: "accepted" }]);
+  });
+});
+
+describe("品物の削除の競合", () => {
+  it("削除の直前に新しい提案が作られた時、品が残っていて再試行できると案内すること", async () => {
+    // Arrange
+    const itemId = await list("a", "本", "時計");
+    await list("b", "時計", "本");
+    const batch = d1.db.batch.bind(d1.db);
+    vi.spyOn(d1.db, "batch").mockImplementationOnce(async (statements) => {
+      await services(d1.db).findExchanges();
+      return batch(statements);
+    });
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+
+    // Act
+    const conflicted = await call("a", "remove_item", { itemId });
+    const remaining = await call("a", "list_items");
+    const retried = await call("a", "remove_item", { itemId });
+
+    // Assert
+    expect(conflicted).toEqual(rejected("品は残っています"));
+    expect(remaining).toMatchObject([{ id: itemId }]);
+    expect(retried).toEqual({ id: itemId, removed: true });
   });
 });
 

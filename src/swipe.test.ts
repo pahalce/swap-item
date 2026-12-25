@@ -81,7 +81,7 @@ describe("スワイプ画面", () => {
     );
 
     // Assert
-    expect(await page?.text()).toContain("ログイン");
+    expect(await page?.text()).toContain('name="key"');
     expect(deck?.status).toBe(401);
   });
   it("渡す品を選んだままログインし直した時、同じ品の画面へ戻ること", async () => {

@@ -23,6 +23,7 @@ const config = {
     "unresolved",
     "exports",
     "types",
+    "subpaths",
     "enumMembers",
     "namespaceMembers",
     "duplicates",

@@ -22,9 +22,11 @@ export type ItemRepository = {
   // For each alternative, whether another owner's published, unexchanged item has all its tags.
   offered: (owner: OwnerId, criteria: Criteria) => Promise<Array<boolean>>;
   // Deletes the owner's unexchanged item, every proposal it appears in and its interests,
-  // atomically. Returns the removed item's media references, or null if nothing was removed.
+  // atomically. Returns the removed item's media references, or null when the
+  // item is not the owner's or is already exchanged. "not_removed" means the store failed
+  // or a new proposal got in the way: the item is untouched and the call can be repeated.
   remove: (
     owner: OwnerId,
     id: ItemId,
-  ) => Promise<{ photo: string | null; video: string | null } | null>;
+  ) => Promise<{ photo: string | null; video: string | null } | "not_removed" | null>;
 };
