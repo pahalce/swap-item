@@ -204,7 +204,7 @@ test("カードを上下に動かしても、ページが動いたり更新さ�
 
   expect(scrolled).toEqual([0, 0]);
   const { width, content } = await page.evaluate(() => ({
-    width: document.documentElement.clientWidth,
+    width: document.body.getBoundingClientRect().width,
     content: document.documentElement.scrollWidth,
   }));
   expect(content).toBe(width);

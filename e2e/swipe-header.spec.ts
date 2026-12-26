@@ -2,7 +2,7 @@ import { matchesAndLikes, test } from "./world.ts";
 
 for (const width of [320, 360, 375, 390]) {
   test.describe(`幅${width}pxのスマホ`, () => {
-    test.use({ viewport: { width, height: 667 } });
+    test.use({ viewport: { width, height: 667 }, isMobile: true });
 
     for (const { condition, counts } of [
       { condition: "未決のマッチが1件ある", counts: { unanswered: 1, likes: 0 } },

@@ -8,7 +8,7 @@ test.skip(
   ({ browserName }) => browserName !== "chromium",
   "標準の文字サイズはChromiumだけで変えられる",
 );
-test.use({ viewport: narrowPhone, launchOptions: { args: [doubledText] } });
+test.use({ viewport: narrowPhone, isMobile: true, launchOptions: { args: [doubledText] } });
 
 const fontSizeOf = (text: Locator) =>
   text.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
