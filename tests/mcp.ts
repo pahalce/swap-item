@@ -3,34 +3,35 @@ import { beforeEach, expect } from "vite-plus/test";
 
 import app from "../src/index.ts";
 import { setupTestD1 } from "./d1.ts";
+import { origin } from "./google.ts";
+import { setupMembers } from "./members.ts";
 import { api, postVideo } from "./video.ts";
 
 /**
- * 利用者a〜dを招待済みにしたD1と、MCPのツールを呼ぶ操作を用意する。
+ * 利用者をa〜dのような名前で呼び分け、MCPのツールを呼ぶ操作を用意する。
+ * 各利用者は最初に使った時に、GoogleでログインしてAIをつなぐ。
  * テストファイルは並列に動くため、機能ごとにファイルを分けるとテスト全体が速く終わる。
  */
 export function setupMcp() {
   const d1 = setupTestD1();
-  beforeEach(async () => {
-    const invite = d1.db.prepare("INSERT INTO invitations VALUES (?,?)");
-    await d1.db.batch(
-      await Promise.all(
-        ["a", "b", "c", "d"].map(async (user) => {
-          const key = new TextEncoder().encode(user.repeat(64));
-          const hash = await crypto.subtle.digest("SHA-256", key);
-          return invite.bind(new Uint8Array(hash).toHex(), user);
-        }),
-      ),
-    );
+  const { member } = setupMembers(d1);
+  const tokens = new Map<string, Promise<string>>();
+  beforeEach(() => {
+    tokens.clear();
   });
+  function tokenOf(user: string) {
+    const token = tokens.get(user) ?? member(user).then((connected) => connected.token);
+    tokens.set(user, token);
+    return token;
+  }
 
-  function rpc(user: string, method: string, params: unknown) {
+  async function rpc(user: string, method: string, params: unknown) {
     return app.request(
-      "/mcp",
+      origin + "/mcp",
       {
         method: "POST",
         headers: {
-          Authorization: "Bearer " + user.repeat(64),
+          Authorization: "Bearer " + (await tokenOf(user)),
           "Content-Type": "application/json",
           Accept: "application/json, text/event-stream",
         },
@@ -114,7 +115,7 @@ export function setupMcp() {
   // HTTP APIで利用者aとして呼び、拒否の理由を確認する。
   async function message(operation: string, input: object) {
     const env = { DB: d1.db, PHOTOS: d1.photos };
-    const response = await api(env, "a".repeat(64), operation, input);
+    const response = await api(env, await tokenOf("a"), operation, input);
     return { status: response.status, message: parse(string(), await response.json()) };
   }
 

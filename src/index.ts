@@ -1,12 +1,7 @@
 import { streamVideo, uploadVideo } from "./edge/video.ts";
 import { photoPath } from "./edge/photos.ts";
 import { handleApi, handleMcp, specification } from "./adapters/inbound/tools.ts";
-import {
-  guidePage,
-  keysPage,
-  unavailablePage,
-  welcomePage,
-} from "./adapters/inbound/onboarding.ts";
+import { guidePage } from "./adapters/inbound/guide.ts";
 import {
   watchPage,
   capturePage,
@@ -23,10 +18,9 @@ import { safeParse } from "valibot";
 import { services } from "./composition.ts";
 import { loginPage } from "./adapters/inbound/account.ts";
 import { auth } from "./edge/auth.ts";
-import { googleClient } from "./edge/google.ts";
 import { challenge, oauth, tokenOwner } from "./edge/oauth.ts";
 import { protect, sameOrigin } from "./edge/guard.ts";
-import { keepKeySession, viewer } from "./edge/session.ts";
+import { viewer } from "./edge/session.ts";
 import type { Context } from "hono";
 import { Hono } from "hono";
 
@@ -47,42 +41,13 @@ app.route("/", auth);
 app.route("/", oauth);
 
 app.get("/", (c) => c.redirect("/guide"));
-app.get("/guide", (c) => {
+app.get("/guide", async (c) => {
   const nonce = crypto.randomUUID();
-  protect(c, nonce);
-  return c.html(guidePage(new URL(c.req.url).origin, nonce));
+  protect(c, nonce, true);
+  const pages = await pagesOf(c);
+  const reader = pages && { unanswered: await pages.proposals.unanswered() };
+  return c.html(guidePage(new URL(c.req.url).origin, nonce, reader));
 });
-// /start only issues keys via the guide's form. A shared or typed link lands on the guide.
-app.get("/start", (c) => c.redirect("/guide"));
-app.post("/start", async (c) => {
-  const nonce = crypto.randomUUID();
-  protect(c, nonce);
-  if (!sameOrigin(c)) {
-    return c.body(null, 403);
-  }
-  const keys = await services(c.env.DB).onboarding.signUp();
-  return c.html(keysPage(new URL(c.req.url).origin, keys, nonce));
-});
-app.get("/welcome/:code", async (c) => {
-  protect(c);
-  if (await services(c.env.DB).onboarding.pending(c.req.param("code"))) {
-    return c.html(welcomePage());
-  }
-  return c.html(unavailablePage(), 404);
-});
-app.post("/welcome/:code", async (c) => {
-  const nonce = crypto.randomUUID();
-  protect(c, nonce);
-  if (!sameOrigin(c)) {
-    return c.body(null, 403);
-  }
-  const keys = await services(c.env.DB).onboarding.redeem(c.req.param("code"));
-  if (!keys) {
-    return c.html(unavailablePage(), 410);
-  }
-  return c.html(keysPage(new URL(c.req.url).origin, keys, nonce));
-});
-
 app.get("/analysis-video/:token", async (c) => {
   const video = await services(c.env.DB).analysisVideo(c.req.param("token"));
   if (!video) {
@@ -133,7 +98,6 @@ function loginReturn(c: Context) {
   const item = c.req.path === "/items/swipe" ? c.req.query("item") : undefined;
   return item ? `${c.req.path}?${new URLSearchParams({ item })}` : c.req.path;
 }
-const usesGoogle = (c: Context<{ Bindings: Env }>) => googleClient(c.env) !== null;
 async function pagesOf(c: Context<{ Bindings: Env }>) {
   const owner = await viewer(c);
   return owner && services(c.env.DB).itemPages(owner);
@@ -144,19 +108,6 @@ app.use("/items/*", async (c: Context, next) => {
     return c.body(null, 403);
   }
   await next();
-});
-
-app.on("POST", paths, async (c) => {
-  const { key } = await c.req.parseBody();
-  const value = typeof key === "string" ? key.trim() : "";
-  const prefix = new URL(c.req.url).origin + "/mcp/";
-  const secret = value.startsWith(prefix) ? value.slice(prefix.length) : value;
-  const token = /^[a-f0-9]{64}$/u.test(secret) ? await services(c.env.DB).login(secret) : null;
-  if (!token) {
-    return c.html(loginPage(loginReturn(c), { google: usesGoogle(c), notice: "key" }), 401);
-  }
-  keepKeySession(c, token);
-  return c.redirect(loginReturn(c), 303);
 });
 
 app.get("/items/report", async (c) => {
@@ -254,7 +205,7 @@ app.post("/items/proposals/:proposal/answer", async (c) => {
 app.on("GET", paths, async (c) => {
   const pages = await pagesOf(c);
   if (!pages) {
-    return c.html(loginPage(loginReturn(c), { google: usesGoogle(c) }));
+    return c.html(loginPage(loginReturn(c)));
   }
   const unanswered = await pages.proposals.unanswered();
   if (c.req.path.startsWith("/items/proposals")) {
@@ -296,21 +247,16 @@ app.on("GET", paths, async (c) => {
   return c.html(catalogPage(rows, { query, offset, limit }, unanswered));
 });
 
-// Tell MCP clients and agents whether the key is missing or wrong, and where to get one.
+// Tell MCP clients and agents why they are refused and how the person can connect them.
 function unauthorized(c: Context<{ Bindings: Env }>, missing: boolean) {
   const guide = new URL("/guide", c.req.url).href;
-  const message = usesGoogle(c)
-    ? `Googleアカウントでの接続が必要です。AIの設定でMCPサーバーのURLに ${new URL("/mcp", c.req.url).href} を指定し、認証にOAuthを選んで接続し直してください。手順: ${guide}`
-    : missing
-      ? `鍵が指定されていません。AuthorizationヘッダーにBearerトークンを指定するか、ChatGPT用の接続URLを使ってください。鍵の発行と設定手順: ${guide}`
-      : `鍵が無効です。鍵の発行時に表示された値をそのまま設定しているか確認してください。鍵を失った場合は利用者IDを添えて運営に連絡してください。手順: ${guide}`;
+  const reason = missing ? "まだ接続されていません。" : "接続の期限が切れたか、解除されています。";
+  const message = `${reason}AIの設定でMCPサーバーのURLに ${new URL("/mcp", c.req.url).href} を指定し、認証にOAuthを選んで接続してください。手順: ${guide}`;
   c.header(
     "WWW-Authenticate",
-    [
-      'Bearer realm="swap-item"',
-      ...(missing ? [] : ['error="invalid_token"']),
-      ...(usesGoogle(c) ? [challenge(c)] : []),
-    ].join(", "),
+    ['Bearer realm="swap-item"', ...(missing ? [] : ['error="invalid_token"']), challenge(c)].join(
+      ", ",
+    ),
   );
   if (c.req.param("operation")) {
     return c.json({ error: message, guide }, 401);
@@ -321,34 +267,25 @@ function unauthorized(c: Context<{ Bindings: Env }>, missing: boolean) {
   );
 }
 
-// A key is 64 hex digits; tokens from signing in with Google are not.
-async function connectionOwner(c: Context<{ Bindings: Env }>, token: string) {
-  if (/^[a-f0-9]{64}$/u.test(token)) {
-    return services(c.env.DB).keyOwner(token);
-  }
-  return usesGoogle(c) ? tokenOwner(c, token) : null;
-}
-
 app.get("/openapi.json", (c) => c.json(specification(new URL(c.req.url).origin)));
-app.on(["GET", "DELETE"], "/mcp/:invite?", (c) => {
+app.on(["GET", "DELETE"], "/mcp", (c) => {
   // Clients may look for the sign-in instructions with a GET.
-  if (usesGoogle(c) && !c.req.header("Authorization") && !c.req.param("invite")) {
+  if (!c.req.header("Authorization")) {
     return unauthorized(c, true);
   }
   c.header("Allow", "POST");
   c.header("Cache-Control", "no-store");
   return c.body(null, 405);
 });
-app.on("POST", ["/mcp/:invite?", "/api/:operation"], async (c) => {
+app.on("POST", ["/mcp", "/api/:operation"], async (c) => {
   c.header("Cache-Control", "no-store");
   if (!sameOrigin(c)) {
     return c.body(null, 403);
   }
-  const token =
-    c.req.header("Authorization")?.match(/^Bearer (\S+)$/iu)?.[1] ?? c.req.param("invite");
-  const owner = token ? await connectionOwner(c, token) : null;
+  const token = c.req.header("Authorization")?.match(/^Bearer (\S+)$/iu)?.[1];
+  const owner = token ? await tokenOwner(c, token) : null;
   if (!owner) {
-    return unauthorized(c, !c.req.header("Authorization") && !c.req.param("invite"));
+    return unauthorized(c, !c.req.header("Authorization"));
   }
   const actions = {
     ...services(c.env.DB, c.env.PHOTOS).agent(owner),

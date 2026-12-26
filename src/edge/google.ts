@@ -7,7 +7,7 @@ import {
   validateApplicationLevelSignature,
   validateAuthResponse,
 } from "oauth4webapi";
-import { nullish, object, parse, safeParse, string } from "valibot";
+import { nullish, object, parse, string } from "valibot";
 import type { Identity, Login } from "../modules/account/domain.ts";
 
 const google = {
@@ -18,12 +18,10 @@ const google = {
 };
 export const callbackPath = "/login/callback";
 
-const settings = object({ GOOGLE_CLIENT_ID: string(), GOOGLE_CLIENT_SECRET: string() });
 type GoogleClient = { id: string; secret: string };
-// Null until the deployment has its Google client (docs/deployment.md).
-export function googleClient(env: object): GoogleClient | null {
-  const { success, output } = safeParse(settings, env);
-  return success ? { id: output.GOOGLE_CLIENT_ID, secret: output.GOOGLE_CLIENT_SECRET } : null;
+// Created per environment (docs/deployment.md).
+export function googleClient(env: Env): GoogleClient {
+  return { id: env.GOOGLE_CLIENT_ID, secret: env.GOOGLE_CLIENT_SECRET };
 }
 
 type Attempt = Pick<Login, "nonce" | "verifier"> & { state: string };

@@ -5,3 +5,7 @@ export function createDb(binding: D1Database) {
 }
 
 export type Database = ReturnType<typeof createDb>;
+
+export async function healthy(db: Database) {
+  await db.$client.prepare("SELECT 1").run();
+}

@@ -59,13 +59,13 @@ gh release create v0.1.0 --target main --generate-notes
 
 ## AIの接続先
 
-AIに設定するMCPサーバーのURLは、環境ごとに `https://<ホスト>/mcp` で固定。追加の設定は要らず、Googleログインを設定すると使えるようになる。
+AIに設定するMCPサーバーのURLは、環境ごとに `https://<ホスト>/mcp` で固定。追加の設定は要らない。
 
 ChatGPTやMuseから接続できない時は、Workers Logsの `Rejected OAuth client registration` を確認する。Workers Logsは `cloudflare.config.ts` で有効にしている（URLに含まれる秘密を残さないため、リクエストごとの記録はしない）。AI側の戻り先が変わっていれば、記録されたアドレスを確かめて `src/edge/apps.ts` に足す。
 
 ## Googleログインの設定
 
-WebのログインにはGoogleのOAuthクライアントを使う。設定がない環境では「Googleでログイン」のボタンが出ない。
+WebのログインとAIの接続にはGoogleのOAuthクライアントを使う。`cloudflare.config.ts` で必須のSecretとして宣言しているため、**値を登録していない環境へのデプロイは失敗する**（誰もログインできない状態で公開しないため）。最初のデプロイより前に登録する。
 
 1. [Google Cloud コンソール](https://console.cloud.google.com/auth/clients)でプロジェクトを作り、「ブランディング」にアプリ名とサポート用メールアドレスを登録する。スコープは`openid`と`email`だけで、Googleの審査は要らない。「対象」は「外部」にし、公開ステータスを「本番環境」にする（「テスト」のままでは、登録したテストユーザーしかログインできない）。
 2. 種類が「ウェブ アプリケーション」のクライアントをstagingと本番で別々に作り、承認済みのリダイレクトURIを1つずつ登録する。

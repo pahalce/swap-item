@@ -14,7 +14,7 @@ if (target !== "--local" && target !== "--staging") {
   throw new Error("Specify --local or --staging");
 }
 
-// 交換相手を想定したダミーの利用者。招待キーは持たない。IDは固定にして再実行で上書きする。
+// 交換相手を想定したダミーの利用者。Googleアカウントは持たない。IDは固定にして再実行で上書きする。
 const owners = {
   camera: "5eed0000-0000-4000-8000-0000000000a1",
   binoculars: "5eed0000-0000-4000-8000-0000000000b1",
