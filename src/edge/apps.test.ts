@@ -1,0 +1,15 @@
+import { expect, it } from "vite-plus/test";
+import { appAt } from "./apps.ts";
+
+it.each([
+  ["https://chatgpt.com/connector/oauth/abc", "ChatGPT"],
+  ["https://agent.meta.ai/api/hatch/oauth/callback", "Muse"],
+  ["http://chatgpt.com/connector/oauth/abc", undefined],
+  ["https://chatgpt.com:8443/connector", undefined],
+  ["https://chatgpt.com.evil.example/", undefined],
+  ["chatgpt.com", undefined],
+])("戻り先が %s の時、つなぐアプリが %s と分かること", (redirectUri, name) => {
+  const app = appAt(redirectUri);
+
+  expect(app).toBe(name);
+});

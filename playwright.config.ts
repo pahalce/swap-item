@@ -1,5 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const accountSpecs = ["account.spec.ts", "connect.spec.ts"];
+const fakeCameraSpec = "recording.spec.ts";
+
 // Runs against the built Worker: `pnpm build` first.
 export default defineConfig({
   testDir: "e2e",
@@ -10,8 +13,12 @@ export default defineConfig({
   use: { ignoreHTTPSErrors: true, locale: "ja-JP", trace: "on-first-retry" },
   projects: [
     { name: "chrome", use: devices["Desktop Chrome"] },
-    { name: "safari", use: devices["Desktop Safari"] },
-    { name: "iphone", use: devices["iPhone 17"] },
-    { name: "android", use: devices["Pixel 10"] },
+    {
+      name: "safari",
+      use: devices["Desktop Safari"],
+      testIgnore: [...accountSpecs, fakeCameraSpec],
+    },
+    { name: "iphone", use: devices["iPhone 17"], testIgnore: fakeCameraSpec },
+    { name: "android", use: devices["Pixel 10"], testIgnore: accountSpecs },
   ],
 });

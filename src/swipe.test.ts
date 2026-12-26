@@ -3,6 +3,8 @@ import { describe, expect, it } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
 import { origin } from "../tests/google.ts";
 import { setupMembers } from "../tests/members.ts";
+import { storeItem } from "../tests/stored-item.ts";
+import type { StoredState } from "../tests/stored-item.ts";
 import { api } from "../tests/video.ts";
 import { services } from "./composition.ts";
 import app from "./index.ts";
@@ -46,24 +48,8 @@ async function member() {
   };
 }
 
-type State = "listed" | "private" | "draft" | "exchanged";
-async function add(owner: string, tag: string, wants: string, state: State = "listed") {
-  const id = crypto.randomUUID();
-  await d1.db
-    .prepare(
-      "INSERT INTO items(id,owner,title,tags,criteria,search_text,exchanged) VALUES (?,?,?,?,?,?,?)",
-    )
-    .bind(
-      id,
-      owner,
-      tag,
-      JSON.stringify([tag]),
-      state === "draft" ? null : JSON.stringify([[wants]]),
-      state === "listed" || state === "exchanged" ? tag : null,
-      state === "exchanged" ? 1 : 0,
-    )
-    .run();
-  return id;
+function add(owner: string, tag: string, wants: string, state: StoredState = "listed") {
+  return storeItem(d1.db, { owner, title: tag, tags: [tag], wants, state });
 }
 
 describe("スワイプ画面", () => {

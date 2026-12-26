@@ -82,9 +82,6 @@ jobs:
           VERSION_TAG: ${{ inputs.version-tag }}
 
       - name: Smoke test
-        run: >-
-          curl --fail --silent --show-error
-          --retry 5 --retry-delay 5 --retry-all-errors
-          "$BASE_URL/health"
+        run: scripts/smoke-test.sh "$BASE_URL"
         env:
           BASE_URL: ${{ inputs.url }}

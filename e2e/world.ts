@@ -1,6 +1,6 @@
 import { test as base, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { connect } from "node:net";
@@ -8,6 +8,7 @@ import { migrate } from "drizzle-orm/d1/migrator";
 import { Miniflare, Response, convertV4MiniflareOptions } from "miniflare";
 import { array, object, parse, string, unknown } from "valibot";
 import { fakeGoogle, googleEnv } from "../tests/fake-google.ts";
+import { storeItem } from "../tests/stored-item.ts";
 import { createDb } from "../src/adapters/outbound/d1/client.ts";
 
 const output = ".cloudflare/output/v1/workers/default";
@@ -72,24 +73,29 @@ function createWorld({ db, origin, google }: Server, page: Page) {
   return {
     origin,
     async item({ title, owner = me, photo = null, tags = ["雑貨"], wants = "本" }: ItemSeed) {
-      const id = randomUUID();
+      const row = await db.prepare("SELECT count(*) AS n FROM items").first<number>("n");
+      return storeItem(db, {
+        owner,
+        title,
+        description: `${title}の説明`,
+        photo,
+        tags,
+        state: wants ? "listed" : "draft",
+        ...(wants && { wants }),
+        createdAt: row ?? 0,
+      });
+    },
+    async captureLink() {
+      const token = randomBytes(32).toString("hex");
       await db
-        .prepare(
-          `INSERT INTO items(id,owner,title,description,photo,tags,criteria,search_text,exchanged,created_at)
-           VALUES (?,?,?,?,?,?,?,?,0,(SELECT COUNT(*) FROM items))`,
-        )
-        .bind(
-          id,
-          owner,
-          title,
-          `${title}の説明`,
-          photo,
-          JSON.stringify(tags),
-          wants && JSON.stringify([[wants]]),
-          wants && `${title} ${tags.join(" ")}`,
-        )
+        .prepare("INSERT INTO item_captures(digest,owner,draft,expires_at) VALUES (?,?,'{}',?)")
+        .bind(createHash("sha256").update(token).digest("hex"), me, Date.now() + 600_000)
         .run();
-      return id;
+      return `${origin}/capture/${token}`;
+    },
+    async uploadedVideos() {
+      const { results } = await db.prepare("SELECT id FROM pending_videos").all<{ id: string }>();
+      return results.length;
     },
     // Someone who has already signed in with Google.
     async login() {
@@ -243,6 +249,8 @@ export const test = base.extend<
         "accounts",
         "logins",
         "oauth_records",
+        "pending_videos",
+        "item_captures",
         "items",
       ].map((table) => server.db.prepare(`DELETE FROM ${table}`)),
     );
