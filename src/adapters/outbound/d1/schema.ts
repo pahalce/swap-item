@@ -42,7 +42,7 @@ export const participants = sqliteTable(
     receive: text()
       .notNull()
       .references(() => items.id),
-    reason: text().notNull(),
+    reason: text().notNull().default(""),
     matchedTags: text("matched_tags", { mode: "json" }),
     interestId: text("interest_id"),
     decision: text({ enum: decision.options }),

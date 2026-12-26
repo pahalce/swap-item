@@ -63,7 +63,7 @@ export async function storeProposal(
     db.prepare("INSERT INTO proposals(id,status,created_at) VALUES (?,?,0)").bind(id, status),
     ...members.map(({ owner, give, receive }) =>
       db
-        .prepare("INSERT INTO participants(proposal,owner,give,receive,reason) VALUES (?,?,?,?,'')")
+        .prepare("INSERT INTO participants(proposal,owner,give,receive) VALUES (?,?,?,?)")
         .bind(id, owner, give, receive),
     ),
   ]);
