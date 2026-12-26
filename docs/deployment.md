@@ -55,7 +55,7 @@ gh release create v0.1.0 --target main --generate-notes
 
 AIに設定するMCPサーバーのURLは、環境ごとに `https://<ホスト>/mcp` で固定。追加の設定は要らず、Googleログインを設定すると使えるようになる。
 
-ChatGPTやMuseから接続できない時は、Workers Logsの `Rejected OAuth client registration` を確認する。AI側の戻り先が変わっていれば、記録されたアドレスを確かめて `src/edge/apps.ts` に足す。
+ChatGPTやMuseから接続できない時は、Workers Logsの `Rejected OAuth client registration` を確認する。Workers Logsは `cloudflare.config.ts` で有効にしている（URLに含まれる秘密を残さないため、リクエストごとの記録はしない）。AI側の戻り先が変わっていれば、記録されたアドレスを確かめて `src/edge/apps.ts` に足す。
 
 ## Googleログインの設定
 
