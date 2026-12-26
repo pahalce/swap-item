@@ -1,12 +1,21 @@
 import type { Database } from "./client.ts";
-import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
+import { and, eq, isNotNull, ne, or, sql } from "drizzle-orm";
 import { array, object, parse } from "valibot";
 
 import { interestsOf } from "./discovery.ts";
 import { items } from "./schema.ts";
 import { proposalId } from "../../../modules/exchange/domain.ts";
 import { listing } from "../../../modules/item/domain.ts";
+import type { Listing } from "../../../modules/item/domain.ts";
 import type { MatchingRepository } from "../../../modules/matching/ports.ts";
+
+const wantedBy = ({ criteria, interests = [] }: Listing) =>
+  or(
+    sql`${items.id} IN (SELECT value FROM json_each(${JSON.stringify(interests.map(({ target }) => target))}))`,
+    sql`EXISTS (SELECT 1 FROM json_each(${JSON.stringify(criteria)}) tag_group
+      WHERE NOT EXISTS (SELECT 1 FROM json_each(tag_group.value) wanted
+        WHERE wanted.value NOT IN (SELECT value FROM json_each(${items.tags}))))`,
+  );
 
 export function d1Matching(db: Database): MatchingRepository {
   const listings = (...conditions: Parameters<typeof and>) =>
@@ -29,6 +38,7 @@ export function d1Matching(db: Database): MatchingRepository {
       }
       const others = await listings(
         ne(items.owner, item.owner),
+        wantedBy(item),
         targetId && eq(items.id, targetId),
       );
       return { item, others: parse(array(listing), others) };

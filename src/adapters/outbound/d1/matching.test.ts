@@ -3,6 +3,7 @@ import { parse } from "valibot";
 import { describe, it, expect } from "vite-plus/test";
 import { setupTestD1 } from "../../../../tests/d1.ts";
 import { draftItem } from "../../../../tests/items.ts";
+import { storeItem } from "../../../../tests/stored-item.ts";
 import { proposalId } from "../../../modules/exchange/domain.ts";
 import { itemId, listing, tags } from "../../../modules/item/domain.ts";
 import { ownerId } from "../../../modules/shared/domain.ts";
@@ -108,6 +109,29 @@ describe("D1の提案作成", () => {
     expect(results).toEqual([["same"], ["same"]]);
     expect(await d1Proposals(d1.client).offers(owner("a"))).toMatchObject([{ size: 2 }]);
   });
+});
+
+it("相手の品が複数ある時、希望のタグがすべてそろう品か個別に選んだ品だけを候補として読むこと", async () => {
+  await Promise.all([
+    storeItem(d1.db, { id: "mine", owner: "me", tags: ["本"], wants: "カメラ" }),
+    storeItem(d1.db, { id: "both", owner: "a", tags: ["カメラ", "黒"] }),
+    storeItem(d1.db, { id: "half", owner: "b", tags: ["カメラ"] }),
+    storeItem(d1.db, { id: "similar", owner: "c", tags: ["カメラケース", "黒"] }),
+    storeItem(d1.db, { id: "liked", owner: "d", tags: ["靴"] }),
+  ]);
+  await d1.db
+    .prepare("UPDATE items SET criteria=? WHERE id='mine'")
+    .bind(JSON.stringify([["時計"], ["カメラ", "黒"]]))
+    .run();
+  await d1Discovery(d1.client).register(
+    owner("me"),
+    { itemId: item("mine"), targetId: item("liked") },
+    "interest",
+  );
+
+  const around = await d1Matching(d1.client).around(item("mine"));
+
+  expect(around?.others.map(({ id }) => id).toSorted()).toEqual(["both", "liked"]);
 });
 
 it("探索後に個別候補を解除して再登録した時、解除前の候補で提案を保存できないこと", async () => {
