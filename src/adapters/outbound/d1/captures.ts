@@ -28,7 +28,7 @@ export function d1Captures(db: Database): CaptureStore {
     async create({ id, owner, expiresAt }) {
       await db.insert(captures).values({ digest: id, owner, draft: {}, expiresAt });
     },
-    async find(id, now, owner) {
+    async findUnexpired(id, now, owner) {
       const row = await db
         .select({
           draft: captures.draft,
@@ -54,7 +54,7 @@ export function d1Captures(db: Database): CaptureStore {
           : { stage: row.read ? "viewed" : "uploaded", videoId: row.video },
       );
     },
-    async attach(id, videoId, now) {
+    async attachFirstVideo(id, videoId, now) {
       const result = await db.$client
         .prepare(
           "INSERT OR IGNORE INTO pending_videos(capture,id) SELECT digest,? FROM item_captures WHERE digest=? AND expires_at>?",
@@ -63,7 +63,7 @@ export function d1Captures(db: Database): CaptureStore {
         .run();
       return result.meta.changes === 1;
     },
-    async grant({ capture: id, owner, access, validUntil, now }) {
+    async replaceAccess({ capture: id, owner, access, validUntil, now }) {
       const row = await db
         .update(videos)
         .set({ access, validUntil })
@@ -86,7 +86,7 @@ export function d1Captures(db: Database): CaptureStore {
     async markViewed(access) {
       await db.update(videos).set({ read: true }).where(eq(videos.access, access));
     },
-    async saveReview({ capture: id, owner, draft, approval, now }) {
+    async saveViewedReview({ capture: id, owner, draft, approval, now }) {
       const [result] = await db.batch([
         db
           .update(videos)
@@ -113,7 +113,7 @@ export function d1Captures(db: Database): CaptureStore {
     async expire(now) {
       await db.delete(captures).where(lte(captures.expiresAt, now));
     },
-    async abandoned(limit) {
+    async videosWithoutCapture(limit) {
       const rows = await db
         .select({ id: videos.id, capture: videos.capture })
         .from(videos)
@@ -125,7 +125,7 @@ export function d1Captures(db: Database): CaptureStore {
         videoId: parse(itemId, row.id),
       }));
     },
-    async forget(abandoned) {
+    async forgetDeletedVideos(abandoned) {
       await db.delete(videos).where(inArray(videos.capture, abandoned));
     },
   };

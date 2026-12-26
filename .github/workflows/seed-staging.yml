@@ -1,18 +1,14 @@
 name: Seed staging
 
-# 交換提案を試すためのダミーの交換相手の品を stg の D1 に投入する（scripts/seed.ts）。
-# 実行するとダミーの品を含む未回答の提案が無効になるため、必要な時に手動で実行する。
 on:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# マイグレーション中に投入しないよう、stg のデプロイと同じ列に並べる。
 concurrency:
   group: deploy-staging
   cancel-in-progress: false
-  # 既定では待機できるのが1件だけで、後から来た実行が待機中のものを取り消す。
   queue: max
 
 jobs:
@@ -38,5 +34,5 @@ jobs:
           node-version-file: .node-version
           cache: true
 
-      - name: Seed
+      - name: Seed dummy partners and cancel their pending proposals
         run: vp exec node scripts/seed.ts --staging

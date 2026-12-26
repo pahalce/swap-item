@@ -1,20 +1,11 @@
 import { Agent, request } from "node:http";
 
-/**
- * Miniflare内のD1へ、1回の実行を1往復で届けるクライアント。
- *
- * `Miniflare#getD1Database()`のプロキシは`prepare`と`bind`のたびにNodeのスレッドを止めて
- * workerdの応答を待つため、1クエリに約5msかかる。ここではSQLと引数をNode側にためておき、
- * 実行する時だけWorkerへ送る。SQLを実行するのは、どちらもWorkerにバインドした本物のD1である。
- */
-
 type Method = "all" | "run" | "first" | "raw" | "batch";
 interface Query {
   readonly sql: string;
   readonly params: ReadonlyArray<unknown>;
 }
 
-/** Miniflareで動かすWorker。受け取ったSQLをD1のバインディングでそのまま実行する。 */
 export const D1_WORKER = `export default {
   async fetch(request, env) {
     const { method, queries, args } = await request.json();
@@ -42,8 +33,6 @@ export function connectD1(url: string) {
     args: Array<unknown> = [],
   ): Promise<T> {
     const text = await post(url, agent, JSON.stringify({ method, queries: statements, args }));
-    // 行の型はD1の型定義と同じく呼び出し側が指定する。
-    // oxlint-disable-next-line typescript/no-unsafe-assignment
     const reply: { value: T } | { error: string } = JSON.parse(text);
     if ("error" in reply) {
       throw new Error(reply.error);
@@ -111,7 +100,6 @@ function unsupported(method: string) {
   };
 }
 
-/** JSONにすると別の値へ変わる引数を、D1と同じく送る前に拒否する。 */
 function assertBindable(value: unknown) {
   const supported =
     value === null ||

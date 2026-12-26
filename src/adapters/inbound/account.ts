@@ -1,7 +1,6 @@
 import { html } from "hono/html";
 import { layout } from "./layout.ts";
 
-// Google's sign-in button: its mark, colors and wording follow their branding guidelines.
 const googleMark = html`<svg viewBox="0 0 48 48" aria-hidden="true">
   <path
     fill="#EA4335"
@@ -28,7 +27,6 @@ const loginNotices = {
 } as const;
 export type LoginNotice = keyof typeof loginNotices;
 
-// What the person was about to open, so the page says why it asks to sign in.
 function purpose(returnTo: string) {
   if (returnTo.startsWith("/items/watch/")) {
     return "交換相手の動画を見る";

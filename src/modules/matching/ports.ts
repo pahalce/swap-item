@@ -7,7 +7,7 @@ export type MatchingRepository = {
     itemId: ItemId,
     targetId?: ItemId,
   ) => Promise<{ item: Listing; others: Array<Listing> } | null>;
-  propose: (
+  proposeStillValid: (
     pairs: ReadonlyArray<{ id: ProposalId; members: Pair }>,
     createdAt: number,
   ) => Promise<Array<ProposalId>>;

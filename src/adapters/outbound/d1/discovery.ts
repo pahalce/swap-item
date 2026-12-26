@@ -29,7 +29,7 @@ const withTags = (row: { tags: string }) => ({ ...row, tags: JSON.parse(row.tags
 export function d1Discovery(db: Database): DiscoveryRepository {
   const client = db.$client;
   return {
-    async browse(owner, { sort, limit, exclude }) {
+    async browseWithOneExtra(owner, { sort, limit, exclude }) {
       const order = sort === "random" ? "random()" : "created_at DESC,id DESC";
       const { results } = await client
         .prepare(`SELECT id,title,description,tags FROM items
@@ -59,7 +59,7 @@ export function d1Discovery(db: Database): DiscoveryRepository {
         listings: parse(array(candidate), (others?.results ?? []).map(decode)),
       };
     },
-    async search(owner, { terms, tags, limit, offset }) {
+    async searchWithOneExtra(owner, { terms, tags, limit, offset }) {
       const { results } = await client
         .prepare(`SELECT id,title,description,tags FROM (
        SELECT id,title,description,tags,
@@ -156,7 +156,7 @@ export function d1Discovery(db: Database): DiscoveryRepository {
     async forgetPasses(owner, targetId) {
       await client
         .prepare("DELETE FROM passes WHERE owner=? AND target=coalesce(?,target)")
-        .bind(owner, targetId)
+        .bind(owner, targetId === "all" ? null : targetId)
         .run();
     },
     async interests(owner) {

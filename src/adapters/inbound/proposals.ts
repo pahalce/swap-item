@@ -35,7 +35,10 @@ const inState = (offers: ReadonlyArray<Offer>, state: State) =>
     .filter((offer) => stateOf(offer) === state)
     .toSorted((a, b) => Number(othersDecided(b)) - Number(othersDecided(a)));
 
-const canSee = (offer: Offer) => offer.status === "pending" || offer.status === "accepted";
+const showsReceivedMedia = (offer: Offer) =>
+  offer.status === "pending" || offer.status === "accepted";
+
+const safariStillFrame = "#t=0.1";
 
 const assets = import.meta.env.DEV
   ? html`<script type="module" src="/@vite/client"></script>
@@ -65,7 +68,6 @@ const letter = (item: Side) =>
   html`<span class="letter" aria-hidden="true">${firstLetter(item)}</span>`;
 
 function picture(item: Side, visible: boolean) {
-  // Safari draws a frame of a video that is not playing only from a time after 0.
   if (visible && item.photo) {
     return html`<img
       src="${item.photo}"
@@ -77,7 +79,7 @@ function picture(item: Side, visible: boolean) {
   }
   if (visible && item.video) {
     return html`<video
-      src="${item.video}#t=0.1"
+      src="${item.video}${safariStillFrame}"
       data-letter="${firstLetter(item)}"
       muted
       playsinline
@@ -95,7 +97,7 @@ const travels = (role: "receive" | "give", { id }: Offer) =>
 const tile = (role: "receive" | "give", offer: Offer, extra: unknown = "") =>
   html`<span class="tile ${role}"
     ><span class="picture" ${travels(role, offer)}
-      >${picture(offer[role], role === "give" || canSee(offer))}</span
+      >${picture(offer[role], role === "give" || showsReceivedMedia(offer))}</span
     >${extra}</span
   >`;
 
@@ -226,7 +228,7 @@ function media(item: Side) {
       controls
       playsinline
       preload="metadata"
-      src="${item.video}#t=0.1"
+      src="${item.video}${safariStillFrame}"
       data-letter="${firstLetter(item)}"
       aria-label="${nameOf(item)}の動画"
     ></video>`;
@@ -420,7 +422,7 @@ function result(offer: Offer, context: Context) {
     ${state === "accepted" ? html`<p class="handover">${sentences(handover)}</p>` : ""}
     <a class="primary link" href="${href}">${label}</a>
     ${
-      canSee(offer)
+      showsReceivedMedia(offer)
         ? html`<article class="receive again ${offer.receive.video ? "" : "still"}">
             <div class="view">${media(offer.receive)}</div>
             <div class="about">

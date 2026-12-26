@@ -12,8 +12,7 @@ if (target !== "--local" && target !== "--staging") {
   throw new Error("Specify --local or --staging");
 }
 
-// 交換相手を想定したダミーの利用者。Googleアカウントは持たない。IDは固定にして再実行で上書きする。
-const owners = {
+const dummyOwners = {
   camera: "5eed0000-0000-4000-8000-0000000000a1",
   binoculars: "5eed0000-0000-4000-8000-0000000000b1",
   kettle: "5eed0000-0000-4000-8000-0000000000c1",
@@ -33,7 +32,7 @@ type Seed = {
 const seeds: Array<Seed> = [
   {
     id: "5eed1000-0000-4000-8000-0000000000a1",
-    owner: owners.camera,
+    owner: dummyOwners.camera,
     photo: "/seed/camera.jpg",
     description: "フィルムカメラ。動作確認済みの美品",
     tags: ["カメラ", "フィルムカメラ", "美品"],
@@ -41,7 +40,7 @@ const seeds: Array<Seed> = [
   },
   {
     id: "5eed1000-0000-4000-8000-0000000000b1",
-    owner: owners.binoculars,
+    owner: dummyOwners.binoculars,
     photo: "/seed/binoculars.jpg",
     description: "8倍の双眼鏡。バードウォッチング向け",
     tags: ["双眼鏡", "アウトドア"],
@@ -49,7 +48,7 @@ const seeds: Array<Seed> = [
   },
   {
     id: "5eed1000-0000-4000-8000-0000000000c1",
-    owner: owners.kettle,
+    owner: dummyOwners.kettle,
     photo: "/seed/kettle.jpg",
     description: "キャンプ用のステンレスケトル",
     tags: ["ケトル", "アウトドア", "キャンプ"],
@@ -57,7 +56,7 @@ const seeds: Array<Seed> = [
   },
   {
     id: "5eed1000-0000-4000-8000-0000000000d1",
-    owner: owners.guitar,
+    owner: dummyOwners.guitar,
     photo: "/seed/guitar.jpg",
     description: "アコースティックギター。弦は張り替え済み",
     tags: ["ギター", "楽器"],
@@ -65,7 +64,7 @@ const seeds: Array<Seed> = [
   },
   {
     id: "5eed1000-0000-4000-8000-0000000000e1",
-    owner: owners.burner,
+    owner: dummyOwners.burner,
     photo: "/seed/burner.jpg",
     description: "登山用のガスバーナー。お湯を沸かせる",
     tags: ["バーナー", "アウトドア", "キャンプ"],
@@ -74,34 +73,36 @@ const seeds: Array<Seed> = [
 ];
 
 type Statement = { sql: string; params: Array<string> };
-const statements: Array<Statement> = [
-  {
-    sql: `UPDATE proposals SET status='cancelled' WHERE status='pending'
+const cancelProposalsFromEarlierRuns: Statement = {
+  sql: `UPDATE proposals SET status='cancelled' WHERE status='pending'
       AND id IN (SELECT proposal FROM participants WHERE give IN (SELECT value FROM json_each(?)))`,
-    params: [JSON.stringify(seeds.map((seed) => seed.id))],
-  },
-  ...seeds.map((seed) => {
-    const tags = parse(itemTags, normalize(seed.tags));
-    const criteria = toCriteria(seed.criteria);
-    if (!criteria.ok) {
-      throw new Error(`${seed.id}: ${criteria.error}`);
-    }
-    return {
-      sql: `INSERT INTO items(id,owner,description,photo,tags,criteria,search_text) VALUES (?,?,?,?,?,?,?)
+  params: [JSON.stringify(seeds.map((seed) => seed.id))],
+};
+const overwriteItemsAsNewRevisions = seeds.map((seed) => {
+  const tags = parse(itemTags, normalize(seed.tags));
+  const criteria = toCriteria(seed.criteria);
+  if (!criteria.ok) {
+    throw new Error(`${seed.id}: ${criteria.error}`);
+  }
+  return {
+    sql: `INSERT INTO items(id,owner,description,photo,tags,criteria,search_text) VALUES (?,?,?,?,?,?,?)
         ON CONFLICT(id) DO UPDATE SET owner=excluded.owner,description=excluded.description,photo=excluded.photo,
           tags=excluded.tags,criteria=excluded.criteria,search_text=excluded.search_text,
           exchanged=0,revision=items.revision+1`,
-      params: [
-        seed.id,
-        seed.owner,
-        seed.description,
-        target === "--local" ? seed.photo : new URL(seed.photo, ENVIRONMENTS.staging.origin).href,
-        JSON.stringify(tags),
-        JSON.stringify(criteria.value),
-        searchText(seed.description, tags, null),
-      ],
-    };
-  }),
+    params: [
+      seed.id,
+      seed.owner,
+      seed.description,
+      target === "--local" ? seed.photo : new URL(seed.photo, ENVIRONMENTS.staging.origin).href,
+      JSON.stringify(tags),
+      JSON.stringify(criteria.value),
+      searchText(seed.description, tags, null),
+    ],
+  };
+});
+const statements: Array<Statement> = [
+  cancelProposalsFromEarlierRuns,
+  ...overwriteItemsAsNewRevisions,
 ];
 
 if (target === "--local") {

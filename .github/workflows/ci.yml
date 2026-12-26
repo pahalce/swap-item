@@ -1,9 +1,7 @@
 name: CI
 
 on:
-  # 積み重ねたPR（mainではないブランチへのPR）でも検証する。
   pull_request:
-  # デプロイ前の検証として deploy-staging.yml と deploy-production.yml からも呼ばれる。
   workflow_call:
 
 permissions:
@@ -11,12 +9,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  # 古いコミットの PR 検証だけを止め、デプロイ前の検証は止めない。
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# どのテストもCPUを使い切るため、ジョブを分けて同時に実行する。全体の時間は一番遅い
-# ジョブで決まる。短いジョブをさらに分けても、ランナーを待つ時間のほうが長くなる。
-# リポジトリの変数 CI_RUNNER にラベルを設定すると、別のランナーで実行する。
 jobs:
   test:
     name: Test
@@ -42,14 +36,11 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
         with:
-          # 比較元（1つ目の親）との差分を見る。
           fetch-depth: 2
 
       - name: Set up the project
         uses: ./.github/actions/setup
 
-      # The `Env` binding types live in the gitignored .cloudflare/types and are
-      # needed by the type-aware lint.
       - name: Generate Worker types
         run: cf workers types
 
@@ -65,9 +56,7 @@ jobs:
       - name: Build
         run: vp build
 
-      # この実行が全部成功すれば、同じ内容のmainのデプロイで検証を省ける
-      # （deploy-staging.yml）。Storiesを省いた実行は、全部は検証していないので残さない。
-      - name: Record the verified tree
+      - name: Record the tree to skip its verification on main, if stories ran too
         id: tree
         if: ${{ github.event_name == 'pull_request' }}
         run: |
@@ -85,8 +74,6 @@ jobs:
           retention-days: 14
           overwrite: true
 
-  # スワイプ画面を Chrome・Safari（WebKit）・iPhone・Android の4種類で検証する。
-  # WebKitはGPUがないと描画が遅いため、Storiesのファイルごとに分ける。
   stories:
     name: Stories (${{ matrix.name }})
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -104,7 +91,6 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
         with:
-          # 比較元（1つ目の親）との差分を見る。
           fetch-depth: 2
 
       - name: Decide whether the change can affect stories

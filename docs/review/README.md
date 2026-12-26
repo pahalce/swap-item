@@ -4,39 +4,17 @@
 
 ## 使い方
 
-PRを開くか更新すると、GitHub Actions（`.github/workflows/review.yml`）がこの手順でレビューし、指摘をPRにコメントする。手元では、Claude Codeで `/checklist-review` を実行する。手順の本体は [checklist-review スキル](../../.agents/skills/checklist-review/SKILL.md) にある。
-
-対象は `node scripts/review-checklists.ts [比較元]` が各ファイル冒頭の `applies_to` から決める。該当するチェックリストがない変更はレビューしない。
-
-| 変更したパス                                                                   | 読むチェックリスト               |
-| ------------------------------------------------------------------------------ | -------------------------------- |
-| `src/modules/*/domain.ts`                                                      | [domain.md](domain.md)           |
-| `src/modules/*/application.ts`、`src/modules/*/ports.ts`                       | [application.md](application.md) |
-| `src/adapters/outbound/**`、`migrations/**`                                    | [persistence.md](persistence.md) |
-| `src/adapters/inbound/**`、`src/composition.ts`、`src/index.ts`、`src/edge/**` | [inbound.md](inbound.md)         |
-| `**/*.test.ts`、`tests/**`                                                     | [tests.md](tests.md)             |
+PRを開くか更新すると、GitHub Actionsが指摘をPRにコメントする。手元では、Claude Codeで `/checklist-review` を実行する。手順の本体は [checklist-review スキル](../../.agents/skills/checklist-review/SKILL.md) にある。
 
 ## 自動レビューの準備
 
-GitHub Actionsのレビューは、リポジトリのシークレットに `CLAUDE_CODE_OAUTH_TOKEN`（`claude setup-token` で発行）か `ANTHROPIC_API_KEY` のどちらかがある時だけ動く。どちらもなければ何もせずに成功する。Claude GitHub Appがリポジトリに入っている必要がある。
+GitHub Actionsのレビューは、リポジトリのシークレットに `CLAUDE_CODE_OAUTH_TOKEN`（`claude setup-token` で発行）か `ANTHROPIC_API_KEY` のどちらかがある時だけ動く。Claude GitHub Appがリポジトリに入っている必要がある。
 
-- 下書きのPRと、フォークからのPRはレビューしない。
-- レビューはコードを変更しない。使える操作は、ファイルの読み取り、`git diff` などの参照、PRへのコメントだけにしている。
+## lintに移した項目
 
-## lintで検査する項目
+機械的に判定できる項目はlintに移し、レビューでは確認しない。D4、D5、A5は欠番。
 
-機械的に判定できる項目は、チェックリストではなくlintが検査する（`vp check`、CIとコミット時に実行）。ルールは `lint/review-rules.ts` と `vite.config.ts` にある。レビューではこれらを確認しない。
-
-| 項目                                       | ルール                                              | 対象                                         |
-| ------------------------------------------ | --------------------------------------------------- | -------------------------------------------- |
-| D3 のうち、`domain.ts` の非同期処理        | `review/no-async-domain`                            | `src/modules/*/domain.ts`                    |
-| D3・P3 のうち、時刻と乱数の直接取得、旧 A5 | `no-restricted-globals`、`no-restricted-properties` | `src/modules/**`、`src/adapters/outbound/**` |
-| 旧 D4（モジュール内の文面）                | `review/no-user-text`                               | `src/modules/**`                             |
-| 旧 D5（`optional` と `nullable` の重ね）   | `review/no-optional-nullable`                       | `src/**`                                     |
-| A1 のうち、`error` を持つオブジェクト      | `review/no-error-object`                            | `src/**`                                     |
-| P1 のうち、型アサーション                  | `review/no-type-assertion`                          | `src/**`                                     |
-
-D4、D5、A5 はlintに移したため欠番にしている。lintを `oxlint-disable` で止めている箇所は、止める理由がコメントにあるかをレビューで確認する。
+lintの例外はコメントで書けない。`vite.config.ts` の `overrides` に、例外だけを置いた小さなファイルを指定する。例外を足した変更では、範囲がそのファイルに収まっているかを確認する。
 
 ## 項目の書式
 

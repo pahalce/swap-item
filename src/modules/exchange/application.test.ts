@@ -5,18 +5,17 @@ import { exchangeActions } from "./application.ts";
 import { participant, proposalId } from "./domain.ts";
 
 it("回答の保存に失敗して回答数が増えない時、再試行を打ち切ること", async () => {
-  // Arrange
   let attempts = 0;
   const actions = exchangeActions(
     {
       offers: async () => [],
-      unanswered: async () => 0,
+      countUnanswered: async () => 0,
       pendingParticipants: async () =>
         parse(array(participant), [
           { owner: "a", decision: null },
           { owner: "b", decision: null },
         ]),
-      saveDecision: async () => {
+      saveDecisionIfVotesUnchanged: async () => {
         attempts++;
         if (attempts > 1) {
           throw new Error("同じ回答数で再試行されました");
@@ -27,10 +26,8 @@ it("回答の保存に失敗して回答数が増えない時、再試行を打�
     parse(ownerId, "a"),
   );
 
-  // Act
   const result = await actions.respond({ proposalId: parse(proposalId, "p"), decision: "approve" });
 
-  // Assert
   expect(result).toEqual({ ok: false, error: "proposal_unavailable" });
   expect(attempts).toBe(1);
 });

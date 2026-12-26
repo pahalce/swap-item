@@ -7,7 +7,7 @@ import type { ItemRepository } from "./ports.ts";
 
 const book = parse(itemId, "本");
 function repository() {
-  const saved: Array<Parameters<ItemRepository["setCriteria"]>> = [];
+  const saved: Array<Parameters<ItemRepository["setCriteriaAndCancelProposals"]>> = [];
   const store: ItemRepository = {
     add: async () => "added",
     inventory: async () =>
@@ -24,12 +24,12 @@ function repository() {
           status: "listed",
         },
       ]),
-    setCriteria: async (...args) => {
+    setCriteriaAndCancelProposals: async (...args) => {
       saved.push(args);
       return true;
     },
-    offered: async () => [true],
-    remove: async () => null,
+    offeredByOthers: async () => [true],
+    removeWithProposals: async () => null,
   };
   return {
     saved,
@@ -44,10 +44,8 @@ function repository() {
 
 describe("交換条件の設定", () => {
   it("表記や順序の異なる同じ希望を指定した時、本人の品に重複のない条件を保存すること", async () => {
-    // Arrange
     const { actions, saved } = repository();
 
-    // Act
     await actions.setConditions({
       itemId: book,
       alternatives: [
@@ -56,7 +54,6 @@ describe("交換条件の設定", () => {
       ],
     });
 
-    // Assert
     expect(saved).toEqual([["本人", "本", [["cd", "美品"]], undefined]]);
   });
 });

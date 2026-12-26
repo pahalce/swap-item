@@ -35,10 +35,8 @@ describe("候補の並べ方", () => {
       ],
     },
   ] as const)("$name を使う時、決めた優先順に並ぶこと", ({ name, order }) => {
-    // Act
     const ranked = recommenders[name](candidates);
 
-    // Assert
     expect(ranked.map(({ id }) => id)).toEqual(order);
   });
 });

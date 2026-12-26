@@ -3,6 +3,9 @@ import { playwright } from "vite-plus/test/browser-playwright";
 import { devices } from "playwright";
 import { defineConfig } from "vite-plus";
 
+const softwareRenderingTimeoutMs = 30_000;
+const fewerPixelsForSoftwareRendering = { deviceScaleFactor: 1 };
+
 const target = (
   name: string,
   browser: "chromium" | "webkit",
@@ -19,12 +22,10 @@ const target = (
   };
 };
 
-// Every story runs in the four targets we support.
 export default defineConfig({
   plugins: [storybookTest({ configDir: ".storybook" })],
   test: {
-    // WebKit draws without a GPU in CI, several times slower than a phone.
-    testTimeout: 30_000,
+    testTimeout: softwareRenderingTimeoutMs,
     browser: {
       enabled: true,
       headless: true,
@@ -32,9 +33,7 @@ export default defineConfig({
       instances: [
         target("chrome", "chromium", "Desktop Chrome"),
         target("safari", "webkit", "Desktop Safari"),
-        // Without a GPU, WebKit's time grows with the pixels it draws: at the phone's scale of 3
-        // these take three times as long. The e2e tests keep the real scale.
-        target("iphone", "webkit", "iPhone 17", { deviceScaleFactor: 1 }),
+        target("iphone", "webkit", "iPhone 17", fewerPixelsForSoftwareRendering),
         target("android", "chromium", "Pixel 10"),
       ],
     },

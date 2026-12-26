@@ -23,17 +23,14 @@ export function itemActions(
   discardMedia: (media: string) => Promise<void> = async () => {},
 ) {
   const unmatched = async (wanted: Criteria) =>
-    unmatchedAlternatives(wanted, await repository.offered(owner, wanted));
-  // The store only reports that nothing changed. Tell the owner's own exchanged
-  // item apart; another owner's item stays indistinguishable from a missing one.
-  const unchanged = async (id: ItemId) =>
+    unmatchedAlternatives(wanted, await repository.offeredByOthers(owner, wanted));
+  const whyUnchanged = async (id: ItemId) =>
     (await repository.inventory(owner)).some(
       (item) => item.id === id && item.status === "exchanged",
     )
       ? "item_exchanged"
       : "item_not_found";
   return {
-    // An item is registered only from a captured video whose draft the user approved.
     async register(
       input: InferOutput<typeof registerItem>,
       source: { id: ItemId; video: string; gate: CaptureGate },
@@ -65,17 +62,19 @@ export function itemActions(
       if (!wanted.ok) {
         return wanted;
       }
-      if (!(await repository.setCriteria(owner, itemId, wanted.value, searchable))) {
-        return err(await unchanged(itemId));
+      if (
+        !(await repository.setCriteriaAndCancelProposals(owner, itemId, wanted.value, searchable))
+      ) {
+        return err(await whyUnchanged(itemId));
       }
       await propose(itemId);
       const item = (await repository.inventory(owner)).find((entry) => entry.id === itemId);
       return item ? ok({ item, unmatched: await unmatched(wanted.value) }) : err("item_not_found");
     },
     async removeItem({ itemId }: InferOutput<typeof removeItem>) {
-      const removed = await repository.remove(owner, itemId);
+      const removed = await repository.removeWithProposals(owner, itemId);
       if (!removed) {
-        return err(await unchanged(itemId));
+        return err(await whyUnchanged(itemId));
       }
       if (removed === "not_removed") {
         return err("removal_failed");

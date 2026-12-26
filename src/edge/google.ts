@@ -19,7 +19,6 @@ const google = {
 export const callbackPath = "/login/callback";
 
 type GoogleClient = { id: string; secret: string };
-// Created per environment (docs/deployment.md).
 export function googleClient(env: Env): GoogleClient {
   return { id: env.GOOGLE_CLIENT_ID, secret: env.GOOGLE_CLIENT_SECRET };
 }
@@ -37,14 +36,12 @@ export async function googleLoginUrl(client: GoogleClient, origin: string, login
     nonce: login.nonce,
     code_challenge: await calculatePKCECodeChallenge(login.verifier),
     code_challenge_method: "S256",
-    // Items belong to the account, so let the person see which one they use.
     prompt: "select_account",
   }).toString();
   return url.href;
 }
 
-// Throws unless Google vouches for this exact login attempt.
-export async function googleIdentity(
+export async function verifiedGoogleIdentity(
   client: GoogleClient,
   callback: URL,
   login: Attempt,

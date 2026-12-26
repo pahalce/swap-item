@@ -6,9 +6,7 @@ export const chatgpt = "https://chatgpt.com/connector_platform_oauth_redirect";
 export const muse = "https://agent.meta.ai/api/hatch/oauth/callback";
 const tokens = object({ access_token: string(), refresh_token: string() });
 
-/** 利用者のAIとして、Workerの公開された入口だけを使って接続する。 */
 export function oauthClient(env: () => object) {
-  // Workers以外の環境では、応答後も続ける処理を待たない。
   const context = { waitUntil: () => {}, passThroughOnException: () => {}, props: {} };
   const request = (path: string, init: RequestInit = {}) =>
     app.request(new URL(path, origin).href, init, env(), context);
@@ -24,7 +22,6 @@ export function oauthClient(env: () => object) {
       }),
     });
   }
-  /** AIが人のブラウザで開くURL。 */
   async function authorizePath(redirectUri = chatgpt) {
     const { client_id } = parse(
       object({ client_id: string() }),
@@ -48,7 +45,6 @@ export function oauthClient(env: () => object) {
       }).toString();
     return { path, client: { client_id, redirect_uri: redirectUri }, verifier };
   }
-  /** 同意画面を開いて答える。 */
   async function answer(path: string, session: string, answer: "allow" | "deny") {
     const page = await request(path, { headers: { Cookie: session } });
     const handle = /name="handle" value="([^"]+)"/u.exec(await page.text())?.[1] ?? "";
@@ -61,7 +57,6 @@ export function oauthClient(env: () => object) {
   function token(form: Record<string, string>) {
     return request("/oauth/token", { method: "POST", body: new URLSearchParams(form) });
   }
-  /** ログイン済みの人が許可し、AIがトークンを受け取るまで。 */
   async function connect(session: string, redirectUri = chatgpt) {
     const { path, client, verifier } = await authorizePath(redirectUri);
     const allowed = await answer(path, session, "allow");

@@ -4,8 +4,6 @@ export const videoLimit = 80_000_000;
 
 const formats = new Set(["video/mp4", "video/quicktime", "video/webm"]);
 
-// Check for a video track as well as a container header. MP4/MOV metadata
-// can follow the media data, so inspect the tail without buffering the file.
 async function isVideo(bucket: R2Bucket, key: string, size: number, mime: string) {
   const windowSize = 512 * 1024;
   async function read(offset: number) {
@@ -29,10 +27,9 @@ async function isVideo(bucket: R2Bucket, key: string, size: number, mime: string
     return false;
   }
   const track = /hdlr.{8}vide/su;
-  return (
-    track.test(prefix) ||
-    (size > windowSize && track.test(decoder.decode(await read(size - windowSize))))
-  );
+  const metadataAfterMedia = async () =>
+    size > windowSize && track.test(decoder.decode(await read(size - windowSize)));
+  return track.test(prefix) || (await metadataAfterMedia());
 }
 
 export async function uploadVideo(
@@ -91,13 +88,12 @@ export async function streamVideo(bucket: R2Bucket, id: string, range: string | 
   const { size } = info;
   let start = 0,
     end = size - 1;
-  // A Range this handler cannot parse (e.g. multiple ranges) is ignored per RFC 9110.
-  const match = range ? /^bytes=(\d*)-(\d*)$/u.exec(range) : null;
-  const partial = Boolean(match && (match[1] || match[2]));
-  if (match && partial) {
-    start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
-    if (match[1] && match[2]) {
-      end = Math.min(end, Number(match[2]));
+  const singleRange = range ? /^bytes=(\d*)-(\d*)$/u.exec(range) : null;
+  const partial = Boolean(singleRange && (singleRange[1] || singleRange[2]));
+  if (singleRange && partial) {
+    start = singleRange[1] ? Number(singleRange[1]) : Math.max(0, size - Number(singleRange[2]));
+    if (singleRange[1] && singleRange[2]) {
+      end = Math.min(end, Number(singleRange[2]));
     }
     if (start > end) {
       return new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + size } });

@@ -24,15 +24,11 @@ async function generateKeys() {
   return pair;
 }
 
-/**
- * Googleのトークン発行と公開鍵の代わり。Workerは署名も検証するため、本物と同じ経路を通る。
- */
 export async function fakeGoogle() {
   const codes = new Map<string, Code>();
   const [keys, stranger] = await Promise.all([generateKeys(), generateKeys()]);
 
   return {
-    /** 利用者がGoogleでアカウントを選んだ後に、ブラウザが戻ってくるURL。 */
     approve(googleUrl: string, claims: Partial<Claims> = {}, { forged = false } = {}) {
       const asked = new URL(googleUrl).searchParams;
       const code = crypto.randomUUID();
@@ -55,7 +51,6 @@ export async function fakeGoogle() {
       return asked.get("redirect_uri") + "?" + new URLSearchParams({ code, state }).toString();
     },
 
-    /** WorkerからGoogleへの通信に答える。 */
     async fetch(url: string, body: string) {
       if (url === "https://www.googleapis.com/oauth2/v3/certs") {
         const jwk = await crypto.subtle.exportKey("jwk", keys.publicKey);

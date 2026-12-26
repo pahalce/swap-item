@@ -7,11 +7,6 @@ import { origin } from "./google.ts";
 import { setupMembers } from "./members.ts";
 import { api, postVideo } from "./video.ts";
 
-/**
- * 利用者をa〜dのような名前で呼び分け、MCPのツールを呼ぶ操作を用意する。
- * 各利用者は最初に使った時に、GoogleでログインしてAIをつなぐ。
- * テストファイルは並列に動くため、機能ごとにファイルを分けるとテスト全体が速く終わる。
- */
 export function setupMcp() {
   const d1 = setupTestD1();
   const { member } = setupMembers(d1);
@@ -112,14 +107,13 @@ export function setupMcp() {
     return call(user, "respond_to_proposal", { proposalId, decision });
   }
 
-  // HTTP APIで利用者aとして呼び、拒否の理由を確認する。
-  async function message(operation: string, input: object) {
+  async function apiMessage(operation: string, input: object) {
     const env = { DB: d1.db, PHOTOS: d1.photos };
     const response = await api(env, await tokenOf("a"), operation, input);
     return { status: response.status, message: parse(string(), await response.json()) };
   }
 
-  return { d1, rpc, call, message, publish, list, register, proposal, vote };
+  return { d1, rpc, call, message: apiMessage, publish, list, register, proposal, vote };
 }
 
 export const rejected = (reason: string): { rejected: unknown } => ({

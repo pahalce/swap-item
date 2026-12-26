@@ -33,7 +33,7 @@ export function d1Matching(db: Database): MatchingRepository {
       );
       return { item, others: parse(array(listing), others) };
     },
-    async propose(pairs, createdAt) {
+    async proposeStillValid(pairs, createdAt) {
       const data = JSON.stringify(
         pairs.map(({ id, members }) => ({
           id,

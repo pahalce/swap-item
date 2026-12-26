@@ -41,7 +41,7 @@ export function d1Proposals(db: Database): ProposalRepository {
         }),
       );
     },
-    async unanswered(owner) {
+    async countUnanswered(owner) {
       const count = await db.$client
         .prepare(`SELECT count(*) AS n FROM participants m JOIN proposals p ON p.id=m.proposal
     WHERE m.owner=? AND m.decision IS NULL AND p.status='pending'`)
@@ -57,9 +57,7 @@ JOIN proposals p ON p.id=m.proposal WHERE p.id=? AND p.status='pending'`)
         .all();
       return parse(array(participant), results);
     },
-    async saveDecision({ proposalId: id, owner, decision, expectedVotes, status }) {
-      // Each statement is gated by the previous statement's affected row count.
-      // Votes cannot be changed, so their count is a monotonic version.
+    async saveDecisionIfVotesUnchanged({ proposalId: id, owner, decision, expectedVotes, status }) {
       const [vote] = await db.$client.batch([
         db.$client
           .prepare(`UPDATE participants SET decision=? WHERE proposal=? AND owner=? AND decision IS NULL

@@ -1,8 +1,6 @@
 import type { ProposalId } from "../exchange/domain.ts";
 import type { ItemId, Listing, Tags } from "../item/domain.ts";
 
-// Why `offer` satisfies `want`: one alternative whose tags it all has, or the
-// owner picked this very item. Tag conditions win when both apply.
 export function match(
   want: { criteria: ReadonlyArray<Tags>; interests?: Listing["interests"] },
   offer: Pick<Listing, "id" | "tags">,

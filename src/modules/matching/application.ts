@@ -17,6 +17,6 @@ export function createPropose(
     const proposals = await Promise.all(
       pairs.map(async (members) => ({ id: await hash(signatureOf(members)), members })),
     );
-    return repository.propose(proposals, now());
+    return repository.proposeStillValid(proposals, now());
   };
 }

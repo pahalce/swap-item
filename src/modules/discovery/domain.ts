@@ -32,6 +32,7 @@ import type { Criteria } from "../item/domain.ts";
 import { proposalId } from "../exchange/domain.ts";
 import { match } from "../matching/domain.ts";
 import type { Recommender, Signals } from "../recommendation/domain.ts";
+import { stopWords } from "./stop-words.ts";
 
 const pageSize = optional(pipe(number(), integer(), minValue(1), maxValue(20)));
 export const searchInput = strictObject({
@@ -66,8 +67,6 @@ export const resultItem = object({ id: itemId, ...summary });
 export const interest = object({ itemId, targetId: itemId, ...summary });
 export type InterestInput = InferOutput<typeof interestInput>;
 
-// Swiping: `like` adds the target as an exchange candidate for the user's item,
-// `pass` keeps it out of every deck of this user until they ask to see it again.
 export const deckInput = strictObject({ itemId: itemIdInput });
 export const swipeInput = strictObject({
   itemId: itemIdInput,
@@ -86,34 +85,6 @@ export const liked = object({
 });
 
 const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
-// Words dropped from a query before matching: search data, not text shown to anyone.
-/* oxlint-disable review/no-user-text */
-const stopWords = new Set([
-  "を",
-  "に",
-  "で",
-  "と",
-  "な",
-  "が",
-  "の",
-  "は",
-  "も",
-  "向け",
-  "使える",
-  "探し",
-  "探す",
-  "欲しい",
-  "たい",
-  "です",
-  "ます",
-  "もの",
-  "ください",
-  "て",
-  "いる",
-  "用",
-  "する",
-]);
-/* oxlint-enable review/no-user-text */
 export function searchTerms({
   query,
   keywords,
@@ -135,8 +106,6 @@ export function searchTerms({
   };
 }
 
-// An empty result is ambiguous to the searcher: nothing is published at all, or
-// the wording does not match. Name which, and what about the query may be the cause.
 export function emptySearch(query: ReturnType<typeof searchTerms>, listingsExist: boolean) {
   if (!listingsExist) {
     return { cause: "no_listings" } as const;
@@ -158,7 +127,6 @@ const node = {
   tags: listing.entries.tags,
   interests: listing.entries.interests,
 };
-// The user's own unexchanged item. A draft has no conditions of its own yet.
 export const mine = variant("status", [
   object({ ...node, status: literal("draft") }),
   object({ ...node, status: picklist(["private", "listed"]), criteria: listing.entries.criteria }),

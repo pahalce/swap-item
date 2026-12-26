@@ -1,14 +1,13 @@
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { ENVIRONMENTS } from "../environments.ts";
 
-// Local development uses the production config, so its D1 ID names the local database.
-const databaseId = ENVIRONMENTS.production.database.id;
+const localDevelopmentConfig = ENVIRONMENTS.production;
 export async function withLocalDatabase(run: (db: D1Database) => Promise<void>) {
   const mf = new Miniflare({
     ...convertV4MiniflareOptions({
       modules: true,
       script: "export default {};",
-      d1Databases: { DB: databaseId },
+      d1Databases: { DB: localDevelopmentConfig.database.id },
     }),
     resourcePersistencePath: ".cloudflare/state/v3",
   });

@@ -1,7 +1,5 @@
 import type { DealtCard, LikedCard } from "./client.ts";
 
-// Why this card may lead to an exchange, in one line. Most cards have no reason yet, and
-// then nothing is said.
 export function linkOf({ wantsYours, wanted }: DealtCard) {
   if (!wantsYours) {
     return null;

@@ -258,7 +258,6 @@ export const 渡す品を変える: Story = {
     await expect(canvas.getByRole("combobox")).toHaveAccessibleName("渡す品 ボードゲーム");
     await expect(canvas.getByRole("button", { name: "ほしい 1件" })).toBeVisible();
 
-    // The picker has the focus, and the keys of the deck still work.
     await userEvent.keyboard("{ArrowRight}");
     await expectTop("アコースティックギター");
   },

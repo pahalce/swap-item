@@ -22,9 +22,9 @@ export function accountActions(
       });
       return { ...login, state };
     },
-    finishLogin: async (state: string) => store.finishLogin(await hash(state), now()),
+    finishLogin: async (state: string) => store.consumeLogin(await hash(state), now()),
     async signIn(identity: Identity) {
-      const owner = await store.register(identity, generateId(), now());
+      const owner = await store.findOrRegister(identity, generateId(), now());
       const session = generateKey();
       await store.startSession({
         session: await hash(session),

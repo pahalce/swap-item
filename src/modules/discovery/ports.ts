@@ -16,9 +16,14 @@ import type {
 
 type ResultItem = InferOutput<typeof resultItem>;
 export type DiscoveryRepository = {
-  search: (owner: OwnerId, query: ReturnType<typeof searchTerms>) => Promise<Array<ResultItem>>;
-  // Returns up to limit + 1 published items of other owners.
-  browse: (owner: OwnerId, query: ReturnType<typeof browseTerms>) => Promise<Array<ResultItem>>;
+  searchWithOneExtra: (
+    owner: OwnerId,
+    query: ReturnType<typeof searchTerms>,
+  ) => Promise<Array<ResultItem>>;
+  browseWithOneExtra: (
+    owner: OwnerId,
+    query: ReturnType<typeof browseTerms>,
+  ) => Promise<Array<ResultItem>>;
   network: (
     owner: OwnerId,
     itemId: ItemId,
@@ -28,12 +33,8 @@ export type DiscoveryRepository = {
   openMatch: (owner: OwnerId, pair: InterestInput) => Promise<ProposalId | null>;
   undecided: (owner: OwnerId, itemId: ItemId) => Promise<Array<Card>>;
   liked: (owner: OwnerId, itemId: ItemId) => Promise<Array<InferOutput<typeof liked>>>;
-  // False when the target is not another owner's published, unexchanged item.
-  // Passing on the same item again succeeds without a second record.
   pass: (owner: OwnerId, targetId: ItemId, now: number) => Promise<boolean>;
-  // Whether anything the user passed on can still be exchanged.
   hasPassed: (owner: OwnerId) => Promise<boolean>;
-  // Forget one pass, or every pass of the user when no target is given.
-  forgetPasses: (owner: OwnerId, targetId: ItemId | null) => Promise<void>;
+  forgetPasses: (owner: OwnerId, targetId: ItemId | "all") => Promise<void>;
   interests: (owner: OwnerId) => Promise<Array<InferOutput<typeof interest>>>;
 };

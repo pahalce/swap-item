@@ -24,14 +24,11 @@ import type { Result } from "../shared/domain.ts";
 
 export const maxActiveItems = 20;
 
-// IDs restored from the store are trusted as they are; IDs from a client must be UUIDs.
 export const itemId = pipe(string(), minLength(1), brand("ItemId"));
 export const itemIdInput = pipe(string(), uuid(), brand("ItemId"));
 export type ItemId = InferOutput<typeof itemId>;
 
 export const text = (max: number) => pipe(string(), minLength(1), maxLength(max), regex(/\S/));
-// What a client sends. Matching compares normalized values only, so these become
-// Tags and Criteria through toTags and toCriteria before they are stored or compared.
 export const tagsInput = pipe(array(text(64)), minLength(1), maxLength(20));
 const criteriaInput = pipe(array(tagsInput), minLength(1), maxLength(10));
 export const tags = pipe(tagsInput, brand("Tags"));
@@ -65,17 +62,12 @@ const view = {
 };
 export const itemView = object(view);
 const owned = { ...view, preference: nullable(text(500)), tags };
-// draft: no conditions yet, so neither matched nor shown to others.
-// private: matched automatically, hidden from other users' search.
-// listed: matched automatically and shown in search.
-// exchanged: given away in an accepted proposal.
 export const inventoryItem = variant("status", [
   object({ ...owned, status: literal("draft") }),
   object({ ...owned, status: picklist(["private", "listed"]), criteria }),
   object({ ...owned, status: literal("exchanged"), criteria: nullable(criteria) }),
 ]);
 export type Item = InferOutput<typeof inventoryItem>;
-// Matching needs conditions, so only these can be offered for a candidate.
 export const canOffer = (item: Item) => item.status === "private" || item.status === "listed";
 export type ActiveItem = Exclude<Item, { status: "exchanged" }>;
 
@@ -100,7 +92,6 @@ function normalizeCriteria(alternatives: ReadonlyArray<ReadonlyArray<string>>) {
   return [...groups.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, group]) => group);
 }
 
-// Normalizing can break a limit the raw input met (NFKC may lengthen a tag).
 export function toTags(values: ReadonlyArray<string>): Result<Tags, "invalid_tags"> {
   const parsed = safeParse(tags, normalize(values));
   return parsed.success ? ok(parsed.output) : err("invalid_tags");
@@ -117,8 +108,6 @@ export function searchText(description: string | null, values: Tags, title: stri
   return [title, description, ...values].filter(Boolean).join(" ").normalize("NFKC").toLowerCase();
 }
 
-// Decide what a registration creates. Without conditions the item is a draft;
-// with them it stays private unless the user agreed to publish it.
 export function draftItem(
   { videoAnalysis, preference, alternatives, searchable }: InferOutput<typeof registerItem>,
   source: { id: ItemId; video: string },
@@ -150,8 +139,6 @@ export function draftItem(
   });
 }
 
-// Matching is exact on normalized tags, so an English or differently spelled tag
-// silently never matches. Pick the alternatives no published item satisfies today.
 export function unmatchedAlternatives(wanted: Criteria, offered: ReadonlyArray<boolean>) {
   return wanted.filter((_, i) => !offered[i]);
 }

@@ -29,28 +29,22 @@ const cardsOf = (ids: Array<string>) =>
 
 describe("スワイプする品の並び", () => {
   it("推薦ロジックを渡した時、品ごとの希望の情報をもとに、そのロジックが決めた順に並ぶこと", () => {
-    // Arrange
     const cards = cardsOf(["時計", "カメラ", "鞄"]);
 
-    // Act
     const deck = dealDeck(mine, listings, cards, (candidates) =>
       ["picked", "conditions", null].flatMap((want) =>
         candidates.filter(({ theyWant }) => theyWant === want),
       ),
     );
 
-    // Assert
     expect(deck.cards.map(({ id }) => id)).toEqual(["鞄", "カメラ", "時計"]);
     expect(deck.hasMore).toBe(false);
   });
   it("一度に渡す20件を超える時、続きがあると分かること", () => {
-    // Arrange
     const cards = cardsOf(Array.from({ length: 21 }, (_, index) => `品${index}`));
 
-    // Act
     const deck = dealDeck(mine, listings, cards, (candidates) => candidates);
 
-    // Assert
     expect(deck.cards).toHaveLength(20);
     expect(deck.hasMore).toBe(true);
   });
@@ -58,10 +52,8 @@ describe("スワイプする品の並び", () => {
 
 describe("カードに添える情報", () => {
   it("相手の希望と自分の希望が異なる品がある時、それぞれを区別して伝えること", () => {
-    // Act
     const described = describeCards(mine, listings, cardsOf(["カメラ", "鞄", "時計"]));
 
-    // Assert
     expect(described.map(({ wantsYours, wanted }) => ({ wantsYours, wanted }))).toEqual([
       { wantsYours: true, wanted: false },
       { wantsYours: true, wanted: false },

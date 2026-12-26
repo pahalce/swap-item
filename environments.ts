@@ -1,5 +1,3 @@
-// Deployed environments.
-// The D1 IDs are also hard-coded in .github/workflows and package.json.
 export const ENVIRONMENTS = {
   production: {
     workerName: "swap-item",

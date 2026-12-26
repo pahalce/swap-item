@@ -8,10 +8,9 @@ import type { ProposalRepository } from "./ports.ts";
 export function exchangeActions(repository: ProposalRepository, owner: OwnerId) {
   return {
     recommendations: () => repository.offers(owner, true),
-    unanswered: () => repository.unanswered(owner),
+    unanswered: () => repository.countUnanswered(owner),
     listProposals: () => repository.offers(owner),
     async respond(input: InferOutput<typeof respondInput>) {
-      // Votes are immutable. Each conflict consumes one remaining vote or closes the proposal.
       let previousVotes = -1;
       for (;;) {
         const participants = await repository.pendingParticipants(input.proposalId);
@@ -19,10 +18,11 @@ export function exchangeActions(repository: ProposalRepository, owner: OwnerId) 
         if (!change.ok) {
           return change;
         }
-        if (change.value.expectedVotes <= previousVotes) {
+        const votesIncreased = change.value.expectedVotes > previousVotes;
+        if (!votesIncreased) {
           return err("proposal_unavailable");
         }
-        if (await repository.saveDecision(change.value)) {
+        if (await repository.saveDecisionIfVotesUnchanged(change.value)) {
           return ok({ status: change.value.status });
         }
         previousVotes = change.value.expectedVotes;

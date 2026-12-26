@@ -25,12 +25,10 @@ function firstVisit() {
     localStorage.setItem(hintKey, "shown");
     return first;
   } catch {
-    // Storage can be blocked; swiping works without the hint.
     return false;
   }
 }
 
-// What the user gives, between the two answers: the trade is always in sight.
 function OfferPicker({
   offers,
   offer,
@@ -87,7 +85,6 @@ function OfferPicker({
   );
 }
 
-// Wide screens have room to answer the next question before it is asked.
 function SidePanel({ card }: { card: DealtCard }) {
   return (
     <aside data-panel aria-label="この品について">
@@ -157,7 +154,6 @@ export function App({
   const [opened, setOpened] = useState<string | null>(null);
   const offer = data.offers.find(({ id }) => id === session.shownOfferId) ?? null;
   const top = session.entries[session.index] ?? null;
-  // The details close by themselves when their card is decided.
   const detail = top && top.key === opened ? top.card : null;
   return (
     <div data-app>
@@ -254,7 +250,6 @@ export function App({
         onClose={() => setOpened(null)}
         onDecide={(decision) => opened && session.decide(opened, decision)}
       />
-      {/* A match waits until the finger is off the next card. */}
       <MatchDialog
         match={holding || detail ? null : session.match}
         offer={offer}

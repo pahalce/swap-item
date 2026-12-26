@@ -20,7 +20,7 @@ async function prepareItems(owners: Array<string>) {
   const items = d1Items(d1.client);
   for (const id of owners) {
     await items.add(draftItem(id, id));
-    await items.setCriteria(owner(id), item(id), wanted(["本"]));
+    await items.setCriteriaAndCancelProposals(owner(id), item(id), wanted(["本"]));
   }
   return items;
 }
@@ -33,34 +33,33 @@ function pair(a: string, b: string) {
 }
 describe("D1の提案作成", () => {
   it("探索後に条件が変わった時、古い版の提案を作成しないこと", async () => {
-    // Arrange
     const items = await prepareItems(["a", "b"]);
     const repository = d1Matching(d1.client);
     const candidate = pair("a", "b");
-    await items.setCriteria(owner("b"), item("b"), wanted(["時計"]));
+    await items.setCriteriaAndCancelProposals(owner("b"), item("b"), wanted(["時計"]));
 
-    // Act
-    const created = await repository.propose([{ id: proposal("old"), members: candidate }], 1);
+    const created = await repository.proposeStillValid(
+      [{ id: proposal("old"), members: candidate }],
+      1,
+    );
 
-    // Assert
     expect(created).toEqual([]);
     expect(await d1Proposals(d1.client).offers(owner("a"))).toEqual([]);
   });
   it("探索後に別の交換が成立した時、成立済みの品を再提案せず相手の候補からも外すこと", async () => {
-    // Arrange
     await prepareItems(["a", "b", "c"]);
     const repository = d1Matching(d1.client);
     const proposals = d1Proposals(d1.client);
     const candidate = pair("a", "c");
-    await repository.propose([{ id: proposal("first"), members: pair("a", "b") }], 1);
-    await proposals.saveDecision({
+    await repository.proposeStillValid([{ id: proposal("first"), members: pair("a", "b") }], 1);
+    await proposals.saveDecisionIfVotesUnchanged({
       owner: owner("a"),
       proposalId: proposal("first"),
       decision: "approve",
       status: "pending",
       expectedVotes: 0,
     });
-    await proposals.saveDecision({
+    await proposals.saveDecisionIfVotesUnchanged({
       owner: owner("b"),
       proposalId: proposal("first"),
       decision: "approve",
@@ -68,25 +67,23 @@ describe("D1の提案作成", () => {
       expectedVotes: 1,
     });
 
-    // Act
-    const created = await repository.propose([{ id: proposal("second"), members: candidate }], 2);
+    const created = await repository.proposeStillValid(
+      [{ id: proposal("second"), members: candidate }],
+      2,
+    );
     const around = await repository.around(item("c"));
 
-    // Assert
     expect(created).toEqual([]);
     expect(await proposals.offers(owner("c"))).toEqual([]);
     expect(around?.others).toEqual([]);
   });
   it("一度に複数の組を渡した時、有効な組だけ提案を作り、参加者を取り違えないこと", async () => {
-    // Arrange
     const items = await prepareItems(["a", "b", "c", "d"]);
-    await items.setCriteria(owner("c"), item("c"), wanted(["時計"]));
+    await items.setCriteriaAndCancelProposals(owner("c"), item("c"), wanted(["時計"]));
     const pairs = ["b", "c", "d"].map((id) => ({ id: proposal(id), members: pair("a", id) }));
 
-    // Act
-    const created = await d1Matching(d1.client).propose(pairs, 1);
+    const created = await d1Matching(d1.client).proposeStillValid(pairs, 1);
 
-    // Assert
     expect(created.toSorted()).toEqual(["b", "d"]);
     const { results } = await d1.db
       .prepare("SELECT proposal,give,receive FROM participants ORDER BY proposal,give")
@@ -99,24 +96,23 @@ describe("D1の提案作成", () => {
     ]);
   });
   it("双方の操作から同じ組が同時に届いた時、提案は1件だけになり、どちらにも同じ提案を返すこと", async () => {
-    // Arrange
     await prepareItems(["a", "b"]);
     const repository = d1Matching(d1.client);
     const same = [{ id: proposal("same"), members: pair("a", "b") }];
 
-    // Act
-    const results = await Promise.all([repository.propose(same, 1), repository.propose(same, 2)]);
+    const results = await Promise.all([
+      repository.proposeStillValid(same, 1),
+      repository.proposeStillValid(same, 2),
+    ]);
 
-    // Assert
     expect(results).toEqual([["same"], ["same"]]);
     expect(await d1Proposals(d1.client).offers(owner("a"))).toMatchObject([{ size: 2 }]);
   });
 });
 
 it("探索後に個別候補を解除して再登録した時、解除前の候補で提案を保存できないこと", async () => {
-  // Arrange
   const items = await prepareItems(["a", "b"]);
-  await items.setCriteria(owner("a"), item("a"), wanted(["時計"]));
+  await items.setCriteriaAndCancelProposals(owner("a"), item("a"), wanted(["時計"]));
   const discovery = d1Discovery(d1.client);
   const target = { itemId: item("a"), targetId: item("b") };
   await discovery.register(owner("a"), target, "old");
@@ -128,13 +124,11 @@ it("探索後に個別候補を解除して再登録した時、解除前の候�
   await discovery.remove(owner("a"), target);
   await discovery.register(owner("a"), target, "new");
 
-  // Act
-  const saved = await d1Matching(d1.client).propose(
+  const saved = await d1Matching(d1.client).proposeStillValid(
     [{ id: proposal("stale"), members: candidate }],
     1,
   );
 
-  // Assert
   expect(saved).toEqual([]);
   expect(await d1Proposals(d1.client).offers(owner("a"))).toEqual([]);
 });

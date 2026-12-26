@@ -50,8 +50,8 @@ export function swipeActions(
     },
     async decide({ decision, ...pair }: InferOutput<typeof swipeInput>) {
       if (decision === "pass") {
-        // An earlier like may still stand, for example when its undo never arrived.
-        await repo.remove(owner, pair);
+        const withdrawEarlierLike = () => repo.remove(owner, pair);
+        await withdrawEarlierLike();
         return (await repo.pass(owner, pair.targetId, now()))
           ? ok({ match: null })
           : err("target_unavailable");
@@ -74,7 +74,7 @@ export function swipeActions(
         ? ok({ match: proposalId && { proposalId } })
         : err("interest_not_found");
     },
-    forgetPasses: () => repo.forgetPasses(owner, null),
+    forgetPasses: () => repo.forgetPasses(owner, "all"),
   };
 }
 
@@ -91,7 +91,7 @@ export function discoveryActions(
       if (!query.terms.length && !query.tags.length) {
         return err("search_terms_required");
       }
-      const rows = await repo.search(owner, query);
+      const rows = await repo.searchWithOneExtra(owner, query);
       const result = {
         items: rows.slice(0, query.limit),
         nextOffset: rows.length > query.limit ? query.offset + query.limit : null,
@@ -99,12 +99,12 @@ export function discoveryActions(
       if (rows.length || query.offset) {
         return ok({ ...result, empty: null });
       }
-      const any = await repo.browse(owner, browseTerms({ limit: 1 }));
+      const any = await repo.browseWithOneExtra(owner, browseTerms({ limit: 1 }));
       return ok({ ...result, empty: emptySearch(query, any.length > 0) });
     },
     async browseItems(input: InferOutput<typeof browseInput>) {
       const query = browseTerms(input);
-      const rows = await repo.browse(owner, query);
+      const rows = await repo.browseWithOneExtra(owner, query);
       return { items: rows.slice(0, query.limit), hasMore: rows.length > query.limit };
     },
     async findExchangeCandidates({ itemId, ...options }: InferOutput<typeof candidatesInput>) {

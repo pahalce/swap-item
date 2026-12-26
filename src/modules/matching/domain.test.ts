@@ -21,20 +21,16 @@ const [, clock] = others;
 
 describe("お互いの希望が合う組", () => {
   it("相手の品がある時、条件か個別の選択で両方が希望している他人の品だけと組になること", () => {
-    // Act
     const pairs = pairsOf(book, others);
 
-    // Assert
     expect(pairs.map((pair) => pair.map(({ give }) => give))).toEqual([
       ["aカメラ", "b本"],
       ["b本", "c時計"],
     ]);
   });
   it("どちらの品から探しても、同じ提案として識別されること", () => {
-    // Act
     const signatures = [pairsOf(book, [clock]), pairsOf(clock, [book])].flat().map(signatureOf);
 
-    // Assert
     expect(signatures).toEqual(["b本.1.選択1_c時計.3", "b本.1.選択1_c時計.3"]);
   });
 });

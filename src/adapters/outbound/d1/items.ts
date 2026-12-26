@@ -13,8 +13,6 @@ import {
 import type { ItemRepository } from "../../../modules/item/ports.ts";
 import type { OwnerId } from "../../../modules/shared/domain.ts";
 
-// The table keeps a status as three columns: `exchanged`, a nullable `criteria`,
-// and `search_text`, which is filled only while the item is shown in search.
 export function status(row: { exchanged: boolean; criteria: unknown; searchable: boolean }) {
   if (row.exchanged) {
     return "exchanged";
@@ -24,7 +22,6 @@ export function status(row: { exchanged: boolean; criteria: unknown; searchable:
   }
   return row.searchable ? "listed" : "private";
 }
-// The same "listed" state as a condition on the row aliased `item`.
 export const published = (item: string) =>
   `${item}.exchanged=0 AND ${item}.criteria IS NOT NULL AND ${item}.search_text IS NOT NULL`;
 
@@ -54,7 +51,6 @@ export function d1Items(db: Database): ItemRepository {
       if (!gate) {
         return (await insert.run()).meta.changes === 1 ? "added" : "limit_reached";
       }
-      // Consume the link only if this same transaction created its item.
       const [result] = await db.$client.batch([
         insert,
         db.$client
@@ -67,7 +63,6 @@ export function d1Items(db: Database): ItemRepository {
       if (result?.meta.changes === 1) {
         return "added";
       }
-      // The insert has two conditions; read which one most likely refused it.
       const held = await db.$client
         .prepare("SELECT count(*) AS held FROM items WHERE owner=? AND exchanged=0")
         .bind(item.owner)
@@ -100,7 +95,7 @@ export function d1Items(db: Database): ItemRepository {
         })),
       );
     },
-    async setCriteria(owner, id, criteria, searchable) {
+    async setCriteriaAndCancelProposals(owner, id, criteria, searchable) {
       const current = await db
         .select({
           title: items.title,
@@ -115,7 +110,6 @@ export function d1Items(db: Database): ItemRepository {
       }
       const text = searchText(current.description, parse(tags, current.tags), current.title);
       const encoded = JSON.stringify(criteria);
-      // Decide visibility under the write lock so a concurrent opt-out cannot be undone by an edit.
       const [updated] = await db.$client.batch([
         db.$client
           .prepare(`UPDATE items SET search_text=CASE
@@ -142,7 +136,7 @@ export function d1Items(db: Database): ItemRepository {
       ]);
       return updated?.meta.changes === 1;
     },
-    async offered(owner, criteria) {
+    async offeredByOthers(owner, criteria) {
       const { results } = await db.$client
         .prepare(`SELECT EXISTS (SELECT 1 FROM items i
           WHERE i.owner<>? AND ${published("i")}
@@ -153,7 +147,7 @@ export function d1Items(db: Database): ItemRepository {
         .all<{ found: number }>();
       return results.map((row) => row.found === 1);
     },
-    async remove(owner, id) {
+    async removeWithProposals(owner, id) {
       const current = await db.$client
         .prepare(`SELECT photo,video,(SELECT json_group_array(DISTINCT proposal) FROM participants
           WHERE give=items.id OR receive=items.id) AS proposals
@@ -163,9 +157,6 @@ export function d1Items(db: Database): ItemRepository {
       if (!current) {
         return null;
       }
-      // Every statement is gated on the item still being the owner's and unexchanged.
-      // A proposal created after the read keeps a foreign key to the item, so the
-      // DELETE fails and the whole batch rolls back instead of leaving a dangling row.
       const owned = "EXISTS (SELECT 1 FROM items WHERE id=? AND owner=? AND exchanged=0)";
       const batch = await db.$client
         .batch([
@@ -201,7 +192,6 @@ export function d1Items(db: Database): ItemRepository {
   };
 }
 
-// The web catalog includes the viewer's public items and their photos.
 export async function browseItems(db: Database, query: string, offset: number, limit: number) {
   const rows = await db
     .select({
@@ -230,8 +220,6 @@ export async function browseItems(db: Database, query: string, offset: number, l
   return parse(array(object({ ...itemView.entries, tags })), rows);
 }
 
-// `path` is the item's own video or photo. The recipient may view it while the
-// proposal is open or once it is accepted, not after it was declined or cancelled.
 export async function canViewMedia(db: Database, owner: OwnerId, id: string, path: string) {
   const row = await db.$client
     .prepare(`SELECT 1 FROM items i WHERE i.id=? AND (i.video=? OR i.photo=?) AND
