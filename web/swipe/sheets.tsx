@@ -26,7 +26,7 @@ import type { Decision } from "./motion.ts";
 import type { Match } from "./session.ts";
 import { outlookOf, statusOf } from "./words.ts";
 
-const wide = "(min-width: 960px)";
+const wide = "(min-width: 60rem)";
 function useSheetSide() {
   const isWide = useSyncExternalStore(
     (changed) => {
