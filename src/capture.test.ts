@@ -30,6 +30,7 @@ const storedVideos = async () => (await d1.photos.list({ prefix: "videos/" })).o
 
 afterEach(async () => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   await d1.photos.delete((await storedVideos()).map(({ key }) => key));
 });
 
@@ -122,13 +123,16 @@ describe("受け付ける動画", () => {
   });
 });
 
-async function play(range: string) {
+async function play(range?: string, stored = true) {
   const { owner, cookie } = await member();
   const id = crypto.randomUUID();
   const path = "/items/videos/" + id;
   await storeItem(d1.db, { id, owner, tags: ["本"], video: path });
-  await d1.photos.put("videos/" + id, "0123456789");
-  return app.request(origin + path, { headers: { cookie, Range: range } }, env());
+  if (stored) {
+    await d1.photos.put("videos/" + id, "0123456789");
+  }
+  const headers = { cookie, ...(range !== undefined && { Range: range }) };
+  return app.request(origin + path, { headers }, env());
 }
 
 describe("動画の部分再生", () => {
@@ -136,6 +140,11 @@ describe("動画の部分再生", () => {
     { range: "bytes=-3", body: "789", contentRange: "bytes 7-9/10" },
     { range: "bytes=8-", body: "89", contentRange: "bytes 8-9/10" },
     { range: "bytes=8-99", body: "89", contentRange: "bytes 8-9/10" },
+    { range: "bytes=0-", body: "0123456789", contentRange: "bytes 0-9/10" },
+    { range: "bytes=0-1", body: "01", contentRange: "bytes 0-1/10" },
+    { range: "bytes=-99", body: "0123456789", contentRange: "bytes 0-9/10" },
+    { range: "bytes=8-" + "9".repeat(30), body: "89", contentRange: "bytes 8-9/10" },
+    { range: "bytes=-" + "9".repeat(30), body: "0123456789", contentRange: "bytes 0-9/10" },
   ])("$range を求めた時、$contentRange を返すこと", async ({ range, body, contentRange }) => {
     const response = await play(range);
 
@@ -144,10 +153,72 @@ describe("動画の部分再生", () => {
     expect(await response.text()).toBe(body);
   });
 
-  it("動画の長さを超える位置を求めた時、416と全体の長さを返すこと", async () => {
-    const response = await play("bytes=10-");
+  it.each(["bytes=10-", "bytes=10-12", "bytes=-0", "bytes=5-2", "bytes=" + "9".repeat(30) + "-"])(
+    "返せる部分がない $0 を求めた時、416と全体の長さを返すこと",
+    async (range) => {
+      const response = await play(range);
+
+      expect(response.status).toBe(416);
+      expect(response.headers.get("Content-Range")).toBe("bytes */10");
+    },
+  );
+
+  it.each([undefined, "bytes=-", "bytes=0-1,4-5"])(
+    "範囲を1つに決められない指定（$0）の時、動画全体を返すこと",
+    async (range) => {
+      const response = await play(range);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("Content-Range")).toBeNull();
+      expect(response.headers.get("Content-Length")).toBe("10");
+      expect(await response.text()).toBe("0123456789");
+    },
+  );
+
+  it.each([undefined, "bytes=0-1", "bytes=5-2"])(
+    "動画がない時に $0 を求めると、404を返すこと",
+    async (range) => {
+      const response = await play(range, false);
+
+      expect(response.status).toBe(404);
+    },
+  );
+
+  it("末尾より先を求めてR2がエラーにせず全体を返した時も、416と全体の長さを返すこと", async () => {
+    const { owner, cookie } = await member();
+    const id = crypto.randomUUID();
+    const path = "/items/videos/" + id;
+    await storeItem(d1.db, { id, owner, tags: ["本"], video: path });
+    await d1.photos.put("videos/" + id, "0123456789");
+    const ignoringRange = { get: (key: string) => d1.photos.get(key) };
+
+    const response = await app.request(
+      origin + path,
+      { headers: { cookie, Range: "bytes=10-" } },
+      { ...env(), PHOTOS: ignoringRange },
+    );
 
     expect(response.status).toBe(416);
     expect(response.headers.get("Content-Range")).toBe("bytes */10");
+  });
+  it("範囲内の読み取りにR2が失敗した時、416にせず500を返すこと", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { owner, cookie } = await member();
+    const id = crypto.randomUUID();
+    const path = "/items/videos/" + id;
+    await storeItem(d1.db, { id, owner, tags: ["本"], video: path });
+    await d1.photos.put("videos/" + id, "0123456789");
+    const failing = {
+      head: d1.photos.head.bind(d1.photos),
+      get: () => Promise.reject(new Error("R2 is unavailable")),
+    };
+
+    const response = await app.request(
+      origin + path,
+      { headers: { cookie, Range: "bytes=0-1" } },
+      { ...env(), PHOTOS: failing },
+    );
+
+    expect(response.status).toBe(500);
   });
 });
