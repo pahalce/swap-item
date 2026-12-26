@@ -162,6 +162,7 @@ export default defineConfig({
     tasks: {
       unit: "vp test",
       unused: "knip",
+      types: ["cf workers types", "tsc", "tsc -p scripts", "tsc -p web", "tsc -p e2e"],
       stories: "vp test run --config vitest.browser.config.ts",
     },
   },
