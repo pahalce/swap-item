@@ -1,6 +1,11 @@
 name: Set up browsers
 description: テストに使うChromiumとWebKit、必要なライブラリとフォントを用意する（先にsetupを実行する）
 
+inputs:
+  save:
+    description: キャッシュがない時に作って保存するか。保存には時間がかかるため、1つのジョブだけで true にする
+    default: "false"
+
 runs:
   using: composite
   steps:
@@ -14,7 +19,7 @@ runs:
 
     - name: Restore browsers
       id: browsers
-      uses: actions/cache@v5
+      uses: actions/cache/restore@v5
       with:
         path: |
           ~/.cache/ms-playwright
@@ -27,13 +32,36 @@ runs:
       if: steps.browsers.outputs.cache-hit != 'true'
       shell: bash
       run: |
-        stamp="$(mktemp)"
+        dpkg-query --show | sort > "$RUNNER_TEMP/packages-before"
+        touch "$RUNNER_TEMP/before-install"
         sleep 1
         playwright install --with-deps --only-shell chromium webkit
-        sudo find /usr /etc /var/cache/fontconfig -xdev \( -type f -o -type l \) -cnewer "$stamp" \
-          -not -path '/usr/share/doc/*' -not -path '/usr/share/man/*' -print0 \
-          | sudo tar --create --file "$HOME/.cache/browser-system.tar" --null --files-from -
+
+    # /usr 全体から新しいファイルを探すと1分以上かかる。増えたパッケージのファイルに、
+    # インストール時に作られるリンクや索引（ld.so.cache など）の置き場所を足す。
+    - name: Collect system libraries
+      if: steps.browsers.outputs.cache-hit != 'true' && inputs.save == 'true'
+      shell: bash
+      run: |
+        {
+          dpkg-query --show | sort | comm -13 "$RUNNER_TEMP/packages-before" - | cut -f1 | xargs dpkg --listfiles
+          sudo find /etc "/usr/lib/$(uname -m)-linux-gnu" /usr/share/fonts /usr/share/glib-2.0 /var/cache/fontconfig \
+            -xdev -cnewer "$RUNNER_TEMP/before-install"
+        } | grep -vE '^/usr/share/(doc|man)/' | sort -u \
+          | while IFS= read -r file; do
+              if [ -L "$file" ] || [ -f "$file" ]; then printf '%s\n' "$file"; fi
+            done > "$RUNNER_TEMP/system-files"
+        sudo tar --create --file "$HOME/.cache/browser-system.tar" --files-from "$RUNNER_TEMP/system-files"
         sudo chown "$USER" "$HOME/.cache/browser-system.tar"
+
+    - name: Save browsers
+      if: steps.browsers.outputs.cache-hit != 'true' && inputs.save == 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: |
+          ~/.cache/ms-playwright
+          ~/.cache/browser-system.tar
+        key: ${{ steps.browsers.outputs.cache-primary-key }}
 
     - name: Restore system libraries
       if: steps.browsers.outputs.cache-hit == 'true'

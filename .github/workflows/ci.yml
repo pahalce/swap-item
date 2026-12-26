@@ -131,7 +131,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Chromium, args: --project chrome --project android }
+          - { name: Chromium, args: --project chrome --project android, save-browsers: true }
           - { name: Safari, args: --project safari }
           - { name: iPhone, args: --project iphone }
 
@@ -144,6 +144,8 @@ jobs:
 
       - name: Set up browsers
         uses: ./.github/actions/setup-browsers
+        with:
+          save: ${{ matrix.save-browsers == true }}
 
       - name: Build
         run: vp build
