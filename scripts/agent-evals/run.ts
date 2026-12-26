@@ -136,7 +136,7 @@ async function perform({ evalCase, variant, index }: Trial) {
     join(directory, "changes.json"),
     JSON.stringify({ ...changes, refused, exitCode, model: options.model }),
   );
-  rmSync(join(sandbox.repository, "node_modules"), { recursive: true, force: true });
+  rmSync(join(directory, "home"), { recursive: true, force: true });
   rmSync(join(directory, "usr"), { recursive: true, force: true });
   const stderr = readFileSync(join(directory, "stderr.txt"), "utf8").trim();
   process.stderr.write(

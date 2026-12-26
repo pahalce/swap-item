@@ -9,6 +9,7 @@ const cacheRoot = process.env["AGENT_EVALS_HOME"] ?? "/var/tmp/swap-item-agent-e
 export const runsRoot = join(cacheRoot, "runs");
 export const toolsRoot = join(cacheRoot, "tools");
 export const nodesRoot = join(cacheRoot, "nodes");
+export const packagesRoot = join(cacheRoot, "packages");
 
 for (const directory of [runsRoot, toolsRoot, nodesRoot]) {
   mkdirSync(directory, { recursive: true });

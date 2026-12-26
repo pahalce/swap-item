@@ -21,7 +21,7 @@ import {
   string,
 } from "valibot";
 import type { EvalCase } from "./case.ts";
-import { repositoryRoot, variantsRoot } from "./paths.ts";
+import { packagesRoot, repositoryRoot, variantsRoot } from "./paths.ts";
 import { nodeHome } from "./tools.ts";
 
 const slug = "pahalce/swap-item";
@@ -117,7 +117,7 @@ export function prepareSandbox(directory: string, evalCase: EvalCase, variant: s
   const base = run("git", ["rev-parse", "HEAD"]);
 
   if (evalCase.installed) {
-    run("pnpm", ["install", "--frozen-lockfile", "--silent"]);
+    run("pnpm", ["install", "--frozen-lockfile", "--silent", "--store-dir", packagesRoot]);
   }
   if (evalCase.branch !== undefined) {
     run("git", ["switch", "--quiet", "--create", evalCase.branch]);
