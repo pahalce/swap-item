@@ -1,14 +1,14 @@
 import { parse } from "valibot";
 import { it, expect } from "vite-plus/test";
 import { setupTestD1 } from "../../../../tests/d1.ts";
-import { draftItem } from "../../../../tests/items.ts";
+import { privateItem } from "../../../../tests/items.ts";
 import { ownerId } from "../../../modules/shared/domain.ts";
 import { d1Items } from "./items.ts";
 
 const d1 = setupTestD1();
 it("未交換の品が19件の時、同時登録しても本人の品は20件までに収まること", async () => {
   const items = d1Items(d1.client);
-  const add = (id: string, owner = "a") => items.add(draftItem(id, owner));
+  const add = (id: string, owner = "a") => items.add(privateItem(id, owner));
   for (let i = 0; i < 19; i++) {
     await add(String(i));
   }

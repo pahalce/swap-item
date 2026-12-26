@@ -1,17 +1,16 @@
 import type { Draft } from "../../modules/capture/domain.ts";
-import type { emptySearch, exchangeCandidates } from "../../modules/discovery/domain.ts";
+import type { emptySearch } from "../../modules/discovery/domain.ts";
 import type { Offer } from "../../modules/exchange/domain.ts";
 import { maxActiveItems } from "../../modules/item/domain.ts";
-import type { Item, Tags } from "../../modules/item/domain.ts";
+import type { Item } from "../../modules/item/domain.ts";
 
 export const errorMessages = {
-  publish_requires_conditions:
-    "検索への公開を指定するには交換条件(alternatives)も指定してください。",
   invalid_tags: "正規化後のタグが不正です。タグは1〜20個、各64字以内にしてください。",
-  invalid_criteria: "正規化後の条件が不正です。条件は1〜10組、各タグ64字以内にしてください。",
   item_limit_reached: `未交換の品は1人${maxActiveItems}件までです。`,
   item_not_found:
     "本人の未交換の品が見つかりません。list_itemsで品のIDを確認して指定してください。",
+  item_not_offered:
+    "公開中の本人の品が見つかりません。list_itemsで状態を確認し、非公開なら本人の同意を得てset_visibilityで公開してください。",
   removal_failed:
     "品を削除できませんでした。品は残っています。少し待ってからもう一度お試しください。",
   item_exchanged: "交換済みの品は変更も削除もできません。",
@@ -22,8 +21,8 @@ export const errorMessages = {
   video_not_viewed: "先にget_capture_videoで撮影した動画を取得し、内容を最後まで確認してください。",
   stale_confirmation: "確認内容が古いか期限切れです。最新の登録案と本人の同意を確認してください。",
   search_terms_required:
-    "検索する語句またはタグを指定してください。条件なしで探す場合はbrowse_itemsを使います。",
-  interest_unavailable: "「ほしい」に入れられません。双方の品と条件を確認してください。",
+    "検索する語句またはタグを指定してください。語句を決めずに探す場合はbrowse_itemsを使います。",
+  interest_unavailable: "「ほしい」に入れられません。双方の品が公開中か確認してください。",
   target_unavailable: "この品は交換済みか、公開が終わっています。",
   interest_not_found:
     "「ほしい」から外せる品がありません。すでにどちらかが返事をしたマッチは、返事をするまで残ります。",
@@ -32,77 +31,25 @@ export const errorMessages = {
 } as const;
 export type ErrorCode = keyof typeof errorMessages;
 
-function nextActions(status: Item["status"]) {
-  if (status === "draft") {
-    return [
-      {
-        action: "set_conditions",
-        message:
-          "交換条件が未設定のため、自動探索と他の利用者の検索の対象外です。希望メモを参考に、具体的な品や許容範囲を本人に確認し、set_conditionsで設定してください。",
-      },
-    ];
-  }
-  if (status === "private") {
-    return [
-      {
-        action: "publish",
-        message:
-          "自動探索の対象ですが、他の利用者の検索には表示されません。公開する場合は本人の同意を得てset_conditionsでsearchable=trueを指定してください。",
-      },
-    ];
-  }
-  return [];
-}
-
 export function describeItem(item: Item) {
   return {
     ...item,
-    criteria: item.status === "draft" ? null : item.criteria,
-    exchanged: item.status === "exchanged",
-    searchable: item.status === "listed",
-    nextActions: nextActions(item.status),
-  };
-}
-
-export function conditionWarnings(unmatched: ReadonlyArray<Tags>) {
-  if (!unmatched.length) {
-    return {};
-  }
-  return {
-    warnings: [
-      {
-        code: "no_matching_listings",
-        alternatives: unmatched,
-        message:
-          "次の希望に一致する他の利用者の公開中の品は現在ありません。条件は日本語タグの完全一致で照合するため、英語や表記ゆれのタグは一致しません。browse_itemsやsearch_itemsで実際のタグを確認し、本人に確認したうえでset_conditionsで見直してください。非公開の品や今後登録される品には一致する可能性があります。",
-      },
-    ],
-  };
-}
-
-export function matchedBecause({ matched }: Offer) {
-  return matched.kind === "criteria"
-    ? `あなたの希望「${matched.tags.join("・")}」に合っています。`
-    : matched.kind === "interest"
-      ? "あなたが「ほしい」に入れた品です。"
-      : matched.text;
-}
-
-function describeOffer({ matched, ...offer }: Offer) {
-  return {
-    ...offer,
-    reason:
-      matched.kind === "criteria"
-        ? `希望条件「${matched.tags.join("・")}」を受け取る品がすべて満たしています。`
-        : matched.kind === "interest"
-          ? "本人がこの品を「ほしい」に入れています。"
-          : matched.text,
+    nextActions:
+      item.status === "private"
+        ? [
+            {
+              action: "set_visibility",
+              message:
+                "非公開のため、ほかの利用者には見えず、マッチもしません。公開する場合は本人の同意を得てset_visibilityでsearchable=trueを指定してください。",
+            },
+          ]
+        : [],
   };
 }
 
 export function searchHint(empty: ReturnType<typeof emptySearch>) {
   if (empty.cause === "no_listings") {
-    return "現在、他の利用者の公開中の品はありません。時間をおいて再検索するか、本人の品を登録して、希望の合う相手が現れるのを待ってください。";
+    return "現在、他の利用者の公開中の品はありません。時間をおいて再検索するか、本人の品を公開して、「ほしい」と思う相手が現れるのを待ってください。";
   }
   return [
     "他の利用者の公開中の品はありますが、語句またはタグが一致しませんでした。",
@@ -110,56 +57,22 @@ export function searchHint(empty: ReturnType<typeof emptySearch>) {
       ? "説明とタグは主に日本語で登録されているため、英語の語句は日本語やカタカナに言い換えてkeywordsに追加してください（例: kettle→ケトル、camera→カメラ）。"
       : "類義語や表記ゆれ（ひらがな・カタカナ・漢字）をkeywordsに追加して再検索してください。",
     empty.requiredTags ? "tagsは完全一致の必須条件なので、外して試してください。" : "",
-    "条件なしで一覧する場合はbrowse_itemsを使います。",
+    "語句を決めずに一覧する場合はbrowse_itemsを使います。",
   ].join("");
 }
 
-export function describeCandidates({
-  item,
-  candidates,
-  hasMore,
-}: ReturnType<typeof exchangeCandidates>) {
-  const add =
-    item.status === "draft"
-      ? "set_conditionsで本人の品の条件を設定した後、register_interestで「ほしい」に入れられます。"
-      : "register_interestで「ほしい」に入れられます。";
-  return {
-    item: { ...item, nextActions: nextActions(item.status) },
-    candidates: candidates.map((candidate) => ({
-      ...candidate,
-      match: {
-        ...candidate.match,
-        reason:
-          "相手の希望条件にあなたの品が合います。" +
-          (candidate.match.matchesYourConditions
-            ? "あなたの希望にも合う品です。list_proposalsでマッチの状況を確認してください。"
-            : "本人が希望すれば" + add + "追加するとその場でマッチします。"),
-      },
-    })),
-    hasMore,
-    ...(candidates.length
-      ? null
-      : {
-          hint:
-            "この品と交換が成立し得る公開中の品は見つかりませんでした。他の利用者の希望条件は日本語タグの完全一致で照合するため、この品のタグが相手の希望と表記違い（英語、カタカナと漢字など）だと一致しません。browse_itemsで他の品のタグを確認し、気に入った品があれば" +
-            add,
-        }),
-  };
-}
+export const noOneWantsYet =
+  "この品を「ほしい」に入れて、本人の返事を待っている人はまだいません。browse_itemsやsearch_itemsで本人がほしい品を探し、希望すればregister_interestで「ほしい」に入れてください。相手も本人の品を「ほしい」に入れるとマッチします。";
 
 export function draftVisibility(draft: Draft) {
-  return draft.searchable
-    ? "ログインした利用者に公開"
-    : draft.alternatives
-      ? "本人と、マッチした相手"
-      : "本人だけの下書き";
+  return draft.searchable ? "ログインした利用者に公開" : "本人だけ";
 }
 
 export function withVideoLinks(origin: string, offers: ReadonlyArray<Offer>) {
-  return offers.map(describeOffer).map((described) => {
+  return offers.map((given) => {
     const offer = {
-      ...described,
-      proposalUrl: new URL("/items/proposals/" + described.id, origin).href,
+      ...given,
+      proposalUrl: new URL("/items/proposals/" + given.id, origin).href,
     };
     return offer.receive.video && (offer.status === "pending" || offer.status === "accepted")
       ? {

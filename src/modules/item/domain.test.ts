@@ -1,33 +1,17 @@
 import { parse, safeParse } from "valibot";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  draftItem,
-  itemId,
-  registerItem,
-  searchText,
-  toCriteria,
-  toTags,
-  unmatchedAlternatives,
-} from "./domain.ts";
+import { draftItem, itemId, registerItem, searchText, toTags } from "./domain.ts";
 
 const source = { id: parse(itemId, "品"), video: "/items/videos/品", photo: null };
 const videoAnalysis = { title: " 文庫本 ", description: "表紙に傷", tags: ["本"] };
 
 describe("登録する品の状態", () => {
   it.each([
-    { name: "条件がない", terms: {}, status: "draft" },
-    {
-      name: "条件があり公開を指定した",
-      terms: { alternatives: [["時計"]], searchable: true },
-      status: "listed",
-    },
-    {
-      name: "条件があり非公開を指定した",
-      terms: { alternatives: [["時計"]], searchable: false },
-      status: "private",
-    },
-  ])("$name 時、$status の品になること", ({ terms, status }) => {
-    const input = { videoAnalysis, ...terms };
+    { searchable: undefined, status: "private" },
+    { searchable: false, status: "private" },
+    { searchable: true, status: "listed" },
+  ])("公開の指定が $searchable の時、$status の品になること", ({ searchable, status }) => {
+    const input = { videoAnalysis, searchable };
 
     const item = draftItem(input, source);
 
@@ -73,26 +57,6 @@ describe("登録する品の文面", () => {
       : [];
 
     expect(texts).toEqual(["book cd付き 本", "本"]);
-  });
-});
-
-describe("交換条件", () => {
-  it("同じ条件を違う順で指定した時、同じ条件として扱われること", () => {
-    const [one, other] = [
-      toCriteria([["時計"], ["美品", "カメラ"]]),
-      toCriteria([["カメラ", "美品"], ["時計"]]),
-    ];
-
-    expect(one).toEqual({ ok: true, value: [["カメラ", "美品"], ["時計"]] });
-    expect(other).toEqual(one);
-  });
-
-  it("一部の条件だけに合う品がある時、合う品がない条件だけを返すこと", () => {
-    const wanted = toCriteria([["カメラ"], ["時計"]]);
-
-    const unmatched = wanted.ok ? unmatchedAlternatives(wanted.value, [true, false]) : [];
-
-    expect(unmatched).toEqual([["時計"]]);
   });
 });
 

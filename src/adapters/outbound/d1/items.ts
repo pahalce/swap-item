@@ -13,24 +13,15 @@ import {
 import type { ItemRepository } from "../../../modules/item/ports.ts";
 import type { OwnerId } from "../../../modules/shared/domain.ts";
 
-export function status(row: { exchanged: boolean; criteria: unknown; searchable: boolean }) {
-  if (row.exchanged) {
-    return "exchanged";
-  }
-  if (row.criteria === null) {
-    return "draft";
-  }
-  return row.searchable ? "listed" : "private";
-}
 export const published = (item: string) =>
-  `${item}.exchanged=0 AND ${item}.criteria IS NOT NULL AND ${item}.search_text IS NOT NULL`;
+  `${item}.exchanged=0 AND ${item}.search_text IS NOT NULL`;
 
 export function d1Items(db: Database): ItemRepository {
   return {
     async add(item, gate) {
       const insert = db.$client
-        .prepare(`INSERT INTO items(id,owner,title,description,preference,photo,video,tags,criteria,search_text,created_at)
-      SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM items WHERE owner=? AND exchanged=0)<?
+        .prepare(`INSERT INTO items(id,owner,title,description,preference,photo,video,tags,search_text,created_at)
+      SELECT ?,?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM items WHERE owner=? AND exchanged=0)<?
       ${gate ? "AND EXISTS (SELECT 1 FROM item_captures c JOIN pending_videos v ON v.capture=c.digest WHERE c.digest=? AND c.owner=? AND c.expires_at>? AND v.approval=? AND v.id=?)" : ""}`)
         .bind(
           item.id,
@@ -41,7 +32,6 @@ export function d1Items(db: Database): ItemRepository {
           item.photo,
           item.video,
           JSON.stringify(item.tags),
-          item.status === "draft" ? null : JSON.stringify(item.criteria),
           item.status === "listed" ? searchText(item.description, item.tags, item.title) : null,
           item.createdAt,
           item.owner,
@@ -79,7 +69,6 @@ export function d1Items(db: Database): ItemRepository {
           photo: items.photo,
           video: items.video,
           tags: items.tags,
-          criteria: items.criteria,
           exchanged: items.exchanged,
           searchable: sql<boolean>`${items.searchText} IS NOT NULL`.mapWith(Boolean),
         })
@@ -91,61 +80,40 @@ export function d1Items(db: Database): ItemRepository {
         array(inventoryItem),
         rows.map(({ exchanged, searchable, ...row }) => ({
           ...row,
-          status: status({ exchanged, searchable, criteria: row.criteria }),
+          status: exchanged ? "exchanged" : searchable ? "listed" : "private",
         })),
       );
     },
-    async setCriteriaAndCancelProposals(owner, id, criteria, searchable) {
+    async publish(owner, id) {
+      const own = and(eq(items.id, id), eq(items.owner, owner), eq(items.exchanged, false));
       const current = await db
-        .select({
-          title: items.title,
-          description: items.description,
-          tags: items.tags,
-        })
+        .select({ title: items.title, description: items.description, tags: items.tags })
         .from(items)
-        .where(and(eq(items.id, id), eq(items.owner, owner), eq(items.exchanged, false)))
+        .where(own)
         .get();
       if (!current) {
         return false;
       }
       const text = searchText(current.description, parse(tags, current.tags), current.title);
-      const encoded = JSON.stringify(criteria);
+      const updated = await db.update(items).set({ searchText: text }).where(own).run();
+      return updated.meta.changes === 1;
+    },
+    async hideWithLikes(owner, id) {
+      const hidden =
+        "EXISTS (SELECT 1 FROM items WHERE id=? AND owner=? AND exchanged=0 AND search_text IS NULL)";
       const [updated] = await db.$client.batch([
         db.$client
-          .prepare(`UPDATE items SET search_text=CASE
-          WHEN ?=0 THEN NULL WHEN ?=1 OR criteria IS NULL THEN ? ELSE search_text END
-          WHERE id=? AND owner=? AND exchanged=0`)
-          .bind(searchable ?? null, searchable ?? null, text, id, owner),
-        db.$client
-          .prepare(`UPDATE items SET criteria=?,revision=revision+1
-          WHERE id=? AND owner=? AND exchanged=0 AND criteria IS NOT ?`)
-          .bind(encoded, id, owner, encoded),
-        db.$client
-          .prepare(`UPDATE proposals SET status='cancelled' WHERE status='pending'
-          AND changes()=1 AND id IN (SELECT proposal FROM participants WHERE give=? AND owner=?)`)
+          .prepare("UPDATE items SET search_text=NULL WHERE id=? AND owner=? AND exchanged=0")
           .bind(id, owner),
         db.$client
           .prepare(`UPDATE proposals SET status='cancelled' WHERE status='pending'
-          AND id IN (SELECT proposal FROM participants WHERE receive=? AND interest_id IS NOT NULL)
-          AND EXISTS (SELECT 1 FROM items WHERE id=? AND owner=? AND search_text IS NULL)`)
+          AND id IN (SELECT proposal FROM participants WHERE give=?) AND ${hidden}`)
           .bind(id, id, owner),
         db.$client
-          .prepare(`DELETE FROM interests WHERE target=? AND EXISTS
-          (SELECT 1 FROM items WHERE id=? AND owner=? AND search_text IS NULL)`)
+          .prepare(`DELETE FROM interests WHERE target=? AND ${hidden}`)
           .bind(id, id, owner),
       ]);
       return updated?.meta.changes === 1;
-    },
-    async offeredByOthers(owner, criteria) {
-      const { results } = await db.$client
-        .prepare(`SELECT EXISTS (SELECT 1 FROM items i
-          WHERE i.owner<>? AND ${published("i")}
-          AND NOT EXISTS (SELECT 1 FROM json_each(g.value) t
-            WHERE t.value NOT IN (SELECT value FROM json_each(i.tags)))) AS found
-          FROM json_each(?) g ORDER BY g.key`)
-        .bind(owner, JSON.stringify(criteria))
-        .all<{ found: number }>();
-      return results.map((row) => row.found === 1);
     },
     async removeWithProposals(owner, id) {
       const current = await db.$client
@@ -206,7 +174,6 @@ export async function browseItems(db: Database, query: string, offset: number, l
     .where(
       and(
         eq(items.exchanged, false),
-        isNotNull(items.criteria),
         isNotNull(items.searchText),
         query
           ? sql`instr(${items.searchText}, ${query.normalize("NFKC").toLowerCase()}) > 0`

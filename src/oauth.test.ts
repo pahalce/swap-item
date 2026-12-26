@@ -216,7 +216,7 @@ describe("接続したAIの操作", () => {
 
     const item = await call("register_item", { captureId, confirmationId, confirmed: true });
 
-    expect(item).toMatchObject({ title: "文庫本", status: "draft" });
+    expect(item).toMatchObject({ title: "文庫本", status: "private" });
     expect(await open("/items/mine", session)).toContain("文庫本");
   });
 

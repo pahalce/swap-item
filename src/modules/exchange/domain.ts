@@ -1,7 +1,6 @@
 import type { InferOutput } from "valibot";
 import {
   brand,
-  literal,
   minLength,
   nullable,
   number,
@@ -11,7 +10,6 @@ import {
   regex,
   strictObject,
   string,
-  variant,
 } from "valibot";
 
 import { itemView, tags } from "../item/domain.ts";
@@ -27,16 +25,10 @@ export const respondInput = strictObject({
   proposalId: pipe(string(), regex(/^[a-f0-9]{64}$/), brand("ProposalId")),
   decision,
 });
-const matched = variant("kind", [
-  object({ kind: literal("criteria"), tags }),
-  object({ kind: literal("interest") }),
-  object({ kind: literal("legacy"), text: string() }),
-]);
 export const offer = object({
   id: proposalId,
   status,
   decision: nullable(decision),
-  matched,
   size: number(),
   approvals: number(),
   give: itemView,

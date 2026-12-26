@@ -1,7 +1,6 @@
 import {
   array,
   integer,
-  literal,
   maxLength,
   maxValue,
   minLength,
@@ -14,24 +13,10 @@ import {
   pipe,
   strictObject,
   transform,
-  variant,
 } from "valibot";
 import type { InferOutput } from "valibot";
-import {
-  itemId,
-  itemIdInput,
-  itemView,
-  listing,
-  normalize,
-  setConditions,
-  tags,
-  tagsInput,
-  text,
-} from "../item/domain.ts";
-import type { Criteria } from "../item/domain.ts";
+import { itemId, itemIdInput, itemView, normalize, tags, tagsInput, text } from "../item/domain.ts";
 import { proposalId } from "../exchange/domain.ts";
-import { match } from "../matching/domain.ts";
-import type { Recommender, Signals } from "../recommendation/domain.ts";
 import { stopWords } from "./stop-words.ts";
 
 const pageSize = optional(pipe(number(), integer(), minValue(1), maxValue(20)));
@@ -54,10 +39,6 @@ export const candidatesInput = strictObject({
   limit: pageSize,
   excludeItemIds,
 });
-export const simulationInput = strictObject({
-  itemId: itemIdInput,
-  alternatives: setConditions.entries.alternatives,
-});
 const summary = {
   title: itemView.entries.title,
   description: itemView.entries.description,
@@ -73,15 +54,16 @@ export const swipeInput = strictObject({
   targetId: itemIdInput,
   decision: picklist(["like", "pass"]),
 });
-export const card = object({ ...itemView.entries, tags });
+const some = pipe(
+  number(),
+  transform((count) => count > 0),
+);
+export const card = object({ ...itemView.entries, tags, wantsYours: some });
 export type Card = InferOutput<typeof card>;
 export const liked = object({
   ...card.entries,
   proposalId: nullable(proposalId),
-  ended: pipe(
-    number(),
-    transform((count) => count > 0),
-  ),
+  ended: some,
 });
 
 const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
@@ -121,125 +103,8 @@ export function browseTerms({ sort, limit, excludeItemIds }: InferOutput<typeof 
   return { sort: sort ?? "newest", limit: limit ?? 10, exclude: excludeItemIds ?? [] };
 }
 
-const node = {
-  id: listing.entries.id,
-  owner: listing.entries.owner,
-  tags: listing.entries.tags,
-  interests: listing.entries.interests,
-};
-export const mine = variant("status", [
-  object({ ...node, status: literal("draft") }),
-  object({ ...node, status: picklist(["private", "listed"]), criteria: listing.entries.criteria }),
-]);
-export type Mine = InferOutput<typeof mine>;
-export const candidate = object({
-  ...node,
-  ...summary,
-  status: picklist(["private", "listed"]),
-  criteria: listing.entries.criteria,
-});
-export type Candidate = InferOutput<typeof candidate>;
+export const deckSize = 20;
 
-const deckSize = 20;
-
-function relate(
-  mine: Mine,
-  item: Pick<Candidate, "id" | "tags">,
-  listing: Candidate | undefined,
-): Signals {
-  const picked = listing?.interests?.some(({ target }) => target === mine.id);
-  const criteria = mine.status === "draft" ? [] : mine.criteria;
-  return {
-    theyWant: picked ? "picked" : listing && match(listing, mine) ? "conditions" : null,
-    youWant: match({ criteria }, item) !== null,
-  };
-}
-
-const listingsWanting = (mine: Mine, listings: ReadonlyArray<Candidate>) =>
-  listings.flatMap((item) => {
-    const signals = relate(mine, item, item);
-    return item.status === "listed" && signals.theyWant ? [{ item, ...signals }] : [];
-  });
-
-export function simulateMatching(
-  mine: Mine,
-  listings: ReadonlyArray<Candidate>,
-  criteria: Criteria,
-) {
-  const current = {
-    criteria: mine.status === "draft" ? [] : mine.criteria,
-    interests: mine.interests,
-  };
-  const proposed = { ...current, criteria };
-  const compared = listingsWanting(mine, listings).map(({ item }) => ({
-    before: match(current, item) !== null,
-    after: match(proposed, item) !== null,
-  }));
-  return {
-    current: compared.filter(({ before }) => before).length,
-    simulated: compared.filter(({ after }) => after).length,
-    added: compared.filter(({ before, after }) => !before && after).length,
-    removed: compared.filter(({ before, after }) => before && !after).length,
-  };
-}
-
-export function exchangeCandidates(
-  mine: Mine,
-  listings: ReadonlyArray<Candidate>,
-  recommend: Recommender,
-  { limit, excludeItemIds }: Omit<InferOutput<typeof candidatesInput>, "itemId">,
-) {
-  const excluded = new Set(excludeItemIds);
-  const wanting = listingsWanting(mine, listings).filter(({ item }) => !excluded.has(item.id));
-  const ranked = recommend(wanting).map(({ item, youWant }) => ({
-    id: item.id,
-    title: item.title,
-    description: item.description,
-    tags: item.tags,
-    match: {
-      matchesYourConditions:
-        youWant || (mine.interests?.some(({ target }) => target === item.id) ?? false),
-    },
-  }));
-  const size = limit ?? 10;
-  return {
-    item: { id: mine.id, status: mine.status },
-    candidates: ranked.slice(0, size),
-    hasMore: ranked.length > size,
-  };
-}
-
-function relateCards<T extends Card>(
-  mine: Mine,
-  listings: ReadonlyArray<Candidate>,
-  cards: ReadonlyArray<T>,
-) {
-  const byId = new Map(listings.map((item) => [item.id, item]));
-  return cards.map((card) => ({ card, ...relate(mine, card, byId.get(card.id)) }));
-}
-const describeCard = <T extends Card>({ card, theyWant, youWant }: Signals & { card: T }) => ({
-  ...card,
-  wantsYours: theyWant !== null,
-  wanted: youWant,
-});
-
-export function describeCards<T extends Card>(
-  mine: Mine,
-  listings: ReadonlyArray<Candidate>,
-  cards: ReadonlyArray<T>,
-) {
-  return relateCards(mine, listings, cards).map((related) => describeCard(related));
-}
-
-export function dealDeck(
-  mine: Mine,
-  listings: ReadonlyArray<Candidate>,
-  cards: ReadonlyArray<Card>,
-  recommend: Recommender,
-) {
-  const ranked = recommend(relateCards(mine, listings, cards));
-  return {
-    cards: ranked.slice(0, deckSize).map(describeCard),
-    hasMore: ranked.length > deckSize,
-  };
+export function candidateTerms({ limit, excludeItemIds }: InferOutput<typeof candidatesInput>) {
+  return { limit: limit ?? 10, exclude: excludeItemIds ?? [] };
 }

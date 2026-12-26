@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { parse } from "valibot";
 
 import { ENVIRONMENTS } from "../environments.ts";
-import { normalize, searchText, tags as itemTags, toCriteria } from "../src/modules/item/domain.ts";
+import { normalize, searchText, tags as itemTags } from "../src/modules/item/domain.ts";
 import { withLocalDatabase } from "./local-db.ts";
 
 const stagingDatabaseId = ENVIRONMENTS.staging.database.id;
@@ -26,7 +26,6 @@ type Seed = {
   description: string;
   photo: string;
   tags: Array<string>;
-  criteria: Array<Array<string>>;
 };
 
 const seeds: Array<Seed> = [
@@ -36,7 +35,6 @@ const seeds: Array<Seed> = [
     photo: "/seed/camera.jpg",
     description: "フィルムカメラ。動作確認済みの美品",
     tags: ["カメラ", "フィルムカメラ", "美品"],
-    criteria: [["本"]],
   },
   {
     id: "5eed1000-0000-4000-8000-0000000000b1",
@@ -44,7 +42,6 @@ const seeds: Array<Seed> = [
     photo: "/seed/binoculars.jpg",
     description: "8倍の双眼鏡。バードウォッチング向け",
     tags: ["双眼鏡", "アウトドア"],
-    criteria: [["ゲーム"]],
   },
   {
     id: "5eed1000-0000-4000-8000-0000000000c1",
@@ -52,7 +49,6 @@ const seeds: Array<Seed> = [
     photo: "/seed/kettle.jpg",
     description: "キャンプ用のステンレスケトル",
     tags: ["ケトル", "アウトドア", "キャンプ"],
-    criteria: [["ゲーム"]],
   },
   {
     id: "5eed1000-0000-4000-8000-0000000000d1",
@@ -60,7 +56,6 @@ const seeds: Array<Seed> = [
     photo: "/seed/guitar.jpg",
     description: "アコースティックギター。弦は張り替え済み",
     tags: ["ギター", "楽器"],
-    criteria: [["本"]],
   },
   {
     id: "5eed1000-0000-4000-8000-0000000000e1",
@@ -68,42 +63,44 @@ const seeds: Array<Seed> = [
     photo: "/seed/burner.jpg",
     description: "登山用のガスバーナー。お湯を沸かせる",
     tags: ["バーナー", "アウトドア", "キャンプ"],
-    criteria: [["ゲーム"]],
   },
 ];
 
 type Statement = { sql: string; params: Array<string> };
-const cancelProposalsFromEarlierRuns: Statement = {
-  sql: `UPDATE proposals SET status='cancelled' WHERE status='pending'
+const seedIds = JSON.stringify(seeds.map(({ id }) => id));
+const wantingOwners = new Set([dummyOwners.camera, dummyOwners.guitar]);
+const wantingIds = seeds.flatMap(({ id, owner }) => (wantingOwners.has(owner) ? [id] : []));
+
+const forgetEarlierRuns: Array<Statement> = [
+  `UPDATE proposals SET status='cancelled' WHERE status='pending'
       AND id IN (SELECT proposal FROM participants WHERE give IN (SELECT value FROM json_each(?)))`,
-  params: [JSON.stringify(seeds.map((seed) => seed.id))],
-};
-const overwriteItemsAsNewRevisions = seeds.map((seed) => {
+  "DELETE FROM interests WHERE give IN (SELECT value FROM json_each(?))",
+  "DELETE FROM interests WHERE target IN (SELECT value FROM json_each(?))",
+  "DELETE FROM passes WHERE target IN (SELECT value FROM json_each(?))",
+].map((sql) => ({ sql, params: [seedIds] }));
+const overwriteItems = seeds.map((seed): Statement => {
   const tags = parse(itemTags, normalize(seed.tags));
-  const criteria = toCriteria(seed.criteria);
-  if (!criteria.ok) {
-    throw new Error(`${seed.id}: ${criteria.error}`);
-  }
   return {
-    sql: `INSERT INTO items(id,owner,description,photo,tags,criteria,search_text) VALUES (?,?,?,?,?,?,?)
+    sql: `INSERT INTO items(id,owner,description,photo,tags,search_text) VALUES (?,?,?,?,?,?)
         ON CONFLICT(id) DO UPDATE SET owner=excluded.owner,description=excluded.description,photo=excluded.photo,
-          tags=excluded.tags,criteria=excluded.criteria,search_text=excluded.search_text,
-          exchanged=0,revision=items.revision+1`,
+          tags=excluded.tags,search_text=excluded.search_text,exchanged=0`,
     params: [
       seed.id,
       seed.owner,
       seed.description,
       target === "--local" ? seed.photo : new URL(seed.photo, ENVIRONMENTS.staging.origin).href,
       JSON.stringify(tags),
-      JSON.stringify(criteria.value),
       searchText(seed.description, tags, null),
     ],
   };
 });
-const statements: Array<Statement> = [
-  cancelProposalsFromEarlierRuns,
-  ...overwriteItemsAsNewRevisions,
-];
+const wantEveryPublishedItem: Statement = {
+  sql: `INSERT INTO interests(id,give,target)
+      SELECT lower(hex(randomblob(16))),d.value,i.id FROM json_each(?) d JOIN items i
+      WHERE i.exchanged=0 AND i.search_text IS NOT NULL AND i.id NOT IN (SELECT value FROM json_each(?))`,
+  params: [JSON.stringify(wantingIds), seedIds],
+};
+const statements = [...forgetEarlierRuns, ...overwriteItems, wantEveryPublishedItem];
 
 if (target === "--local") {
   await withLocalDatabase(async (db) => {
@@ -118,9 +115,8 @@ if (target === "--local") {
 }
 
 process.stdout.write(`交換相手のダミーの品を${seeds.length}件投入しました（${target.slice(2)}）。
-AIの案内で動画を撮影して次のように登録すると、すぐにマッチします。
-- 「本」のタグの品を登録し、希望条件を「カメラ」にする
-- 「ゲーム」のタグの品を登録し、希望条件を「双眼鏡」にする
-- 「本」や「ゲーム」の品を渡す品に選び、ギターやケトルを右にスワイプするか、検索して「ほしい」に入れる
-登録済みの品で試し直す時は、その品の交換条件を設定し直してください。
+カメラとギターの持ち主は、いま公開中のほかの利用者の品をすべて「ほしい」に入れています。
+- すぐにマッチを試す時は、自分の品を渡す品に選び、カメラかギターを「ほしい」に入れる
+- 相手を待つ状態を試す時は、双眼鏡、ケトル、バーナーのどれかを「ほしい」に入れる
+この後に品を公開した時や、同じ品で試し直す時は、もう一度投入してください。一度断った組はマッチしません。
 `);

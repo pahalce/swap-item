@@ -9,6 +9,7 @@ import { Miniflare, Response, convertV4MiniflareOptions } from "miniflare";
 import { array, number, object, parse, string, unknown } from "valibot";
 import { fakeGoogle, googleEnv } from "../tests/fake-google.ts";
 import { storeItem } from "../tests/stored-item.ts";
+import type { StoredState } from "../tests/stored-item.ts";
 import { createDb } from "../src/adapters/outbound/d1/client.ts";
 
 const output = ".cloudflare/output/v1/workers/default";
@@ -20,7 +21,7 @@ type ItemSeed = {
   owner?: string;
   photo?: string | null;
   tags?: Array<string>;
-  wants?: string | null;
+  state?: StoredState;
   filmed?: Filmed | null;
 };
 type FilePayload = { name: string; mimeType: string; buffer: Buffer };
@@ -102,7 +103,7 @@ function createWorld({ db, origin, google }: Server, page: Page) {
       filmed = null,
       photo = filmed?.still ? `/items/photos/${filmed.id}` : null,
       tags = ["雑貨"],
-      wants = "本",
+      state = "listed",
     }: ItemSeed) {
       const row = await db.prepare("SELECT count(*) AS n FROM items").first<number>("n");
       return storeItem(db, {
@@ -112,8 +113,7 @@ function createWorld({ db, origin, google }: Server, page: Page) {
         description: `${title}の説明`,
         photo,
         tags,
-        state: wants ? "listed" : "draft",
-        ...(wants && { wants }),
+        state,
         createdAt: row ?? 0,
       });
     },
@@ -207,7 +207,7 @@ function createWorld({ db, origin, google }: Server, page: Page) {
     ) {
       const id = randomBytes(32).toString("hex");
       const vote = db.prepare(
-        "INSERT INTO participants(proposal,owner,give,receive,reason,matched_tags,decision) VALUES (?,?,?,?,'','[\"雑貨\"]',?)",
+        "INSERT INTO participants(proposal,owner,give,receive,decision) VALUES (?,?,?,?,?)",
       );
       await db.batch([
         db.prepare("INSERT INTO proposals(id,created_at) VALUES (?,?)").bind(id, Date.now()),
@@ -234,7 +234,10 @@ function createWorld({ db, origin, google }: Server, page: Page) {
     },
     async likes() {
       const { results } = await db
-        .prepare("SELECT t.title FROM interests i JOIN items t ON t.id=i.target ORDER BY t.title")
+        .prepare(
+          "SELECT t.title FROM interests i JOIN items g ON g.id=i.give JOIN items t ON t.id=i.target WHERE g.owner=? ORDER BY t.title",
+        )
+        .bind(me)
         .all<{ title: string }>();
       return results.map(({ title }) => title);
     },

@@ -40,8 +40,9 @@ test("動画を撮って送った時、冒頭の場面が静止画になり、�
   const book = await world.film(redThenBlue);
   const kettle = await world.film(redThenBlue);
   expect([book.still, kettle.still]).toEqual([true, true]);
-  await world.item({ title: "文庫本", tags: ["本"], wants: "絵", filmed: book });
-  await world.item({ title: "ケトル", owner: "b", wants: "本", filmed: kettle });
+  await world.item({ title: "文庫本", filmed: book });
+  await world.item({ title: "ケトル", owner: "b", filmed: kettle });
+  await world.like(kettle.id, book.id);
 
   await test.step("静止画は、動画の冒頭の場面を同じ縦横比で写す", async () => {
     await page.goto(world.origin + "/items");

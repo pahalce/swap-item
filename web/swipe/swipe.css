@@ -86,7 +86,7 @@ h1,
 h2,
 nav,
 [data-title],
-[data-reason],
+[data-wants-yours],
 [data-stamp],
 [data-dock],
 [data-offer],
@@ -380,18 +380,16 @@ button[data-offer] {
   padding: 14px 12px 12px;
   overflow-wrap: anywhere;
 }
-[data-reason] {
+[data-wants-yours] {
+  color: var(--accent);
   display: flex;
   align-items: center;
   gap: 6px;
   font-size: 0.8125rem;
   line-height: 1.5;
 }
-[data-reason] svg {
+[data-wants-yours] svg {
   font-size: 1rem;
-}
-[data-reason="link"] {
-  color: var(--accent);
 }
 [data-caption] h2 {
   display: -webkit-box;
@@ -402,7 +400,7 @@ button[data-offer] {
   line-height: 1.35;
   letter-spacing: -0.01em;
 }
-[data-reason] + h2 {
+[data-wants-yours] + h2 {
   margin-top: 3px;
 }
 [data-caption] [data-about] {
@@ -1122,7 +1120,7 @@ figcaption small {
     color: var(--muted);
     white-space: pre-line;
   }
-  main > [data-panel]:not(:has([data-reason]))::before {
+  main > [data-panel]:not(:has([data-wants-yours]))::before {
     content: "";
     display: block;
     height: 1.4375rem;
@@ -1142,7 +1140,7 @@ figcaption small {
     overflow: hidden;
     clip-path: inset(50%);
   }
-  [data-reason] + h2 {
+  [data-wants-yours] + h2 {
     margin-top: 4px;
   }
 }

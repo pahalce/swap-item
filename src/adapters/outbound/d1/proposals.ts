@@ -4,19 +4,13 @@ import { array, parse } from "valibot";
 import { offer, participant } from "../../../modules/exchange/domain.ts";
 import type { ProposalRepository } from "../../../modules/exchange/ports.ts";
 
-type Row = {
-  give: string;
-  receive: string;
-  reason: string;
-  matched_tags: string | null;
-  interest_id: string | null;
-};
+type Row = { give: string; receive: string };
 
 export function d1Proposals(db: Database): ProposalRepository {
   return {
     async offers(owner, recommendationsOnly = false) {
       const { results } = await db.$client
-        .prepare(`SELECT p.id,p.status,m.decision,m.reason,m.matched_tags,m.interest_id,
+        .prepare(`SELECT p.id,p.status,m.decision,
     (SELECT count(*) FROM participants WHERE proposal=p.id) AS size,
     (SELECT count(*) FROM participants WHERE proposal=p.id AND decision='approve') AS approvals,
     json_object('id',g.id,'title',g.title,'description',g.description,'photo',g.photo,'video',g.video) give,
@@ -27,15 +21,9 @@ export function d1Proposals(db: Database): ProposalRepository {
     ORDER BY p.created_at DESC,p.id LIMIT ?`)
         .bind(owner, Number(recommendationsOnly), recommendationsOnly ? 3 : -1)
         .all<Row>();
-      return results.map(({ reason, matched_tags, interest_id, ...row }) =>
+      return results.map((row) =>
         parse(offer, {
           ...row,
-          matched:
-            interest_id !== null
-              ? { kind: "interest" }
-              : matched_tags === null
-                ? { kind: "legacy", text: reason }
-                : { kind: "criteria", tags: JSON.parse(matched_tags) as unknown },
           give: JSON.parse(row.give) as unknown,
           receive: JSON.parse(row.receive) as unknown,
         }),

@@ -12,7 +12,7 @@ const meta = {
   component: App,
   beforeEach: () => () => toaster.dismiss(),
   args: {
-    data: { offers: [book, game], drafts: 0, unanswered: 0, offerId: book.id, deck },
+    data: { offers: [book, game], unpublished: 0, unanswered: 0, offerId: book.id, deck },
     client: fakeClient(),
     hint: (): boolean => false,
   },
@@ -118,7 +118,7 @@ export const 続きの再試行: Story = {
   args: {
     data: {
       offers: [book],
-      drafts: 0,
+      unpublished: 0,
       unanswered: 0,
       offerId: book.id,
       deck: { ...deck, cards: cards.slice(0, 1), hasMore: true },
@@ -140,7 +140,7 @@ const camera = card("own-camera", "使わないカメラ");
 export const 渡す品の連続変更: Story = {
   name: "渡す品を続けて変えた時、遅れて届いた前の品のカードに置き換わらないこと",
   args: {
-    data: { offers: [book, game, camera], drafts: 0, unanswered: 0, offerId: book.id, deck },
+    data: { offers: [book, game, camera], unpublished: 0, unanswered: 0, offerId: book.id, deck },
     client: fakeClient({
       deck: fn(async (itemId: string) =>
         itemId === game.id ? slowDeck.promise : { ...deck, cards: cards.slice(3) },

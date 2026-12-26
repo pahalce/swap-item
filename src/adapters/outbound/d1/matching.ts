@@ -1,74 +1,34 @@
-import type { Database } from "./client.ts";
-import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
-import { array, object, parse } from "valibot";
-
-import { interestsOf } from "./discovery.ts";
-import { items } from "./schema.ts";
+import { nullable, object, parse } from "valibot";
 import { proposalId } from "../../../modules/exchange/domain.ts";
-import { listing } from "../../../modules/item/domain.ts";
 import type { MatchingRepository } from "../../../modules/matching/ports.ts";
+import type { Database } from "./client.ts";
 
-export function d1Matching(db: Database): MatchingRepository {
-  const listings = (...conditions: Parameters<typeof and>) =>
-    db
-      .select({
-        id: items.id,
-        owner: items.owner,
-        tags: items.tags,
-        criteria: items.criteria,
-        revision: items.revision,
-        interests: sql<string>`${sql.raw(interestsOf("items"))}`.mapWith(JSON.parse),
-      })
-      .from(items)
-      .where(and(eq(items.exchanged, false), isNotNull(items.criteria), ...conditions));
+export function d1Matching({ $client: client }: Database): MatchingRepository {
   return {
-    async around(itemId, targetId) {
-      const [item] = parse(array(listing), await listings(eq(items.id, itemId)));
-      if (!item) {
-        return null;
-      }
-      const others = await listings(
-        ne(items.owner, item.owner),
-        targetId && eq(items.id, targetId),
-      );
-      return { item, others: parse(array(listing), others) };
-    },
-    async proposeStillValid(pairs, createdAt) {
-      const data = JSON.stringify(
-        pairs.map(({ id, members }) => ({
-          id,
-          members: members.map(({ matched, ...member }) => ({
-            ...member,
-            interestId: matched.kind === "interest" ? matched.interestId : null,
-            tags: matched.kind === "criteria" ? JSON.stringify(matched.tags) : null,
-          })),
-        })),
-      );
-      const [, , open] = await db.$client.batch<{ id: string }>([
-        db.$client
+    async matchIfMutual({ itemId, targetId }, newId, createdAt) {
+      const [, , open] = await client.batch([
+        client
           .prepare(`INSERT INTO proposals(id,created_at)
-          SELECT pair.value->>'id',? FROM json_each(?) pair
-          WHERE (SELECT count(*) FROM json_each(pair.value,'$.members') m JOIN items
-            ON items.id=m.value->>'give' AND items.revision=m.value->>'revision'
-            AND items.exchanged=0
-            AND (m.value->>'interestId' IS NULL OR EXISTS (
-              SELECT 1 FROM interests f WHERE f.give=items.id AND f.target=m.value->>'receive' AND f.id=m.value->>'interestId')))
-            =json_array_length(pair.value,'$.members')
-          ON CONFLICT(id) DO NOTHING`)
-          .bind(createdAt, data),
-        db.$client
-          .prepare(`INSERT INTO participants(proposal,owner,give,receive,reason,matched_tags,interest_id)
-          SELECT p.id,m.value->>'owner',m.value->>'give',m.value->>'receive','',m.value->>'tags',m.value->>'interestId'
-          FROM json_each(?) pair JOIN proposals p ON p.id=pair.value->>'id'
-          JOIN json_each(pair.value,'$.members') m
-          WHERE NOT EXISTS (SELECT 1 FROM participants t WHERE t.proposal=p.id)`)
-          .bind(data),
-        db.$client
-          .prepare(`SELECT id FROM proposals WHERE status='pending'
-          AND id IN (SELECT value->>'id' FROM json_each(?))`)
-          .bind(data),
+          SELECT ?,? FROM interests mine JOIN interests theirs
+            ON theirs.give=mine.target AND theirs.target=mine.give
+          WHERE mine.give=? AND mine.target=?
+          AND NOT EXISTS (SELECT 1 FROM items WHERE id IN (mine.give,theirs.give) AND exchanged=1)
+          AND NOT EXISTS (SELECT 1 FROM participants m JOIN proposals p ON p.id=m.proposal
+            WHERE m.give=mine.give AND m.receive=mine.target AND p.status IN ('pending','declined'))`)
+          .bind(newId, createdAt, itemId, targetId),
+        client
+          .prepare(`INSERT INTO participants(proposal,owner,give,receive,interest_id)
+          SELECT p.id,g.owner,f.give,f.target,f.id
+          FROM proposals p JOIN interests f
+            ON (f.give=? AND f.target=?) OR (f.give=? AND f.target=?)
+          JOIN items g ON g.id=f.give WHERE p.id=?`)
+          .bind(itemId, targetId, targetId, itemId, newId),
+        client
+          .prepare(`SELECT p.id FROM participants m JOIN proposals p ON p.id=m.proposal
+          WHERE m.give=? AND m.receive=? AND p.status='pending'`)
+          .bind(itemId, targetId),
       ]);
-      return parse(array(object({ id: proposalId })), open?.results).map(({ id }) => id);
+      return parse(nullable(object({ id: proposalId })), open?.results[0] ?? null)?.id ?? null;
     },
   };
 }

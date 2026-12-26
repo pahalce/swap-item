@@ -46,7 +46,7 @@ tester.run("モジュール内の文面", rules["no-user-text"], {
     },
     {
       name: "日本語を含むテンプレート文字列を組み立てる時、指摘すること",
-      code: "export const reason = (tags: string[]) => `希望条件「${tags.join()}」に合います`;",
+      code: "export const reason = (tags: string[]) => `タグ「${tags.join()}」の品です`;",
       errors: [{ messageId: "text" }, { messageId: "text" }],
     },
   ],

@@ -3,7 +3,7 @@ import { html, raw } from "hono/html";
 const styles = `
 *{box-sizing:border-box}
 body{margin:0;padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px);color:#14161c;background:#eceef2;font:.9375rem/1.65 system-ui,"Hiragino Sans",sans-serif}
-h1,h2,nav,dt,dd,summary,.primary,.status,.brand,.condition small{font-family:"LINE Seed JP",system-ui,"Hiragino Sans",sans-serif;font-weight:700}
+h1,h2,nav,dt,dd,summary,.primary,.status,.brand,.memo small{font-family:"LINE Seed JP",system-ui,"Hiragino Sans",sans-serif;font-weight:700}
 a{color:#14161c;text-underline-offset:4px}
 .bar,main{max-width:1200px;margin:auto;padding:0 30px}
 .bar,nav,.heading,.brand,.search,.status,footer{display:flex;align-items:center}
@@ -38,10 +38,8 @@ h2{font-size:1.125rem;line-height:1.45;margin:0 0 10px;white-space:pre-line}
 .status{width:fit-content;font-weight:bold;gap:6px;margin-bottom:12px}
 .status:before{content:"";height:7px;width:7px;background:currentColor;border-radius:50%}
 .live{color:#14161c}
-.pending{color:#b02808;background:#fdebe6}
-.condition{margin-top:18px;border-top:1px solid #d9dce3;padding-top:14px;font-size:.875rem}
-.condition small:not(:first-child){margin-top:12px}
-.condition small{display:block;color:#5b616e;margin-bottom:4px}
+.memo{margin-top:18px;border-top:1px solid #d9dce3;padding-top:14px;font-size:.875rem}
+.memo small{display:block;color:#5b616e;margin-bottom:4px}
 .panel{padding:32px;max-width:520px;margin:64px auto}
 .panel input{display:block;width:100%;border:1px solid #858c9b;padding:12px;border-radius:8px;margin:10px 0 20px}
 .panel form{margin-top:24px}
