@@ -1,10 +1,11 @@
 # mutation test
 
-コードをわざと壊し、ドメインのユニットテストが気づくかを調べる。`domain.ts` を変えた時に `pnpm test:mutation` を手元で実行すると、`origin/main` から変えた部分だけを調べる。全体を調べる時は `pnpm exec mutator` を使う。
+コードをわざと壊し、ドメインのユニットテストが気づくかを調べる。Claude Codeでは、`domain.ts` を変えた後に作業を終えようとすると自動で実行し、新しい指摘があれば一度だけ終了を止める。ほかの環境では `pnpm test:mutation` を実行する。どちらも、`main` から分かれた後に変えた部分だけを調べる。全体を調べる時は `pnpm exec mutator` を使う。
 
+- 編集のたびに実行すると、テストを書く前の指摘が毎回出る。そのため、作業を終える時に実行する。
 - 点数は目標にせず、CIでも実行しない。残った指摘を読み、守りたい振る舞いならテストを足す。
 - `application.ts` とSQLは、D1を使う結合テストで守っているため対象にしない。結合テストまで含めると、`src/modules` 全体で10分以上かかる。
 - 「到達していない」と出ても、結合テストが守っている場合がある。同じ確認をユニットテストに重ねない。
-- どう書いても結果に差が出ない指摘だけを `pnpm exec mutator accept <id> --reason <理由>` で記録する。テストが足りないだけの指摘は記録しない。`<id>` は `--reporter json` で出る `.mutator/report/mutation.json` にある。
+- どう書いても結果に差が出ない指摘だけを `pnpm exec mutator accept <id> --reason <理由>` で記録する。テストが足りないだけの指摘は記録しない。`<id>` は自動実行の指摘に出る。手で実行した時は、`--reporter json` で出る `.mutator/report/mutation.json` で調べる。
 
 StrykerJSは、TypeScript 7.1で型検査の機能が動かず、型エラーになる変更まで指摘に混ざるため選ばなかった（2026年12月、10.2.0で確認）。`@mizchi/mutator` は若いツールなので、保守が止まったらStrykerJSへの移行を検討する。

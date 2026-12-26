@@ -9,7 +9,7 @@
     "db:generate": "drizzle-kit generate",
     "lint": "vp lint",
     "test": "vp test",
-    "test:mutation": "mutator --since origin/main",
+    "test:mutation": "mutator --since $(git merge-base origin/main HEAD)",
     "test:stories": "vp test run --config vitest.browser.config.ts",
     "test:e2e": "vp build && playwright test",
     "storybook": "storybook dev -p 6006",
