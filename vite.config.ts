@@ -158,6 +158,12 @@ export default defineConfig({
       },
     ],
   },
+  run: {
+    tasks: {
+      unit: "vp test",
+      unused: "knip",
+    },
+  },
   plugins: lazyPlugins(() => (testsRunInNode ? [] : [cloudflarePlugin()])) ?? [],
   test: {
     include: ["{src,web,lint,scripts}/**/*.test.ts"],
