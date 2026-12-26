@@ -23,12 +23,24 @@ jobs:
       id-token: write
 
     steps:
+      - name: Check that a key is registered
+        id: key
+        env:
+          HAS_KEY: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '' }}
+        run: |
+          echo "found=$HAS_KEY" >> "$GITHUB_OUTPUT"
+          if [ "$HAS_KEY" != "true" ]; then
+            echo "::notice::CLAUDE_CODE_OAUTH_TOKEN も ANTHROPIC_API_KEY も未設定のため、レビューを実行しません。"
+          fi
+
       - name: Check out repository
+        if: ${{ steps.key.outputs.found == 'true' }}
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Set up Vite+
+        if: ${{ steps.key.outputs.found == 'true' }}
         uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           node-version-file: .node-version
@@ -36,14 +48,10 @@ jobs:
 
       - name: Select checklists for the changed paths
         id: select
+        if: ${{ steps.key.outputs.found == 'true' }}
         env:
           BASE_REF: ${{ github.base_ref }}
-          HAS_KEY: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '' }}
         run: |
-          if [ "$HAS_KEY" != "true" ]; then
-            echo "::notice::CLAUDE_CODE_OAUTH_TOKEN も ANTHROPIC_API_KEY も未設定のため、レビューを実行しません。"
-            exit 0
-          fi
           node scripts/review-checklists.ts "origin/$BASE_REF" > "$RUNNER_TEMP/checklists.md"
           if [ ! -s "$RUNNER_TEMP/checklists.md" ]; then
             echo "::notice::変更したパスに対応するチェックリストがありません。"
