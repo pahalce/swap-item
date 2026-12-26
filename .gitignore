@@ -4,8 +4,6 @@ dist/
 # dev
 .cloudflare/
 .wrangler/
-.yarn/
-!.yarn/releases
 .vscode/*
 !.vscode/launch.json
 !.vscode/*.code-snippets
@@ -25,10 +23,9 @@ node_modules/
 logs/
 *.log
 npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
 pnpm-debug.log*
-lerna-debug.log*
 
 # misc
 .DS_Store
+test-results/
+playwright-report/

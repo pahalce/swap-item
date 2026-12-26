@@ -14,7 +14,13 @@
 
 ## stagingの検証用データ
 
-交換提案を試すためのダミーの交換相手の品は、Actions の「Seed staging」（`.github/workflows/seed-staging.yml`）を Run workflow で手動実行して投入する。内容は`scripts/seed.ts`にあり、再実行するとダミーの品を元に戻し、それらを含む未回答の提案を無効にする。デプロイのたびには実行しない。
+交換提案を試すためのダミーの交換相手の品は、Actions の「Seed staging」（`.github/workflows/seed-staging.yml`）を Run workflow で手動実行して投入する。内容は`scripts/seed.ts`、再実行時の影響は [p0.md](p0.md#ローカルでの動作確認) にある。デプロイのたびには実行しない。
+
+## ダッシュボードでの設定変更
+
+Workerの設定は`cloudflare.config.ts`を正とし、デプロイのたびにその内容で上書きする。ダッシュボードで変えたログ設定や通常の変数は、次のデプロイで元に戻る。例外は種類「Secret」の変数で、デプロイしても残る。
+
+**鍵やパスワードは、必ず種類「Secret」で登録する。** 通常の変数として登録すると、デプロイ時に設定の差分として値がGitHub Actionsのログに表示される。このリポジトリは公開なので、ログは誰でも読める。表示された時は、ログを消すだけでなく値を作り直す。
 
 ## 本番へのリリース
 
@@ -49,4 +55,22 @@ gh release create v0.1.0 --target main --generate-notes
 
 ## 商品動画・写真用のR2
 
-初回デプロイ前に、staging は `swap-item-stg-photos`、production は `swap-item-photos` を非公開バケットとして用意する。Worker の `PHOTOS` バインディングは環境ごとの Worker 名から決まる。公開アクセスは有効にしない。ローカル開発ではエミュレーターを使用する。動画登録にはD1の `0008_item_video` を適用する。動画の保存と読み出しにはR2の利用料が発生し得る。
+初回デプロイ前に、staging は `swap-item-stg-photos`、production は `swap-item-photos` を非公開バケットとして用意する。Worker の `PHOTOS` バインディングは環境ごとの Worker 名から決まる。公開アクセスは有効にしない。ローカル開発ではエミュレーターを使用する。動画の保存と読み出しにはR2の利用料が発生し得る。
+
+## AIの接続先
+
+AIに設定するMCPサーバーのURLは、環境ごとに `https://<ホスト>/mcp` で固定。追加の設定は要らない。
+
+ChatGPTやMuseから接続できない時は、Workers Logsの `Rejected OAuth client registration` を確認する。Workers Logsは `cloudflare.config.ts` で有効にしている（URLに含まれる秘密を残さないため、リクエストごとの記録はしない）。AI側の戻り先が変わっていれば、記録されたアドレスを確かめて `src/edge/apps.ts` に足す。
+
+## Googleログインの設定
+
+WebのログインとAIの接続にはGoogleのOAuthクライアントを使う。`cloudflare.config.ts` で必須のSecretとして宣言しているため、**値を登録していない環境へのデプロイは失敗する**（誰もログインできない状態で公開しないため）。最初のデプロイより前に登録する。
+
+1. [Google Cloud コンソール](https://console.cloud.google.com/auth/clients)でプロジェクトを作り、「ブランディング」にアプリ名とサポート用メールアドレスを登録する。スコープは`openid`と`email`だけで、Googleの審査は要らない。「対象」は「外部」にし、公開ステータスを「本番環境」にする（「テスト」のままでは、登録したテストユーザーしかログインできない）。
+2. 種類が「ウェブ アプリケーション」のクライアントをstagingと本番で別々に作り、承認済みのリダイレクトURIを1つずつ登録する。
+   - staging: `https://swap-item-stg.peaceee-programming.workers.dev/login/callback`
+   - production: `https://swap-item.peaceee-programming.workers.dev/login/callback`
+   - ローカルで試す場合: `http://localhost:5173/login/callback`（stagingのクライアントに追加してよい）
+3. Cloudflareダッシュボードの Workers → 対象のWorker → Settings → Variables and Secrets で、`GOOGLE_CLIENT_ID`と`GOOGLE_CLIENT_SECRET`を種類「Secret」で登録する。デプロイし直しても値は残る。
+4. ローカルでは`.dev.vars`（gitの対象外）に`GOOGLE_CLIENT_ID=…`と`GOOGLE_CLIENT_SECRET=…`を書く。

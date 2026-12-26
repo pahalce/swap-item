@@ -12,9 +12,15 @@ export default defineConfig(({ mode }) => {
       name: environment.workerName,
       compatibilityDate: "2026-12-08",
       entrypoint,
+      // Keeps what the code reports. Requests are not recorded: their URLs carry the tokens of
+      // recording links and sign-ins.
+      observability: { redactQueryString: true, logs: { enabled: true, invocationLogs: false } },
       triggers: [triggers.scheduled({ schedule: "*/15 * * * *" })],
       env: {
         DB: bindings.d1(environment.database),
+        // A deployment without them is refused: nobody could log in (docs/deployment.md).
+        GOOGLE_CLIENT_ID: bindings.secret(),
+        GOOGLE_CLIENT_SECRET: bindings.secret(),
         PHOTOS: bindings.r2({ name: environment.workerName + "-photos" }),
       },
     },

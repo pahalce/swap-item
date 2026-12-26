@@ -38,11 +38,7 @@ export function itemActions(
     ): Promise<
       Result<
         { item: ActiveItem; unmatched: Array<Tags> },
-        | "publish_requires_conditions"
-        | "invalid_tags"
-        | "invalid_criteria"
-        | "item_limit_reached"
-        | "stale_confirmation"
+        "invalid_tags" | "invalid_criteria" | "item_limit_reached" | "stale_confirmation"
       >
     > {
       const item = draftItem(input, source);
@@ -74,6 +70,9 @@ export function itemActions(
       const removed = await repository.remove(owner, itemId);
       if (!removed) {
         return err(await unchanged(itemId));
+      }
+      if (removed === "not_removed") {
+        return err("removal_failed");
       }
       if (removed.photo) {
         await discardMedia(removed.photo);

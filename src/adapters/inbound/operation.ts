@@ -10,16 +10,13 @@ import type { ErrorCode } from "./messages.ts";
 import type { MatchingReport } from "../../modules/matching/domain.ts";
 
 type Items = ReturnType<typeof itemActions>;
-type Capture = ReturnType<ReturnType<typeof captureActions>["forKey"]>;
+type Capture = ReturnType<ReturnType<typeof captureActions>["forOwner"]>;
 export type Actions = ReturnType<typeof discoveryActions> &
   Omit<Items, "register"> &
   ReturnType<typeof exchangeActions> &
   Omit<Capture, "confirm"> & {
     origin: string;
-    confirm: (
-      captureId: Digest,
-      confirmationId: string,
-    ) => Promise<Awaited<ReturnType<Items["register"]>> | Result<never, "stale_confirmation">>;
+    confirm: (captureId: Digest, confirmationId: string) => ReturnType<Items["register"]>;
     report: () => Promise<MatchingReport | null>;
   };
 export function operation<T extends GenericSchema>(
@@ -31,14 +28,13 @@ export function operation<T extends GenericSchema>(
       readOnlyHint: boolean;
       destructiveHint?: boolean;
       idempotentHint?: boolean;
-      openWorldHint: boolean;
     };
   },
   run: (input: InferOutput<T>, actions: Actions) => Promise<Result<object, ErrorCode>>,
 ) {
   return {
     name,
-    config,
+    config: { ...config, annotations: { ...config.annotations, openWorldHint: false } },
     async execute(input: unknown, actions: Actions) {
       const parsed = safeParse(config.inputSchema, input);
       if (!parsed.success) {

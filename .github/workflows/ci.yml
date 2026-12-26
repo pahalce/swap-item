@@ -1,9 +1,8 @@
 name: CI
 
 on:
+  # 積み重ねたPR（mainではないブランチへのPR）でも検証する。
   pull_request:
-    branches:
-      - main
   # デプロイ前の検証として deploy-staging.yml と deploy-production.yml からも呼ばれる。
   workflow_call:
 
@@ -15,11 +14,58 @@ concurrency:
   # 古いコミットの PR 検証だけを止め、デプロイ前の検証は止めない。
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# テストはCPUを使い切るため、ほかの検証とは別のジョブで同時に実行する。
+# これ以上ジョブを増やすと、遅いランナーを待つ時間のほうが長くなる。
 jobs:
-  verify:
-    name: Check, test, and build
+  test:
+    name: Test
     runs-on: ubuntu-latest
     timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up the project
+        uses: ./.github/actions/setup
+
+      - name: Run tests
+        run: vp test --maxWorkers=100%
+
+  check:
+    name: Check and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up the project
+        uses: ./.github/actions/setup
+
+      # The `Env` binding types live in the gitignored .cloudflare/types and are
+      # needed by the type-aware lint.
+      - name: Generate Worker types
+        run: cf workers types
+
+      - name: Check formatting, lint, and types
+        run: vp check
+
+      - name: Find unused code and dependencies
+        run: knip
+
+      - name: Find unused production code and dependencies
+        run: knip --production
+
+      - name: Build
+        run: vp build
+
+  # スワイプ画面を Chrome・Safari（WebKit）・iPhone・Android の4種類で検証する。
+  browsers:
+    name: Stories and e2e in browsers
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Check out repository
@@ -31,22 +77,11 @@ jobs:
           node-version-file: .node-version
           cache: true
 
-      # The `Env` binding types live in the gitignored .cloudflare/types and are
-      # needed by the type-aware lint.
-      - name: Generate Worker types
-        run: vp exec cf workers types
+      - name: Install browsers
+        run: vp exec playwright install --with-deps chromium webkit
 
-      - name: Check formatting, lint, and types
-        run: vp check
+      - name: Run stories
+        run: vp run test:stories
 
-      - name: Find unused code and dependencies
-        run: vp run knip
-
-      - name: Find unused production code and dependencies
-        run: vp run knip:production
-
-      - name: Run tests
-        run: vp test --passWithNoTests
-
-      - name: Build
-        run: vp build
+      - name: Run e2e
+        run: vp run test:e2e

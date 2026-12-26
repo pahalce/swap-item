@@ -1,5 +1,5 @@
-// Deployed environments, shared by cloudflare.config.ts and scripts/invite.ts.
-// The D1 IDs are also used by the migrations in .github/workflows.
+// Deployed environments.
+// The D1 IDs are also hard-coded in .github/workflows and package.json.
 export const ENVIRONMENTS = {
   production: {
     workerName: "swap-item",

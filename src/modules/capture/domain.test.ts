@@ -77,16 +77,48 @@ describe("登録案の確認", () => {
     expect(result).toEqual({ ok: true, value: { ...input, searchable: false } });
   });
 
-  it("条件なしで公開を指定した案を出した時、公開には条件が必要として拒否されること", () => {
-    // Arrange
-    const input = { ...draft, searchable: true };
+  it.each([true, false])(
+    "条件なしで公開設定 %s を指定した案を出した時、公開には条件が必要として拒否されること",
+    (searchable) => {
+      // Arrange
+      const input = { ...draft, searchable };
 
-    // Act
-    const result = reviewDraft(stages.確認済み, input);
+      // Act
+      const result = reviewDraft(stages.確認済み, input);
 
-    // Assert
-    expect(result).toEqual({ ok: false, error: "publish_requires_conditions" });
-  });
+      // Assert
+      expect(result).toEqual({ ok: false, error: "publish_requires_conditions" });
+    },
+  );
+});
+
+describe("正規化すると長くなる語を含む登録案", () => {
+  // 「㍍」はNFKCで「メートル」になり、17字が上限の64字を超える。
+  const long = "㍍".repeat(17);
+  it.each([
+    {
+      name: "タグ",
+      input: { videoAnalysis: { ...draft.videoAnalysis, tags: [long] } },
+      error: "invalid_tags",
+    },
+    {
+      name: "交換条件",
+      input: { ...draft, alternatives: [[long]] },
+      error: "invalid_criteria",
+    },
+  ])(
+    "正規化後の $name が上限を超える時、本人に同意を求める前に拒否されること",
+    ({ input, error }) => {
+      // Arrange
+      const current = stages.確認済み;
+
+      // Act
+      const result = reviewDraft(current, input);
+
+      // Assert
+      expect(result).toEqual({ ok: false, error });
+    },
+  );
 });
 
 describe("同意した登録案の確定", () => {

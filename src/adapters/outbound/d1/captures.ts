@@ -4,31 +4,31 @@ import { capture } from "../../../modules/capture/domain.ts";
 import type { CaptureStore } from "../../../modules/capture/ports.ts";
 import { itemId, registerItem } from "../../../modules/item/domain.ts";
 import { digest } from "../../../modules/shared/domain.ts";
-import type { Digest } from "../../../modules/shared/domain.ts";
+import type { Digest, OwnerId } from "../../../modules/shared/domain.ts";
 import type { Database } from "./client.ts";
-import { captures, pendingVideos as videos } from "./schema.ts";
+import { itemCaptures as captures, pendingVideos as videos } from "./schema.ts";
 
-const active = (id: Digest, now: number, key?: Digest) =>
+const active = (id: Digest, now: number, owner?: OwnerId) =>
   and(
     eq(captures.digest, id),
     gt(captures.expiresAt, now),
-    key ? eq(captures.invitation, key) : undefined,
+    owner ? eq(captures.owner, owner) : undefined,
   );
 
 export function d1Captures(db: Database): CaptureStore {
-  const owned = (id: Digest, key: Digest, now: number) =>
+  const owned = (id: Digest, owner: OwnerId, now: number) =>
     inArray(
       videos.capture,
       db
         .select({ digest: captures.digest })
         .from(captures)
-        .where(active(id, now, key)),
+        .where(active(id, now, owner)),
     );
   return {
-    async create({ id, key, expiresAt }) {
-      await db.insert(captures).values({ digest: id, invitation: key, draft: {}, expiresAt });
+    async create({ id, owner, expiresAt }) {
+      await db.insert(captures).values({ digest: id, owner, draft: {}, expiresAt });
     },
-    async find(id, now, key) {
+    async find(id, now, owner) {
       const row = await db
         .select({
           draft: captures.draft,
@@ -38,7 +38,7 @@ export function d1Captures(db: Database): CaptureStore {
         })
         .from(captures)
         .leftJoin(videos, eq(videos.capture, captures.digest))
-        .where(active(id, now, key))
+        .where(active(id, now, owner))
         .get();
       if (!row) {
         return null;
@@ -57,17 +57,17 @@ export function d1Captures(db: Database): CaptureStore {
     async attach(id, videoId, now) {
       const result = await db.$client
         .prepare(
-          "INSERT OR IGNORE INTO pending_videos(capture,id) SELECT digest,? FROM captures WHERE digest=? AND expires_at>?",
+          "INSERT OR IGNORE INTO pending_videos(capture,id) SELECT digest,? FROM item_captures WHERE digest=? AND expires_at>?",
         )
         .bind(videoId, id, now)
         .run();
       return result.meta.changes === 1;
     },
-    async grant({ capture: id, key, access, validUntil, now }) {
+    async grant({ capture: id, owner, access, validUntil, now }) {
       const row = await db
         .update(videos)
         .set({ access, validUntil })
-        .where(owned(id, key, now))
+        .where(owned(id, owner, now))
         .returning({ id: videos.id })
         .get();
       return row !== undefined;
@@ -86,18 +86,18 @@ export function d1Captures(db: Database): CaptureStore {
     async markViewed(access) {
       await db.update(videos).set({ read: true }).where(eq(videos.access, access));
     },
-    async saveReview({ capture: id, key, draft, approval, now }) {
+    async saveReview({ capture: id, owner, draft, approval, now }) {
       const [result] = await db.batch([
         db
           .update(videos)
           .set({ approval })
-          .where(and(owned(id, key, now), eq(videos.read, true))),
+          .where(and(owned(id, owner, now), eq(videos.read, true))),
         db
           .update(captures)
           .set({ draft })
           .where(
             and(
-              active(id, now, key),
+              active(id, now, owner),
               inArray(
                 captures.digest,
                 db

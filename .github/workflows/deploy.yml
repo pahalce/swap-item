@@ -71,9 +71,11 @@ jobs:
         env:
           DATABASE_ID: ${{ inputs.database-id }}
 
+      # ダッシュボードで設定を変えた後はCIでのデプロイが中断されるため、--forceで
+      # cloudflare.config.ts の内容に揃える。Secretは消えない。
       - name: Deploy
         run: >-
-          vp exec cf deploy --prebuilt
+          vp exec cf deploy --prebuilt --force
           --tag "$VERSION_TAG"
           --message "$GITHUB_REPOSITORY@$GITHUB_SHA"
         env:

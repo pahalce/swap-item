@@ -13,6 +13,8 @@ permissions:
 concurrency:
   group: deploy-staging
   cancel-in-progress: false
+  # 既定では待機できるのが1件だけで、後から来た実行が待機中のものを取り消す。
+  queue: max
 
 jobs:
   verify:

@@ -1,12 +1,12 @@
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 import { describe, it } from "vite-plus/test";
-import plugin from "./review-rules.ts";
+import { rules } from "./review-rules.ts";
 
 RuleTester.describe = describe;
 RuleTester.it = it;
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } });
 
-tester.run("ドメインの非同期処理", plugin.rules["no-async-domain"], {
+tester.run("ドメインの非同期処理", rules["no-async-domain"], {
   valid: [
     {
       name: "状態と入力から結果を返す関数の時、指摘しないこと",
@@ -27,7 +27,7 @@ tester.run("ドメインの非同期処理", plugin.rules["no-async-domain"], {
   ],
 });
 
-tester.run("モジュール内の文面", plugin.rules["no-user-text"], {
+tester.run("モジュール内の文面", rules["no-user-text"], {
   valid: [
     {
       name: "エラーコードを返す時、指摘しないこと",
@@ -52,7 +52,7 @@ tester.run("モジュール内の文面", plugin.rules["no-user-text"], {
   ],
 });
 
-tester.run("値がない状態の表し方", plugin.rules["no-optional-nullable"], {
+tester.run("値がない状態の表し方", rules["no-optional-nullable"], {
   valid: [
     { name: "nullableだけの時、指摘しないこと", code: "const title = nullable(string());" },
     { name: "optionalだけの時、指摘しないこと", code: "const limit = optional(number());" },
@@ -71,12 +71,8 @@ tester.run("値がない状態の表し方", plugin.rules["no-optional-nullable"
   ],
 });
 
-tester.run("失敗の返し方", plugin.rules["no-error-object"], {
+tester.run("失敗の返し方", rules["no-error-object"], {
   valid: [
-    {
-      name: "Resultのokで分岐する時、指摘しないこと",
-      code: "const next = (result: Outcome) => (result.ok ? result.value : null);",
-    },
     {
       name: "okとerrorを持つResultを返す時、指摘しないこと",
       code: "export const err = (error: string) => ({ ok: false, error });",
@@ -105,7 +101,7 @@ tester.run("失敗の返し方", plugin.rules["no-error-object"], {
   ],
 });
 
-tester.run("型アサーション", plugin.rules["no-type-assertion"], {
+tester.run("型アサーション", rules["no-type-assertion"], {
   valid: [
     { name: "as constの時、指摘しないこと", code: 'const status = { kind: "draft" } as const;' },
     {

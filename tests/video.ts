@@ -1,6 +1,7 @@
 import type { setupTestD1 } from "./d1.ts";
 import { object, parse, string } from "valibot";
 import app from "../src/index.ts";
+import { origin } from "./google.ts";
 
 // Minimal container markers for the upload and byte-range tests.
 export const videoBytes = new TextEncoder().encode(
@@ -16,6 +17,7 @@ export function postVideo(env: TestEnv, url: string, bytes = videoBytes, mime = 
       body: bytes,
     },
     { DB: env.DB, PHOTOS: testBucket(env.PHOTOS) },
+    { waitUntil: () => {}, passThroughOnException: () => {}, props: {} },
   );
 }
 
@@ -35,31 +37,31 @@ function testBucket(bucket: TestEnv["PHOTOS"]) {
     ) => bucket.put(key, await new Response(stream).arrayBuffer(), options),
   };
 }
-export function api(env: TestEnv, key: string, method: string, input: object) {
+export function api(env: TestEnv, token: string, method: string, input: object) {
   return app.request(
-    "/api/" + method,
+    origin + "/api/" + method,
     {
       method: "POST",
-      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
       body: JSON.stringify(input),
     },
     env,
   );
 }
-export async function finishVideo(env: TestEnv, key: string, input: object) {
+export async function finishVideo(env: TestEnv, token: string, input: object) {
   const { captureId, captureUrl } = parse(
     object({ captureId: string(), captureUrl: string() }),
-    await (await api(env, key, "prepare_item", {})).json(),
+    await (await api(env, token, "prepare_item", {})).json(),
   );
   await postVideo(env, captureUrl);
   const { videoUrl } = parse(
     object({ videoUrl: string() }),
-    await (await api(env, key, "get_capture_video", { captureId })).json(),
+    await (await api(env, token, "get_capture_video", { captureId })).json(),
   );
   await (await app.request(videoUrl, {}, env)).arrayBuffer();
   const { confirmationId } = parse(
     object({ confirmationId: string() }),
-    await (await api(env, key, "review_item", { captureId, ...input })).json(),
+    await (await api(env, token, "review_item", { captureId, ...input })).json(),
   );
-  return api(env, key, "register_item", { captureId, confirmationId, confirmed: true });
+  return api(env, token, "register_item", { captureId, confirmationId, confirmed: true });
 }

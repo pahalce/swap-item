@@ -21,20 +21,9 @@ const operations = [
 // The MCP server asks the schema for its JSON Schema, so pass the same options there.
 function standardSchema<T extends GenericSchema>(schema: T) {
   const standard = toStandardJsonSchema(schema)["~standard"];
-  type Options = Parameters<typeof standard.jsonSchema.input>[0];
-  const configured = (options: Options) => ({
-    ...options,
-    libraryOptions: { ...options.libraryOptions, ...jsonSchemaConfig },
-  });
-  return {
-    "~standard": {
-      ...standard,
-      jsonSchema: {
-        input: (options: Options) => standard.jsonSchema.input(configured(options)),
-        output: (options: Options) => standard.jsonSchema.output(configured(options)),
-      },
-    },
-  };
+  const input: typeof standard.jsonSchema.input = (options) =>
+    standard.jsonSchema.input({ ...options, libraryOptions: jsonSchemaConfig });
+  return { "~standard": { ...standard, jsonSchema: { ...standard.jsonSchema, input } } };
 }
 
 export function specification(origin: string) {
@@ -54,7 +43,9 @@ export function specification(origin: string) {
           responses: {
             "200": { description: "操作結果（JSON）" },
             "400": { description: "入力不正または操作不可" },
-            "401": { description: "鍵が未指定または無効。本文のerrorに理由と設定手順のURL" },
+            "401": {
+              description: "未接続、または接続の期限切れか解除。本文のerrorに理由と手順のURL",
+            },
           },
         },
       },
@@ -65,8 +56,21 @@ export function specification(origin: string) {
     info: { title: "swap-item", version: "1.0.0" },
     servers: [{ url: origin }],
     paths,
-    components: { securitySchemes: { invite: { type: "http", scheme: "bearer" } } },
-    security: [{ invite: [] }],
+    components: {
+      securitySchemes: {
+        google: {
+          type: "oauth2",
+          flows: {
+            authorizationCode: {
+              authorizationUrl: origin + "/oauth/authorize",
+              tokenUrl: origin + "/oauth/token",
+              scopes: { swap: "本人としてswap-itemのすべての操作を行う" },
+            },
+          },
+        },
+      },
+    },
+    security: [{ google: ["swap"] }],
   };
 }
 

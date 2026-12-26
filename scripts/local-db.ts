@@ -8,7 +8,6 @@ export async function withLocalDatabase(run: (db: D1Database) => Promise<void>) 
     ...convertV4MiniflareOptions({
       modules: true,
       script: "export default {};",
-      compatibilityDate: "2026-12-08",
       d1Databases: { DB: databaseId },
     }),
     resourcePersistencePath: ".cloudflare/state/v3",

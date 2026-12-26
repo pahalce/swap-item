@@ -1,9 +1,10 @@
 // 商品マッチングを手早く試すための検証用データを、ローカルまたはstagingのD1へ投入する。
 // 本番のD1には投入できない。何度実行しても同じ状態に戻る（品は上書きし、関係する未回答の提案は無効にする）。
 import { execFileSync } from "node:child_process";
+import { parse } from "valibot";
 
 import { ENVIRONMENTS } from "../environments.ts";
-import { normalize, toCriteria } from "../src/modules/item/domain.ts";
+import { normalize, searchText, tags as itemTags, toCriteria } from "../src/modules/item/domain.ts";
 import { withLocalDatabase } from "./local-db.ts";
 
 const stagingDatabaseId = ENVIRONMENTS.staging.database.id;
@@ -13,7 +14,7 @@ if (target !== "--local" && target !== "--staging") {
   throw new Error("Specify --local or --staging");
 }
 
-// 交換相手を想定したダミーの利用者。招待キーは持たない。IDは固定にして再実行で上書きする。
+// 交換相手を想定したダミーの利用者。Googleアカウントは持たない。IDは固定にして再実行で上書きする。
 const owners = {
   camera: "5eed0000-0000-4000-8000-0000000000a1",
   binoculars: "5eed0000-0000-4000-8000-0000000000b1",
@@ -87,12 +88,11 @@ const statements: Array<Statement> = [
     params: [JSON.stringify(seeds.map((seed) => seed.id))],
   },
   ...seeds.map((seed) => {
-    const tags = normalize(seed.tags);
+    const tags = parse(itemTags, normalize(seed.tags));
     const criteria = toCriteria(seed.criteria);
     if (!criteria.ok) {
       throw new Error(`${seed.id}: ${criteria.error}`);
     }
-    const searchText = [seed.description, ...tags].join(" ").normalize("NFKC").toLowerCase();
     // revisionを上げ、同じ循環でも次の探索で改めて提案されるようにする。
     return {
       sql: `INSERT INTO items(id,owner,description,photo,tags,criteria,search_text) VALUES (?,?,?,?,?,?,?)
@@ -106,7 +106,7 @@ const statements: Array<Statement> = [
         target === "--local" ? seed.photo : new URL(seed.photo, ENVIRONMENTS.staging.origin).href,
         JSON.stringify(tags),
         JSON.stringify(criteria.value),
-        searchText,
+        searchText(seed.description, tags, null),
       ],
     };
   }),

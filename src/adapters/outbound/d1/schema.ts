@@ -56,18 +56,6 @@ export const participants = sqliteTable(
   ],
 );
 
-export const invitations = sqliteTable("invitations", {
-  digest: text().primaryKey(),
-  owner: text().notNull(),
-});
-
-// One-time invitation links. Opening one issues the owner's connection keys.
-export const onboardings = sqliteTable("onboardings", {
-  digest: text().primaryKey(),
-  owner: text().notNull(),
-  expiresAt: integer("expires_at").notNull(),
-});
-
 export const searchProgress = sqliteTable("search_progress", {
   id: integer().primaryKey(),
   cursor: text().notNull(),
@@ -90,13 +78,21 @@ export const interests = sqliteTable(
   ],
 );
 
-export const itemSessions = sqliteTable("item_sessions", {
-  digest: text().primaryKey(),
-  invitation: text()
-    .notNull()
-    .references(() => invitations.digest, { onDelete: "cascade" }),
-  expiresAt: integer("expires_at").notNull(),
-});
+// Items a user swiped away. They stay out of that user's decks only.
+export const passes = sqliteTable(
+  "passes",
+  {
+    owner: text().notNull(),
+    target: text()
+      .notNull()
+      .references(() => items.id),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.owner, table.target] }),
+    index("passes_target").on(table.target),
+  ],
+);
 
 export const matchingReports = sqliteTable("matching_reports", {
   owner: text().primaryKey(),
@@ -108,17 +104,16 @@ export const matchingReports = sqliteTable("matching_reports", {
   exchanged: integer().notNull(),
 });
 
-export const captures = sqliteTable("captures", {
+// Recordings an owner's AI asked for.
+export const itemCaptures = sqliteTable("item_captures", {
   digest: text().primaryKey(),
-  invitation: text()
-    .notNull()
-    .references(() => invitations.digest, { onDelete: "cascade" }),
+  owner: text().notNull(),
   // An empty object until the first review stores a draft.
   draft: text({ mode: "json" }).$type<Draft | Record<string, never>>().notNull(),
   expiresAt: integer("expires_at").notNull(),
 });
 
-// Keep the cleanup record even if revoking an invitation cascades to captures.
+// Keep the cleanup record until the file is deleted, even if the capture is gone.
 export const pendingVideos = sqliteTable("pending_videos", {
   capture: text().primaryKey(),
   id: text().notNull(),
@@ -127,3 +122,41 @@ export const pendingVideos = sqliteTable("pending_videos", {
   approval: text(),
   read: integer("read", { mode: "boolean" }).notNull().default(false),
 });
+
+// People who signed in with Google. `owner` is the id their items and proposals carry.
+export const accounts = sqliteTable("accounts", {
+  subject: text().primaryKey(),
+  owner: text().notNull().unique(),
+  email: text(),
+  createdAt: integer("created_at").notNull(),
+});
+
+export const accountSessions = sqliteTable("account_sessions", {
+  digest: text().primaryKey(),
+  owner: text()
+    .notNull()
+    .references(() => accounts.owner, { onDelete: "cascade" }),
+  expiresAt: integer("expires_at").notNull(),
+});
+
+// Sign-ins waiting for the answer from Google.
+export const logins = sqliteTable("logins", {
+  state: text().primaryKey(),
+  nonce: text().notNull(),
+  verifier: text().notNull(),
+  returnTo: text("return_to").notNull(),
+  expiresAt: integer("expires_at").notNull(),
+});
+
+// What the OAuth library stores: registered apps, grants, tokens and consents in progress.
+export const oauthRecords = sqliteTable(
+  "oauth_records",
+  {
+    key: text().primaryKey(),
+    value: text().notNull(),
+    metadata: text({ mode: "json" }),
+    // Null for a record that does not expire.
+    expiresAt: integer("expires_at"),
+  },
+  (table) => [index("oauth_records_expiry").on(table.expiresAt)],
+);

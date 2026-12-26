@@ -2,6 +2,7 @@ import { d1Discovery } from "./discovery.ts";
 import { parse } from "valibot";
 import { describe, it, expect } from "vite-plus/test";
 import { setupTestD1 } from "../../../../tests/d1.ts";
+import { draftItem } from "../../../../tests/items.ts";
 import { proposalId } from "../../../modules/exchange/domain.ts";
 import { itemId, listing, tags } from "../../../modules/item/domain.ts";
 import { ownerId } from "../../../modules/shared/domain.ts";
@@ -18,18 +19,7 @@ const wanted = (...alternatives: Array<Array<string>>) =>
 async function prepareItems(owners: Array<string>) {
   const items = d1Items(d1.client);
   for (const id of owners) {
-    await items.add({
-      id: item(id),
-      owner: owner(id),
-      title: null,
-      description: "本",
-      preference: null,
-      photo: "https://example.org/item.jpg",
-      video: null,
-      tags: parse(tags, ["本"]),
-      status: "draft",
-      createdAt: 0,
-    });
+    await items.add(draftItem(id, id));
     await items.setCriteria(owner(id), item(id), wanted(["本"]));
   }
   return items;

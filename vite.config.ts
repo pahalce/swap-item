@@ -11,15 +11,8 @@ export default defineConfig({
   },
   lint: {
     extends: [cloudflare],
-    // Oxlint reads env and ignorePatterns only from the root lint config.
+    // Oxlint reads env only from the root lint config.
     env: { ...cloudflare.env, worker: true },
-    ignorePatterns: [
-      ...cloudflare.ignorePatterns,
-      "dist/**",
-      ".cloudflare/**",
-      ".wrangler/**",
-      "migrations/**",
-    ],
     jsPlugins: [
       { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
       // Review checklist items (docs/review) that a linter can decide.
@@ -95,9 +88,6 @@ export default defineConfig({
         files: ["src/**/*.test.ts"],
         rules: {
           "review/no-user-text": "off",
-          "review/no-error-object": "off",
-          "no-restricted-globals": "off",
-          "no-restricted-properties": "off",
         },
       },
       {
@@ -135,6 +125,16 @@ export default defineConfig({
         rules: { "no-console": ["error", { allow: ["error", "warn"] }] },
       },
       {
+        // Assertions name a mock method without calling it.
+        files: ["web/**/*.stories.tsx"],
+        rules: { "typescript/unbound-method": "off" },
+      },
+      {
+        // Playwright fixtures receive a function called `use`; it is not a React hook.
+        files: ["e2e/**"],
+        rules: { "react-hooks/rules-of-hooks": "off" },
+      },
+      {
         // `cf/config` takes the worker entrypoint as a module namespace
         // (`import * as … with { type: "cf-worker" }`).
         files: ["cloudflare.config.ts"],
@@ -146,7 +146,37 @@ export default defineConfig({
   // rejects an explicit undefined, so fall back to an empty list.
   // Tests run in Node with Miniflare (tests/d1.ts), so the Workers runtime plugin stays out of Vitest.
   plugins: lazyPlugins(() => (process.env.VITEST ? [] : [cloudflarePlugin()])) ?? [],
+  test: {
+    // Stories run in browsers (vitest.browser.config.ts) and e2e/ in Playwright.
+    include: ["{src,web,lint,scripts}/**/*.test.ts"],
+    // テストファイルごとにプロセスを作り直さず、起動と読み込みの時間を省く。
+    // 同じプロセスで続けて動くため、偽の時刻やモックは各テストの後に必ず戻す。
+    isolate: false,
+    // The OAuth library imports a module only Workers have.
+    alias: {
+      "cloudflare:workers": new URL("tests/cloudflare-workers.ts", import.meta.url).pathname,
+    },
+    server: { deps: { inline: ["@cloudflare/workers-oauth-provider"] } },
+  },
   build: {
     minify: true,
+  },
+  environments: {
+    client: {
+      build: {
+        // A policy of the page allows fonts from this origin only, not as data URLs.
+        assetsInlineLimit: 0,
+        // The Worker writes the page, so the names must be known without a manifest.
+        // Workers static assets revalidate by ETag, so a fixed name never goes stale.
+        rolldownOptions: {
+          input: { swipe: "web/swipe/main.tsx", fonts: "web/fonts.css" },
+          output: {
+            entryFileNames: "app/[name].js",
+            chunkFileNames: "app/[name]-[hash].js",
+            assetFileNames: "app/[name][extname]",
+          },
+        },
+      },
+    },
   },
 });

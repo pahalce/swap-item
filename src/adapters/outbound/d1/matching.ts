@@ -2,6 +2,7 @@ import type { Database } from "./client.ts";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { array, parse, object, number } from "valibot";
 
+import { interestsOf } from "./discovery.ts";
 import { items, searchProgress } from "./schema.ts";
 import { listing } from "../../../modules/item/domain.ts";
 import { maxPendingPerItem, position } from "../../../modules/matching/domain.ts";
@@ -20,10 +21,7 @@ export function d1Matching(db: Database): MatchingRepository {
           tags: items.tags,
           criteria: items.criteria,
           revision: items.revision,
-          interests:
-            sql<string>`(SELECT json_group_array(json_object('target',f.target,'id',f.id)) FROM interests f WHERE f.give=items.id)`.mapWith(
-              JSON.parse,
-            ),
+          interests: sql<string>`${sql.raw(interestsOf("items"))}`.mapWith(JSON.parse),
           pending: sql<number>`(${sql.raw(pendingCount)})`,
         })
         .from(items)

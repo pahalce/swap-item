@@ -1,4 +1,5 @@
 import { definePlugin, defineRule } from "vite-plus/lint/plugins";
+import type { ESTree } from "vite-plus/lint/plugins";
 
 // Rules for the review checklist items in docs/review that a linter can decide.
 // vite.config.ts chooses the files each rule applies to.
@@ -26,22 +27,8 @@ const noAsyncDomain = defineRule({
   },
   create(context) {
     return {
-      AwaitExpression: (node) => context.report({ node, messageId: "async" }),
-      FunctionDeclaration(node) {
-        if (node.async) {
-          context.report({ node, messageId: "async" });
-        }
-      },
-      FunctionExpression(node) {
-        if (node.async) {
-          context.report({ node, messageId: "async" });
-        }
-      },
-      ArrowFunctionExpression(node) {
-        if (node.async) {
-          context.report({ node, messageId: "async" });
-        }
-      },
+      "AwaitExpression, :function[async=true]": (node: ESTree.Node) =>
+        context.report({ node, messageId: "async" }),
     };
   },
 });
@@ -155,13 +142,12 @@ const noTypeAssertion = defineRule({
   },
 });
 
-export default definePlugin({
-  meta: { name: "review" },
-  rules: {
-    "no-async-domain": noAsyncDomain,
-    "no-user-text": noUserText,
-    "no-optional-nullable": noOptionalNullable,
-    "no-error-object": noErrorObject,
-    "no-type-assertion": noTypeAssertion,
-  },
-});
+export const rules = {
+  "no-async-domain": noAsyncDomain,
+  "no-user-text": noUserText,
+  "no-optional-nullable": noOptionalNullable,
+  "no-error-object": noErrorObject,
+  "no-type-assertion": noTypeAssertion,
+};
+
+export default definePlugin({ meta: { name: "review" }, rules });

@@ -8,7 +8,11 @@ const videoAnalysis = { title: " 文庫本 ", description: "表紙に傷", tags:
 describe("登録する品の状態", () => {
   it.each([
     { name: "条件がない", terms: {}, status: "draft" },
-    { name: "条件があり公開指定がない", terms: { alternatives: [["時計"]] }, status: "listed" },
+    {
+      name: "条件があり公開を指定した",
+      terms: { alternatives: [["時計"]], searchable: true },
+      status: "listed",
+    },
     {
       name: "条件があり非公開を指定した",
       terms: { alternatives: [["時計"]], searchable: false },
@@ -24,20 +28,6 @@ describe("登録する品の状態", () => {
     // Assert
     expect(item).toMatchObject({ ok: true, value: { title: "文庫本", status } });
   });
-
-  it.each([true, false])(
-    "条件なしで公開設定 %s を指定した時、公開には条件が必要として拒否されること",
-    (searchable) => {
-      // Arrange
-      const input = { videoAnalysis, searchable };
-
-      // Act
-      const item = draftItem(input, source);
-
-      // Assert
-      expect(item).toEqual({ ok: false, error: "publish_requires_conditions" });
-    },
-  );
 });
 
 describe("タグの正規化", () => {

@@ -1,22 +1,26 @@
 import { streamVideo, uploadVideo } from "./edge/video.ts";
-import { photoStore, photoPath } from "./edge/photos.ts";
+import { photoPath } from "./edge/photos.ts";
 import { handleApi, handleMcp, specification } from "./adapters/inbound/tools.ts";
-import {
-  guidePage,
-  keysPage,
-  unavailablePage,
-  welcomePage,
-} from "./adapters/inbound/onboarding.ts";
-import { getCookie, setCookie, deleteCookie } from "hono/cookie";
+import { guidePage } from "./adapters/inbound/guide.ts";
 import {
   watchPage,
   capturePage,
-  loginPage,
   catalogPage,
   reportPanel,
   inventoryPage,
 } from "./adapters/inbound/catalog.ts";
-import { services, sessionSeconds } from "./composition.ts";
+import { describeInventory, swipePage } from "./adapters/inbound/swipe.ts";
+import { proposalMissingPage, proposalPage, proposalsPage } from "./adapters/inbound/proposals.ts";
+import { respondInput } from "./modules/exchange/domain.ts";
+import { errorMessages } from "./adapters/inbound/messages.ts";
+import { deckInput, swipeInput } from "./modules/discovery/domain.ts";
+import { safeParse } from "valibot";
+import { services } from "./composition.ts";
+import { loginPage } from "./adapters/inbound/account.ts";
+import { auth } from "./edge/auth.ts";
+import { challenge, oauth, tokenOwner } from "./edge/oauth.ts";
+import { protect, sameOrigin } from "./edge/guard.ts";
+import { viewer } from "./edge/session.ts";
 import type { Context } from "hono";
 import { Hono } from "hono";
 
@@ -25,70 +29,25 @@ const app = new Hono<{ Bindings: Env }>();
 app.get("/health", async (c) => {
   c.header("Cache-Control", "no-store");
   try {
-    if (await services(c.env.DB).healthy()) {
-      return c.json({ status: "ok", database: "ok" });
-    }
+    await services(c.env.DB).healthy();
+    return c.json({ status: "ok", database: "ok" });
   } catch (error) {
     console.error("D1 health check failed", error);
   }
   return c.json({ status: "unavailable", database: "error" }, 503);
 });
 
-function sameOrigin(c: Context) {
-  const origin = c.req.header("Origin");
-  return !origin || origin === new URL(c.req.url).origin;
-}
-
-// Invitation pages carry secrets: never cache, index, frame or leak them via Referer.
-// "same-origin" rather than "no-referrer": under no-referrer browsers send `Origin: null`
-// on form POSTs, which sameOrigin() rejects with 403.
-function protect(c: Context, nonce = "", images = false) {
-  c.header("Cache-Control", "no-store");
-  c.header("Referrer-Policy", "same-origin");
-  c.header("X-Robots-Tag", "noindex");
-  c.header(
-    "Content-Security-Policy",
-    `default-src 'none'; ${images ? "img-src 'self' https:; media-src 'self' blob:; connect-src 'self';" : ""} style-src 'unsafe-inline'; script-src '${nonce ? "nonce-" + nonce : "none"}'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
-  );
-}
+app.route("/", auth);
+app.route("/", oauth);
 
 app.get("/", (c) => c.redirect("/guide"));
-app.get("/guide", (c) => {
+app.get("/guide", async (c) => {
   const nonce = crypto.randomUUID();
-  protect(c, nonce);
-  return c.html(guidePage(new URL(c.req.url).origin, nonce));
+  protect(c, nonce, true);
+  const pages = await pagesOf(c);
+  const reader = pages && { unanswered: await pages.proposals.unanswered() };
+  return c.html(guidePage(new URL(c.req.url).origin, nonce, reader));
 });
-// /start only issues keys via the guide's form. A shared or typed link lands on the guide.
-app.get("/start", (c) => c.redirect("/guide"));
-app.post("/start", async (c) => {
-  const nonce = crypto.randomUUID();
-  protect(c, nonce);
-  if (!sameOrigin(c)) {
-    return c.body(null, 403);
-  }
-  const keys = await services(c.env.DB).onboarding.signUp();
-  return c.html(keysPage(new URL(c.req.url).origin, keys, nonce));
-});
-app.get("/welcome/:code", async (c) => {
-  protect(c);
-  if (await services(c.env.DB).onboarding.pending(c.req.param("code"))) {
-    return c.html(welcomePage());
-  }
-  return c.html(unavailablePage(), 404);
-});
-app.post("/welcome/:code", async (c) => {
-  const nonce = crypto.randomUUID();
-  protect(c, nonce);
-  if (!sameOrigin(c)) {
-    return c.body(null, 403);
-  }
-  const keys = await services(c.env.DB).onboarding.redeem(c.req.param("code"));
-  if (!keys) {
-    return c.html(unavailablePage(), 410);
-  }
-  return c.html(keysPage(new URL(c.req.url).origin, keys, nonce));
-});
-
 app.get("/analysis-video/:token", async (c) => {
   const video = await services(c.env.DB).analysisVideo(c.req.param("token"));
   if (!video) {
@@ -114,16 +73,35 @@ app.on(["GET", "POST"], "/capture/:token", async (c) => {
       return c.text("このリンクは使えません。チャットでもう一度リンクをもらってください。", 410);
     }
     const error = "撮影済みです。チャットに戻って「撮影したよ」と送ってください。";
-    return c.req.method === "GET" ? c.text(error, 410) : c.json({ error }, 410);
+    return c.req.method === "POST" ? c.json({ error }, 410) : c.text(error, 410);
   }
-  if (c.req.method === "GET") {
+  // Hono also routes HEAD here, which link previews use.
+  if (c.req.method !== "POST") {
     return c.html(capturePage(nonce));
   }
-  return uploadVideo(c.env.PHOTOS, c.req.raw, upload.value.attach);
+  // Finish even if the sender disconnects, so a rejected video is always deleted.
+  const uploaded = uploadVideo(c.env.PHOTOS, c.req.raw, upload.value.attach);
+  c.executionCtx.waitUntil(uploaded);
+  return uploaded;
 });
 
-const paths = ["/items", "/items/mine", "/items/watch/:id"];
-const cookieName = "item_session";
+const paths = [
+  "/items",
+  "/items/mine",
+  "/items/swipe",
+  "/items/watch/:id",
+  "/items/proposals",
+  "/items/proposals/:proposal",
+];
+// Logging in again on the swipe page keeps the item being offered.
+function loginReturn(c: Context) {
+  const item = c.req.path === "/items/swipe" ? c.req.query("item") : undefined;
+  return item ? `${c.req.path}?${new URLSearchParams({ item })}` : c.req.path;
+}
+async function pagesOf(c: Context<{ Bindings: Env }>) {
+  const owner = await viewer(c);
+  return owner && services(c.env.DB).itemPages(owner);
+}
 app.use("/items/*", async (c: Context, next) => {
   protect(c, "", true);
   if (c.req.method === "POST" && !sameOrigin(c)) {
@@ -132,28 +110,8 @@ app.use("/items/*", async (c: Context, next) => {
   await next();
 });
 
-app.on("POST", paths, async (c) => {
-  const { key } = await c.req.parseBody();
-  const value = typeof key === "string" ? key.trim() : "";
-  const prefix = new URL(c.req.url).origin + "/mcp/";
-  const secret = value.startsWith(prefix) ? value.slice(prefix.length) : value;
-  const token = /^[a-f0-9]{64}$/u.test(secret) ? await services(c.env.DB).login(secret) : null;
-  if (!token) {
-    return c.html(loginPage(c.req.path, true), 401);
-  }
-  setCookie(c, cookieName, token, {
-    path: "/items",
-    httpOnly: true,
-    sameSite: "Strict",
-    secure: c.req.url.startsWith("https:"),
-    maxAge: sessionSeconds,
-  });
-  return c.redirect(c.req.path, 303);
-});
-
 app.get("/items/report", async (c) => {
-  const token = getCookie(c, cookieName);
-  const pages = token && (await services(c.env.DB).itemPages(token));
+  const pages = await pagesOf(c);
   if (!pages) {
     return c.body(null, 401);
   }
@@ -161,8 +119,7 @@ app.get("/items/report", async (c) => {
 });
 
 app.get("/items/videos/:id", async (c) => {
-  const token = getCookie(c, cookieName);
-  const pages = token && (await services(c.env.DB).itemPages(token));
+  const pages = await pagesOf(c);
   const id = c.req.param("id");
   if (!pages || !(await pages.canViewVideo(id))) {
     return c.body(null, 404);
@@ -171,13 +128,12 @@ app.get("/items/videos/:id", async (c) => {
 });
 
 app.get("/items/photos/:id", async (c) => {
-  const token = getCookie(c, cookieName);
-  const pages = token && (await services(c.env.DB).itemPages(token));
+  const pages = await pagesOf(c);
   const key = c.req.param("id");
   if (!pages || !(await pages.canViewPhoto(key, photoPath(key)))) {
     return c.body(null, 404);
   }
-  const photo = await photoStore(c.env.PHOTOS).get(key);
+  const photo = await c.env.PHOTOS.get(key);
   if (!photo) {
     return c.body(null, 404);
   }
@@ -187,32 +143,99 @@ app.get("/items/photos/:id", async (c) => {
   return c.body(photo.body);
 });
 
-app.post("/items/logout", async (c) => {
-  const token = getCookie(c, cookieName);
-  if (token) {
-    await services(c.env.DB).logout(token);
+app.get("/items/swipe/deck", async (c) => {
+  const pages = await pagesOf(c);
+  if (!pages) {
+    return c.body(null, 401);
   }
-  deleteCookie(c, cookieName, { path: "/items" });
-  return c.redirect("/items", 303);
+  const input = safeParse(deckInput, { itemId: c.req.query("item") });
+  const deck = input.success ? await pages.deck(input.output) : null;
+  return deck?.ok ? c.json(deck.value) : c.json({ error: errorMessages.item_not_found }, 404);
+});
+
+app.on("POST", ["/items/swipe/decisions", "/items/swipe/undo"], async (c) => {
+  const pages = await pagesOf(c);
+  if (!pages) {
+    return c.body(null, 401);
+  }
+  const input = safeParse(swipeInput, await c.req.json().catch(() => null));
+  if (!input.success) {
+    return c.body(null, 400);
+  }
+  const result = c.req.path.endsWith("/undo")
+    ? await pages.undo(input.output)
+    : await pages.decide(input.output);
+  if (result.ok) {
+    return c.json(result.value);
+  }
+  // 404 is about the user's own item, 409 about the other one.
+  return c.json(
+    { error: errorMessages[result.error] },
+    result.error === "item_not_found" ? 404 : 409,
+  );
+});
+
+app.post("/items/swipe/reset", async (c) => {
+  const pages = await pagesOf(c);
+  if (!pages) {
+    return c.body(null, 401);
+  }
+  await pages.forgetPasses();
+  return c.body(null, 204);
+});
+
+app.post("/items/proposals/:proposal/answer", async (c) => {
+  const proposalId = c.req.param("proposal");
+  const page = "/items/proposals/" + encodeURIComponent(proposalId);
+  const pages = await pagesOf(c);
+  if (!pages) {
+    // The answer is not kept: after logging in, the person sees the proposal and decides again.
+    return c.redirect(page, 303);
+  }
+  const { decision } = await c.req.parseBody();
+  const input = safeParse(respondInput, { proposalId, decision });
+  if (!input.success) {
+    return c.body(null, 400);
+  }
+  // Refused when it was answered or closed meanwhile. The page shows what became of it.
+  await pages.proposals.respond(input.output);
+  return c.redirect(page, 303);
 });
 
 app.on("GET", paths, async (c) => {
-  const token = getCookie(c, cookieName);
-  const pages = token && (await services(c.env.DB).itemPages(token));
+  const pages = await pagesOf(c);
   if (!pages) {
-    return c.html(loginPage(c.req.path));
+    return c.html(loginPage(loginReturn(c)));
+  }
+  const unanswered = await pages.proposals.unanswered();
+  if (c.req.path.startsWith("/items/proposals")) {
+    const offers = await pages.proposals.listProposals();
+    const id = c.req.param("proposal");
+    if (!id) {
+      return c.html(proposalsPage(offers, unanswered));
+    }
+    const offer = offers.find((candidate) => candidate.id === id);
+    return offer
+      ? c.html(proposalPage(offer, unanswered))
+      : c.html(proposalMissingPage(unanswered), 404);
   }
   const videoId = c.req.param("id");
   if (videoId) {
     if (!(await pages.canViewVideo(videoId))) {
       return c.text("この動画は閲覧できません。", 404);
     }
-    return c.html(watchPage(videoId));
+    return c.html(watchPage(videoId, unanswered));
   }
   if (c.req.path === "/items/mine") {
     const nonce = crypto.randomUUID();
     protect(c, nonce, true);
-    return c.html(inventoryPage(await pages.mine(), nonce, await pages.report()));
+    return c.html(inventoryPage(await pages.mine(), nonce, await pages.report(), unanswered));
+  }
+  if (c.req.path === "/items/swipe") {
+    protect(c, "", true, true);
+    const inventory = describeInventory(await pages.mine(), c.req.query("item"));
+    const deck = inventory.offer ? await pages.deck({ itemId: inventory.offer.id }) : null;
+    return c.html(swipePage(inventory, deck?.ok ? deck.value : null, unanswered));
   }
   const query = c.req.query("q")?.trim().slice(0, 200) ?? "";
   const offset = Number(c.req.query("offset") ?? 0);
@@ -221,18 +244,19 @@ app.on("GET", paths, async (c) => {
   }
   const limit = 12;
   const rows = await pages.browse(query, offset, limit);
-  return c.html(catalogPage(rows, query, offset, limit));
+  return c.html(catalogPage(rows, { query, offset, limit }, unanswered));
 });
 
-// Tell MCP clients and agents whether the key is missing or wrong, and where to get one.
-function unauthorized(c: Context, missing: boolean) {
+// Tell MCP clients and agents why they are refused and how the person can connect them.
+function unauthorized(c: Context<{ Bindings: Env }>, missing: boolean) {
   const guide = new URL("/guide", c.req.url).href;
-  const message = missing
-    ? `鍵が指定されていません。AuthorizationヘッダーにBearerトークンを指定するか、ChatGPT用の接続URLを使ってください。鍵の発行と設定手順: ${guide}`
-    : `鍵が無効です。鍵の発行時に表示された値をそのまま設定しているか確認してください。鍵を失った場合は利用者IDを添えて運営に連絡してください。手順: ${guide}`;
+  const reason = missing ? "まだ接続されていません。" : "接続の期限が切れたか、解除されています。";
+  const message = `${reason}AIの設定でMCPサーバーのURLに ${new URL("/mcp", c.req.url).href} を指定し、認証にOAuthを選んで接続してください。手順: ${guide}`;
   c.header(
     "WWW-Authenticate",
-    missing ? 'Bearer realm="swap-item"' : 'Bearer realm="swap-item", error="invalid_token"',
+    ['Bearer realm="swap-item"', ...(missing ? [] : ['error="invalid_token"']), challenge(c)].join(
+      ", ",
+    ),
   );
   if (c.req.param("operation")) {
     return c.json({ error: message, guide }, 401);
@@ -244,30 +268,42 @@ function unauthorized(c: Context, missing: boolean) {
 }
 
 app.get("/openapi.json", (c) => c.json(specification(new URL(c.req.url).origin)));
-app.on(["GET", "DELETE"], "/mcp/:invite?", (c) => {
+app.on(["GET", "DELETE"], "/mcp", (c) => {
+  // Clients may look for the sign-in instructions with a GET.
+  if (!c.req.header("Authorization")) {
+    return unauthorized(c, true);
+  }
   c.header("Allow", "POST");
   c.header("Cache-Control", "no-store");
   return c.body(null, 405);
 });
-app.on("POST", ["/mcp/:invite?", "/api/:operation"], async (c) => {
+app.on("POST", ["/mcp", "/api/:operation"], async (c) => {
   c.header("Cache-Control", "no-store");
   if (!sameOrigin(c)) {
     return c.body(null, 403);
   }
-  const key =
-    c.req.header("Authorization")?.match(/^Bearer ([a-f0-9]{64})$/iu)?.[1] ?? c.req.param("invite");
-  const valid = key !== undefined && /^[a-f0-9]{64}$/u.test(key);
-  const authenticated = valid ? await services(c.env.DB, c.env.PHOTOS).authenticate(key) : null;
-  if (!authenticated) {
-    return unauthorized(c, !c.req.header("Authorization") && !c.req.param("invite"));
+  const token = c.req.header("Authorization")?.match(/^Bearer (\S+)$/iu)?.[1];
+  const owner = token ? await tokenOwner(c, token) : null;
+  if (!owner) {
+    return unauthorized(c, !c.req.header("Authorization"));
   }
-  const actions = { ...authenticated, origin: new URL(c.req.url).origin };
+  const actions = {
+    ...services(c.env.DB, c.env.PHOTOS).agent(owner),
+    origin: new URL(c.req.url).origin,
+  };
   const operation = c.req.param("operation");
-  return operation ? handleApi(operation, c.req.raw, actions) : handleMcp(c.req.raw, actions);
+  // Headers set on `c` are not added to a Response built elsewhere.
+  const response = await (operation
+    ? handleApi(operation, c.req.raw, actions)
+    : handleMcp(c.req.raw, actions));
+  response.headers.set("Cache-Control", "no-store");
+  return response;
 });
 
 export default Object.assign(app, {
   async scheduled(_event: ScheduledController, env: Env) {
-    await services(env.DB, env.PHOTOS).findExchanges();
+    const actions = services(env.DB, env.PHOTOS);
+    await actions.findExchanges();
+    await actions.oauthRecords.purge();
   },
 });
