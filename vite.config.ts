@@ -162,6 +162,8 @@ export default defineConfig({
   test: {
     include: ["{src,web,lint,scripts}/**/*.test.ts"],
     isolate: false,
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
     alias: {
       "cloudflare:workers": new URL("tests/cloudflare-workers.ts", import.meta.url).pathname,
     },

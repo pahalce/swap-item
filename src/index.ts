@@ -299,7 +299,10 @@ app.on("POST", ["/mcp", "/api/:operation"], async (c) => {
 });
 
 export default Object.assign(app, {
-  async scheduled(_event: ScheduledController, env: Env) {
+  async scheduled(
+    _event: ScheduledController,
+    env: { DB: D1Database; PHOTOS: Pick<R2Bucket, "delete"> },
+  ) {
     await services(env.DB, env.PHOTOS).cleanup();
   },
 });

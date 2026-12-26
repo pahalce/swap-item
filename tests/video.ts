@@ -2,17 +2,25 @@ import type { setupTestD1 } from "./d1.ts";
 import { object, parse, string } from "valibot";
 import app from "../src/index.ts";
 import { origin } from "./google.ts";
+import { videoBytes } from "./video-bytes.ts";
 
-export const videoBytes = new TextEncoder().encode(
-  "\u0000\u0000\u0000\u0018ftypisom00000000moovtrakmdiahdlr00000000vide",
-);
+export { videoBytes };
 
-export function postVideo(env: TestEnv, url: string, bytes = videoBytes, mime = "video/mp4") {
+export function postVideo(
+  env: TestEnv,
+  url: string,
+  bytes = videoBytes,
+  mime = "video/mp4",
+  declaredLength: string | null = String(bytes.length),
+) {
   return app.request(
     url,
     {
       method: "POST",
-      headers: { "content-type": mime, "content-length": String(bytes.length) },
+      headers: {
+        "content-type": mime,
+        ...(declaredLength !== null && { "content-length": declaredLength }),
+      },
       body: bytes,
     },
     { DB: env.DB, PHOTOS: testBucket(env.PHOTOS) },

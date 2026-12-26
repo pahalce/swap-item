@@ -3,6 +3,8 @@ import { describe, expect, it } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
 import { origin } from "../tests/google.ts";
 import { setupMembers } from "../tests/members.ts";
+import { storeItem } from "../tests/stored-item.ts";
+import type { StoredState } from "../tests/stored-item.ts";
 import { api } from "../tests/video.ts";
 import app from "./index.ts";
 
@@ -45,24 +47,8 @@ async function member() {
   };
 }
 
-type State = "listed" | "private" | "draft" | "exchanged";
-async function add(owner: string, tag: string, wants: string, state: State = "listed") {
-  const id = crypto.randomUUID();
-  await d1.db
-    .prepare(
-      "INSERT INTO items(id,owner,title,tags,criteria,search_text,exchanged) VALUES (?,?,?,?,?,?,?)",
-    )
-    .bind(
-      id,
-      owner,
-      tag,
-      JSON.stringify([tag]),
-      state === "draft" ? null : JSON.stringify([[wants]]),
-      state === "listed" || state === "exchanged" ? tag : null,
-      state === "exchanged" ? 1 : 0,
-    )
-    .run();
-  return id;
+function add(owner: string, tag: string, wants: string, state: StoredState = "listed") {
+  return storeItem(d1.db, { owner, title: tag, tags: [tag], wants, state });
 }
 
 describe("スワイプ画面", () => {
@@ -113,6 +99,17 @@ describe("カードに出る品", () => {
     const { cards } = await me.deck(mine);
 
     expect(cards).toEqual([byPick, byConditions, newest]);
+  });
+  it("誰の希望にも合わない品だけがある時、新しい順に出ること", async () => {
+    const { owner, deck } = await member();
+    const mine = await add(owner, "本", "絵");
+    const unrelated = { owner: "other", tags: ["皿"], wants: "靴" };
+    await storeItem(d1.db, { ...unrelated, id: "b", createdAt: 1 });
+    await storeItem(d1.db, { ...unrelated, id: "a", createdAt: 2 });
+
+    const { cards } = await deck(mine);
+
+    expect(cards).toEqual(["a", "b"]);
   });
   it("他人の品を渡す品に指定した時、404を返すこと", async () => {
     const { send } = await member();
@@ -226,6 +223,99 @@ describe("スワイプの記録", () => {
       likes: [{ id: camera, proposalId: null, ended: true }],
     });
     expect(await after.json()).toMatchObject({ cards: [], likes: [] });
+  });
+  it("別の品とマッチできる時、選んだ品がマッチしなければマッチしたと伝えないこと", async () => {
+    const { owner, like } = await member();
+    const mine = await add(owner, "本", "カメラ");
+    await add("other", "カメラ", "本");
+    const clock = await add("other", "時計", "絵");
+
+    const match = await like(mine, clock);
+
+    expect(match).toBeNull();
+  });
+  it("断られた相手をもう一度「ほしい」に入れた時、マッチしたと伝えないこと", async () => {
+    const [me, someone] = [await member(), await member()];
+    const mine = await add(me.owner, "本", "カメラ");
+    const camera = await add(someone.owner, "カメラ", "本");
+    const match = await me.like(mine, camera);
+    await api(env(), someone.token, "respond_to_proposal", {
+      proposalId: match?.proposalId,
+      decision: "decline",
+    });
+
+    const again = await me.like(mine, camera);
+
+    expect(match).not.toBeNull();
+    expect(again).toBeNull();
+  });
+  it("条件どうしが合ってマッチした品を「ほしい」から外した時、マッチは残ること", async () => {
+    const me = await member();
+    const mine = await add(me.owner, "本", "カメラ");
+    const camera = await add("other", "カメラ", "本");
+    const match = await me.like(mine, camera);
+
+    const response = await me.send("/undo", { itemId: mine, targetId: camera, decision: "like" });
+
+    expect(await response.json()).toEqual({ match });
+    expect((await me.deck(mine)).likes).toEqual([]);
+    const proposals = await d1.db.prepare("SELECT status FROM proposals").all();
+    expect(proposals.results).toEqual([{ status: "pending" }]);
+  });
+  it("相手の条件変更でマッチが終わった時、終わったと出て、入れ直すと消えること", async () => {
+    const [me, someone] = [await member(), await member()];
+    const mine = await add(me.owner, "本", "絵");
+    const camera = await add(someone.owner, "カメラ", "本");
+    const choice = { itemId: mine, targetId: camera, decision: "like" };
+    await me.like(mine, camera);
+    await api(env(), someone.token, "set_conditions", { itemId: camera, alternatives: [["靴"]] });
+    const read = async () => (await me.send("/deck?item=" + mine)).json();
+
+    const ended = await read();
+    await me.send("/undo", choice);
+    await me.like(mine, camera);
+    const again = await read();
+
+    expect(ended).toMatchObject({ likes: [{ id: camera, ended: true }] });
+    expect(again).toMatchObject({ likes: [{ id: camera, ended: false }] });
+  });
+  it("「ほしい」に入れた品が非公開になった時、再び公開されても「ほしい」に戻らないこと", async () => {
+    const [me, someone] = [await member(), await member()];
+    const mine = await add(me.owner, "本", "絵");
+    const camera = await add(someone.owner, "カメラ", "靴");
+    await me.like(mine, camera);
+
+    for (const searchable of [false, true]) {
+      await api(env(), someone.token, "set_conditions", {
+        itemId: camera,
+        alternatives: [["靴"]],
+        searchable,
+      });
+    }
+
+    expect(await me.deck(mine)).toMatchObject({ cards: [camera], likes: [] });
+  });
+  it("複数の品を「ほしい」に入れた時、後に入れた品から並ぶこと", async () => {
+    const { owner, like, deck } = await member();
+    const mine = await add(owner, "本", "絵");
+    const [camera, clock] = [await add("other", "カメラ", "靴"), await add("other", "時計", "靴")];
+    await like(mine, camera);
+    await like(mine, clock);
+
+    const { likes } = await deck(mine);
+
+    expect(likes).toEqual([clock, camera]);
+  });
+  it("他人だけが見送っている時、見直せると伝えないこと", async () => {
+    const [me, someone] = [await member(), await member()];
+    const mine = await add(me.owner, "本", "絵");
+    const theirs = await add(someone.owner, "皿", "絵");
+    const clock = await add("other", "時計", "絵");
+    await someone.send("/decisions", { itemId: theirs, targetId: clock, decision: "pass" });
+
+    const { hasPassed } = await me.deck(mine);
+
+    expect(hasPassed).toBe(false);
   });
   it("渡す品が交換済みになっていた時、相手の品の理由と区別して404を返すこと", async () => {
     const { owner, send } = await member();
