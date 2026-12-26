@@ -76,11 +76,12 @@ auth.get("/account", async (c) => {
     return askToLogIn(c, "/account");
   }
   protect(c, "", true);
-  const [email, connections] = await Promise.all([
+  const [email, connections, unanswered] = await Promise.all([
     accountOf(c).email(owner),
     googleClient(c.env) ? connectedApps(c, owner) : [],
+    services(c.env.DB).itemPages(owner).proposals.unanswered(),
   ]);
-  return c.html(accountPage(email, connections));
+  return c.html(accountPage(email, connections, unanswered));
 });
 
 auth.post("/account/disconnect", async (c) => {

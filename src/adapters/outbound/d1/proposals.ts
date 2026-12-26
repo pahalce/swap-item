@@ -40,6 +40,14 @@ export function d1Proposals(db: Database): ProposalRepository {
         }),
       );
     },
+    async unanswered(owner) {
+      const count = await db.$client
+        .prepare(`SELECT count(*) AS n FROM participants m JOIN proposals p ON p.id=m.proposal
+    WHERE m.owner=? AND m.decision IS NULL AND p.status='pending'`)
+        .bind(owner)
+        .first<number>("n");
+      return count ?? 0;
+    },
     async pendingParticipants(id) {
       const { results } = await db.$client
         .prepare(`SELECT m.owner,m.decision FROM participants m

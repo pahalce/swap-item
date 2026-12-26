@@ -22,6 +22,8 @@ export const pageData = object({
   offers: array(card),
   // Items that cannot be offered yet because they have no conditions.
   drafts: number(),
+  // Proposals that wait for this person's answer.
+  unanswered: number(),
   offerId: nullable(string()),
   deck: nullable(deck),
 });

@@ -162,10 +162,10 @@ nav {
   display: flex;
 }
 nav a {
-  display: grid;
+  display: flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 10px;
+  padding: 0 7px;
   font-size: 14px;
   color: var(--muted);
   text-decoration: none;
@@ -173,6 +173,20 @@ nav a {
 }
 nav a[aria-current] {
   color: var(--ink);
+}
+[data-unanswered] {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: var(--accent);
 }
 [data-likes] {
   display: flex;
@@ -1123,7 +1137,8 @@ figcaption small {
     padding-inline: 4px 10px;
   }
   nav a {
-    padding: 0 7px;
+    padding: 0 5px;
+    font-size: 13px;
   }
   main {
     padding-inline: 10px;

@@ -37,6 +37,9 @@ function purpose(returnTo: string) {
   if (returnTo.startsWith("/items/swipe")) {
     return "スワイプで探す";
   }
+  if (returnTo.startsWith("/items/proposals")) {
+    return "交換の提案を見る";
+  }
   if (returnTo.startsWith("/items/mine")) {
     return "自分の商品を見る";
   }
@@ -88,13 +91,17 @@ export function loginPage(
       }
       <p>初めての方は<a href="/guide">使い方ガイド</a>へ</p>
     </section>`,
-    false,
+    null,
   );
 }
 
 type ConnectedApp = { id: string; name: string; since: Date };
 
-export function accountPage(email: string | null, apps: ReadonlyArray<ConnectedApp>) {
+export function accountPage(
+  email: string | null,
+  apps: ReadonlyArray<ConnectedApp>,
+  unanswered: number,
+) {
   const day = new Intl.DateTimeFormat("ja-JP", { dateStyle: "medium", timeZone: "Asia/Tokyo" });
   return layout(
     "アカウント",
@@ -133,6 +140,7 @@ export function accountPage(email: string | null, apps: ReadonlyArray<ConnectedA
       <p class="note">ログアウトしても、AIとの接続は続きます。</p>
       <p><a href="/guide">使い方ガイド</a></p>
     </section>`,
+    { unanswered },
   );
 }
 
@@ -174,6 +182,7 @@ export function consentPage({
         <button class="quiet" name="answer" value="deny">キャンセル</button>
       </form>
     </section>`,
+    null,
   );
 }
 
@@ -187,6 +196,6 @@ export function consentUnavailablePage() {
       </p>
       <p><a href="/guide">使い方ガイド</a></p>
     </section>`,
-    false,
+    null,
   );
 }

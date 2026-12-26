@@ -83,6 +83,15 @@ export function conditionWarnings(unmatched: ReadonlyArray<Tags>) {
   };
 }
 
+// The same reason, said to the person on the web rather than to their agent.
+export function matchedBecause({ matched }: Offer) {
+  return matched.kind === "criteria"
+    ? `あなたの希望「${matched.tags.join("・")}」に合っています。`
+    : matched.kind === "interest"
+      ? "あなたが交換候補に入れた品です。"
+      : matched.text;
+}
+
 function describeOffer({ matched, ...offer }: Offer) {
   return {
     ...offer,
@@ -154,8 +163,13 @@ export function draftVisibility(draft: Draft) {
 }
 
 export function withVideoLinks(origin: string, offers: ReadonlyArray<Offer>) {
-  return offers.map(describeOffer).map((offer) =>
-    offer.receive.video && (offer.status === "pending" || offer.status === "accepted")
+  return offers.map(describeOffer).map((described) => {
+    // Where the person can watch the video and answer without the agent.
+    const offer = {
+      ...described,
+      proposalUrl: new URL("/items/proposals/" + described.id, origin).href,
+    };
+    return offer.receive.video && (offer.status === "pending" || offer.status === "accepted")
       ? {
           ...offer,
           receive: {
@@ -163,6 +177,6 @@ export function withVideoLinks(origin: string, offers: ReadonlyArray<Offer>) {
             videoUrl: new URL("/items/watch/" + offer.receive.id, origin).href,
           },
         }
-      : offer,
-  );
+      : offer;
+  });
 }

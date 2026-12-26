@@ -11,7 +11,7 @@ import { fakeGoogle, googleEnv } from "../tests/fake-google.ts";
 import { createDb } from "../src/adapters/outbound/d1/client.ts";
 
 const output = ".cloudflare/output/v1/workers/default";
-const me = "owner-me";
+export const me = "owner-me";
 const email = "taro@example.com";
 
 type ItemSeed = {
@@ -175,6 +175,23 @@ function createWorld({ db, origin, google }: Server, page: Page) {
         },
       };
     },
+    // What the periodic search makes when `wants` of these items line up in a ring.
+    async proposal(
+      rings: Array<{ owner: string; give: string; receive: string }>,
+      approved: Array<string> = [],
+    ) {
+      const id = randomBytes(32).toString("hex");
+      const vote = db.prepare(
+        "INSERT INTO participants(proposal,owner,give,receive,reason,matched_tags,decision) VALUES (?,?,?,?,'','[\"雑貨\"]',?)",
+      );
+      await db.batch([
+        db.prepare("INSERT INTO proposals(id,created_at) VALUES (?,?)").bind(id, Date.now()),
+        ...rings.map(({ owner, give, receive }) =>
+          vote.bind(id, owner, give, receive, approved.includes(owner) ? "approve" : null),
+        ),
+      ]);
+      return id;
+    },
     async likes() {
       const { results } = await db
         .prepare("SELECT t.title FROM interests i JOIN items t ON t.id=i.target ORDER BY t.title")
@@ -218,6 +235,8 @@ export const test = base.extend<
   world: async ({ server, page }, use) => {
     await server.db.batch(
       [
+        "participants",
+        "proposals",
         "passes",
         "interests",
         "account_sessions",
