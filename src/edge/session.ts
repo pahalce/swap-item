@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { services, sessionSeconds } from "../composition.ts";
+import { services } from "../composition.ts";
 import { loginLifetimeMs, sessionLifetimeMs } from "../modules/account/domain.ts";
 
 // Local development runs on http, where browsers refuse the __Host- prefix.
@@ -19,28 +19,18 @@ export function keepSession(c: Context, session: string) {
     maxAge: sessionLifetimeMs / 1000,
   });
 }
-// The session of someone who logged in with a key.
-const keySession = "item_session";
-export function keepKeySession(c: Context, session: string) {
-  setCookie(c, keySession, session, { ...options(c), maxAge: sessionSeconds });
-}
 
-export async function googleViewer(c: Context<{ Bindings: Env }>) {
+export async function viewer(c: Context<{ Bindings: Env }>) {
   const session = readSession(c);
   return session ? services(c.env.DB).account.sessionOwner(session) : null;
 }
-export async function viewer(c: Context<{ Bindings: Env }>) {
-  const key = getCookie(c, keySession);
-  return (await googleViewer(c)) ?? (key ? services(c.env.DB).keySessionOwner(key) : null);
-}
 
 export async function endSession(c: Context<{ Bindings: Env }>) {
-  const actions = services(c.env.DB);
   const session = readSession(c);
-  const key = getCookie(c, keySession);
-  await Promise.all([session && actions.account.signOut(session), key && actions.logout(key)]);
+  if (session) {
+    await services(c.env.DB).account.signOut(session);
+  }
   deleteCookie(c, nameOf(c, "session"), options(c));
-  deleteCookie(c, keySession, options(c));
 }
 
 // The answer from Google must come back to the browser that asked. One cookie per

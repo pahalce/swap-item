@@ -3,20 +3,11 @@ import { d1Captures } from "./adapters/outbound/d1/captures.ts";
 import { discardVideos, videoPath } from "./edge/video.ts";
 import { d1Discovery } from "./adapters/outbound/d1/discovery.ts";
 import { discoveryActions, swipeActions } from "./modules/discovery/application.ts";
-import { createDb } from "./adapters/outbound/d1/client.ts";
+import { createDb, healthy } from "./adapters/outbound/d1/client.ts";
 import { browseItems, d1Items, canViewMedia } from "./adapters/outbound/d1/items.ts";
 import { latestReport, publishReports } from "./adapters/outbound/d1/reports.ts";
 import { d1Matching } from "./adapters/outbound/d1/matching.ts";
 import { d1Proposals } from "./adapters/outbound/d1/proposals.ts";
-import {
-  healthy,
-  lookupOwner,
-  startSession,
-  sessionOwner,
-  endSession,
-} from "./adapters/outbound/d1/access.ts";
-import { d1Onboarding } from "./adapters/outbound/d1/onboarding.ts";
-import { onboardingActions } from "./modules/onboarding/application.ts";
 import { captureActions } from "./modules/capture/application.ts";
 import { itemActions } from "./modules/item/application.ts";
 import { exchangeActions } from "./modules/exchange/application.ts";
@@ -40,8 +31,6 @@ function generateKey() {
 
 const newOwner = () => parse(ownerId, crypto.randomUUID());
 
-export const sessionSeconds = 30 * 60;
-
 // This file only wires adapters to use cases and fixes the authenticated owner.
 // Rules, lifetimes and state checks belong to the modules.
 export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">) {
@@ -56,21 +45,6 @@ export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">)
   return {
     healthy: () => healthy(db),
     account: accountActions(d1Accounts(db), hash, generateKey, newOwner, Date.now),
-    async login(key: string) {
-      const token = generateKey();
-      const now = Date.now();
-      const started = await startSession(db, {
-        key: await hash(key),
-        session: await hash(token),
-        now,
-        expiresAt: now + sessionSeconds * 1000,
-      });
-      return started ? token : null;
-    },
-    async logout(token: string) {
-      await endSession(db, await hash(token));
-    },
-    keySessionOwner: async (token: string) => sessionOwner(db, await hash(token), Date.now()),
     itemPages(owner: OwnerId) {
       return {
         canViewVideo: (id: string) => canViewMedia(db, owner, id, videoPath(id)),
@@ -85,7 +59,6 @@ export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">)
     },
     analysisVideo: (token: string) => capture.analysisVideo(token),
     captureUpload: (token: string) => capture.upload(token),
-    keyOwner: async (key: string) => lookupOwner(db, await hash(key)),
     oauthRecords: d1OauthRecords(db, Date.now),
     // What an AI may do for the person it is connected to.
     agent(owner: OwnerId) {
@@ -105,7 +78,6 @@ export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">)
         ...exchangeActions(d1Proposals(db), owner),
       };
     },
-    onboarding: onboardingActions(d1Onboarding(db), hash, generateKey, newOwner, Date.now),
     async findExchanges() {
       await createSearch(
         d1Matching(db),

@@ -8,9 +8,8 @@ import { services } from "../composition.ts";
 import { ownerId } from "../modules/shared/domain.ts";
 import type { OwnerId } from "../modules/shared/domain.ts";
 import { appAt } from "./apps.ts";
-import { googleClient } from "./google.ts";
 import { protect, sameOrigin } from "./guard.ts";
-import { googleViewer } from "./session.ts";
+import { viewer } from "./session.ts";
 
 type App = { Bindings: Env };
 
@@ -94,9 +93,6 @@ export function challenge(c: Context<App>) {
 
 export const oauth = new Hono<App>();
 
-oauth.use("/oauth/*", async (c, next) => (googleClient(c.env) ? next() : c.body(null, 404)));
-oauth.use("/.well-known/*", async (c, next) => (googleClient(c.env) ? next() : c.body(null, 404)));
-
 oauth.on("GET", [metadataPath, metadataPath + "/mcp"], (c) => {
   const { origin } = new URL(c.req.url);
   c.header("Access-Control-Allow-Origin", "*");
@@ -140,9 +136,9 @@ oauth.get(authorizePath, async (c) => {
   }
   const { pathname, search } = new URL(c.req.url);
   const returnTo = pathname + search;
-  const owner = await googleViewer(c);
+  const owner = await viewer(c);
   if (!owner) {
-    return c.html(loginPage(returnTo, { google: true, app }));
+    return c.html(loginPage(returnTo, { app }));
   }
   const { handle, headers } = await api.beginConsent(request);
   for (const cookie of headers.getSetCookie()) {
@@ -154,7 +150,7 @@ oauth.get(authorizePath, async (c) => {
 
 oauth.post(authorizePath, async (c) => {
   protectConsent(c);
-  const owner = await googleViewer(c);
+  const owner = await viewer(c);
   if (!sameOrigin(c) || !owner) {
     return c.html(consentUnavailablePage(), 403);
   }

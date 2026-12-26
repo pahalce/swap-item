@@ -25,7 +25,6 @@ const loginNotices = {
   cancelled: "Googleでのログインを中止しました。続ける場合は、もう一度お試しください。",
   expired: "ログインの途中で時間が経ったか、別の画面で開かれました。もう一度お試しください。",
   failed: "Googleでログインできませんでした。時間をおいて、もう一度お試しください。",
-  key: "鍵を確認できませんでした。接続情報をもう一度入力してください。",
 } as const;
 export type LoginNotice = keyof typeof loginNotices;
 
@@ -48,48 +47,22 @@ function purpose(returnTo: string) {
 
 export function loginPage(
   returnTo: string,
-  {
-    google,
-    notice,
-    app,
-  }: { google: boolean; notice?: LoginNotice | undefined; app?: string | undefined },
+  { notice, app }: { notice?: LoginNotice | undefined; app?: string | undefined } = {},
 ) {
-  // An AI connects to a Google account only, so keys are not offered there.
-  const connecting = returnTo.startsWith("/oauth/");
-  const title = connecting ? `${app ?? "AI"}とつなぐ` : purpose(returnTo);
-  // Keys open the item pages only.
-  const keyPath = returnTo.startsWith("/items") ? returnTo : "/items";
-  const keyForm = html`<form method="post" action="${keyPath}">
-    <label for="key">ChatGPT用の接続URL または Muse用の鍵</label>
-    <input type="password" id="key" name="key" required autocomplete="off" />
-    <button class="primary">鍵でログイン</button>
-  </form>`;
+  const title = returnTo.startsWith("/oauth/") ? `${app ?? "AI"}とつなぐ` : purpose(returnTo);
   return layout(
     title,
     html`<section class="panel">
       <h1>${title}</h1>
       ${notice ? html`<p class="notice" role="alert">${loginNotices[notice]}</p>` : ""}
-      ${
-        google
-          ? html`<p>
-                ${title === "ログイン" ? "" : "続けるにはログインしてください。"}初めての方も、Googleアカウントだけで始められます。
-              </p>
-              <a class="google" href="/login/google?${new URLSearchParams({ return: returnTo })}"
-                >${googleMark}Googleでログイン</a
-              >
-              <p class="note">受け取るのはメールアドレスだけで、ほかの利用者には表示しません。</p>
-              ${
-                connecting
-                  ? ""
-                  : html`<details ${notice === "key" ? "open" : ""}>
-                      <summary>発行済みの鍵でログイン</summary>
-                      ${keyForm}
-                    </details>`
-              }`
-          : html`<p>登録時に発行された鍵でログインしてください。</p>
-              ${keyForm}`
-      }
-      <p>初めての方は<a href="/guide">使い方ガイド</a>へ</p>
+      <p>
+        ${title === "ログイン" ? "" : "続けるにはログインしてください。"}初めての方も、Googleアカウントだけで始められます。
+      </p>
+      <a class="google" href="/login/google?${new URLSearchParams({ return: returnTo })}"
+        >${googleMark}Googleでログイン</a
+      >
+      <p class="note">受け取るのはメールアドレスだけで、ほかの利用者には表示しません。</p>
+      <p><a href="/guide">swap-itemの使い方</a></p>
     </section>`,
     null,
   );
@@ -107,38 +80,28 @@ export function accountPage(
     "アカウント",
     html`<section class="panel">
       <h1>アカウント</h1>
+      <p>ログイン中のGoogleアカウント</p>
+      ${email ? html`<p class="identity">${email}</p>` : ""}
+      <h2>つないでいるAI</h2>
       ${
-        email
-          ? html`<p>ログイン中のGoogleアカウント</p>
-              <p class="identity">${email}</p>`
-          : html`<p>発行済みの鍵でログインしています。</p>`
-      }
-      ${
-        email
-          ? html`<h2>つないでいるAI</h2>
-              ${
-                apps.length
-                  ? html`<ul class="apps">
-                      ${apps.map(
-                        ({ id, name, since }) =>
-                          html`<li>
-                            <div>
-                              <strong>${name}</strong><small>${day.format(since)}から</small>
-                            </div>
-                            <form method="post" action="/account/disconnect">
-                              <input type="hidden" name="connection" value="${id}" />
-                              <button class="quiet" aria-label="${name}との接続を解除">解除</button>
-                            </form>
-                          </li>`,
-                      )}
-                    </ul>`
-                  : html`<p>まだありません。<a href="/guide">使い方ガイド</a>からつなげます。</p>`
-              }`
-          : ""
+        apps.length
+          ? html`<ul class="apps">
+              ${apps.map(
+                ({ id, name, since }) =>
+                  html`<li>
+                    <div><strong>${name}</strong><small>${day.format(since)}から</small></div>
+                    <form method="post" action="/account/disconnect">
+                      <input type="hidden" name="connection" value="${id}" />
+                      <button class="quiet" aria-label="${name}との接続を解除">解除</button>
+                    </form>
+                  </li>`,
+              )}
+            </ul>`
+          : html`<p>まだありません。<a href="/guide">使い方</a>を見てつなげます。</p>`
       }
       <form method="post" action="/logout"><button class="quiet">ログアウト</button></form>
       <p class="note">ログアウトしても、AIとの接続は続きます。</p>
-      <p><a href="/guide">使い方ガイド</a></p>
+      <p><a href="/guide">使い方</a></p>
     </section>`,
     { unanswered },
   );
@@ -194,7 +157,7 @@ export function consentUnavailablePage() {
       <p>
         接続の途中で時間が経ったか、対応していないAIからの接続です。ChatGPTかMuseに戻って、もう一度つないでください。
       </p>
-      <p><a href="/guide">使い方ガイド</a></p>
+      <p><a href="/guide">使い方</a></p>
     </section>`,
     null,
   );

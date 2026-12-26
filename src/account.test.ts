@@ -220,15 +220,30 @@ describe("ログイン画面", () => {
       );
     },
   );
+});
 
-  it("Googleの設定がない環境で開いた時、Googleのボタンを出さないこと", async () => {
+describe("使い方", () => {
+  it("トップを開いた時、使い方へ移り、つなぐURLとログインのボタンが出ること", async () => {
     // Act
-    const page = await app.request(origin + "/login", {}, { DB: d1.db });
-    const start = await app.request(origin + "/login/google", {}, { DB: d1.db });
+    const top = await open("/");
+    const page = await (await open(top.headers.get("Location") ?? "")).text();
 
     // Assert
-    expect(await page.text()).not.toContain("Googleでログイン");
-    expect(start.status).toBe(404);
+    expect(page).toContain(`value="${origin}/mcp"`);
+    expect(page).toContain('href="/login"');
+  });
+
+  it("ログインした人が開いた時、ログインを求めず自分の画面へ進めること", async () => {
+    // Arrange
+    const cookie = await google.signIn(env());
+
+    // Act
+    const page = await (await open("/guide", cookie)).text();
+
+    // Assert
+    expect(page).toContain("ログイン済みです");
+    expect(page).toContain('href="/items/mine"');
+    expect(page).not.toContain('href="/login"');
   });
 });
 

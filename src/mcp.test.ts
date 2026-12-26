@@ -1,6 +1,7 @@
 import { array, object, parse, record, string, unknown } from "valibot";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { origin } from "../tests/google.ts";
 import { book, rejected, setupMcp } from "../tests/mcp.ts";
 import { services } from "./composition.ts";
 import app from "./index.ts";
@@ -8,12 +9,13 @@ import app from "./index.ts";
 const { d1, rpc, call, message, publish, list, register, proposal, vote } = setupMcp();
 
 describe("交換基盤", () => {
-  it("未招待の利用者が接続した時、認証を拒否し鍵が無効な理由と手順をJSON-RPCのエラーで返すこと", async () => {
-    // Arrange
-    const user = "e";
-
+  it("無効なトークンでMCPを呼んだ時、つなぎ直しが要る理由と手順をJSON-RPCのエラーで返すこと", async () => {
     // Act
-    const res = await rpc(user, "tools/list", {});
+    const res = await app.request(
+      origin + "/mcp",
+      { method: "POST", headers: { Authorization: "Bearer unknown" }, body: "{}" },
+      { DB: d1.db },
+    );
 
     // Assert
     expect(res.status).toBe(401);
@@ -22,26 +24,25 @@ describe("交換基盤", () => {
       jsonrpc: "2.0",
       id: null,
       error: {
-        message: expect.stringContaining("鍵が無効です"),
-        data: { guide: expect.stringMatching(/\/guide$/u) },
+        message: expect.stringContaining("接続の期限が切れたか、解除されています"),
+        data: { guide: origin + "/guide" },
       },
     });
   });
 
-  it("HTTP APIを鍵なしで呼んだ時、鍵が未指定である理由とガイドのURLを返すこと", async () => {
+  it("HTTP APIをトークンなしで呼んだ時、つなぎ方とガイドのURLを返すこと", async () => {
     // Act
     const res = await app.request(
-      "/api/list_items",
+      origin + "/api/list_items",
       { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" },
       { DB: d1.db },
     );
 
     // Assert
     expect(res.status).toBe(401);
-    expect(res.headers.get("WWW-Authenticate")).toBe('Bearer realm="swap-item"');
     expect(await res.json()).toEqual({
-      error: expect.stringContaining("鍵が指定されていません"),
-      guide: expect.stringMatching(/\/guide$/u),
+      error: expect.stringContaining(origin + "/mcp"),
+      guide: origin + "/guide",
     });
   });
 
@@ -64,7 +65,7 @@ describe("交換基盤", () => {
     expect(await call("a", "list_proposals")).toMatchObject([{ status: "pending" }]);
   });
 
-  it("専用URLでMCPツールを取得した時、HTTP APIと同じ17操作を利用できること", async () => {
+  it("MCPのツールを取得した時、HTTP APIと同じ17操作を利用できること", async () => {
     // Arrange
     const names = [
       "search_items",
@@ -87,18 +88,7 @@ describe("交換基盤", () => {
     ];
 
     // Act
-    const res = await app.request(
-      "/mcp/" + "a".repeat(64),
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json, text/event-stream",
-        },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
-      },
-      { DB: d1.db },
-    );
+    const res = await rpc("a", "tools/list", {});
     const spec = await app.request("/openapi.json");
 
     // Assert

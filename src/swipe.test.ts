@@ -1,22 +1,18 @@
 import { array, boolean, nullable, number, object, parse, string } from "valibot";
 import { describe, expect, it } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
+import { origin } from "../tests/google.ts";
+import { setupMembers } from "../tests/members.ts";
 import { api } from "../tests/video.ts";
 import { services } from "./composition.ts";
 import app from "./index.ts";
 
 const d1 = setupTestD1();
-const origin = "https://localhost";
-const env = () => ({ DB: d1.db, PHOTOS: d1.photos });
+const { env, member: signUp } = setupMembers(d1);
 
 async function member() {
-  const keys = await services(d1.db).onboarding.signUp();
-  const response = await app.request(
-    origin + "/items",
-    { method: "POST", headers: { origin }, body: new URLSearchParams({ key: keys.muse }) },
-    env(),
-  );
-  const cookie = response.headers.get("set-cookie")?.split(";")[0] ?? "";
+  const connected = await signUp();
+  const { cookie } = connected;
   const send = async (path: string, body?: object) =>
     app.request(
       origin + "/items/swipe" + path,
@@ -30,7 +26,7 @@ async function member() {
       env(),
     );
   return {
-    ...keys,
+    ...connected,
     send,
     async deck(itemId: string) {
       const card = object({ id: string() });
@@ -81,25 +77,8 @@ describe("スワイプ画面", () => {
     );
 
     // Assert
-    expect(await page?.text()).toContain('name="key"');
+    expect(await page?.text()).toContain("Googleでログイン");
     expect(deck?.status).toBe(401);
-  });
-  it("渡す品を選んだままログインし直した時、同じ品の画面へ戻ること", async () => {
-    // Arrange
-    const { muse } = await services(d1.db).onboarding.signUp();
-    const path = "/items/swipe?item=abc";
-    const page = await (await app.request(path, {}, env())).text();
-
-    // Act
-    const response = await app.request(
-      origin + path,
-      { method: "POST", headers: { origin }, body: new URLSearchParams({ key: muse }) },
-      env(),
-    );
-
-    // Assert
-    expect(page).toContain(`action="${path}"`);
-    expect(response.headers.get("location")).toBe(path);
   });
   it("品の説明にHTMLが含まれる時、画面のスクリプトとして解釈されないこと", async () => {
     // Arrange
@@ -170,7 +149,7 @@ describe("スワイプの記録", () => {
     await services(d1.db).findExchanges();
 
     // Assert
-    const response = await api(env(), me.muse, "list_proposals", {});
+    const response = await api(env(), me.token, "list_proposals", {});
     expect(await response.text()).toContain(camera);
   });
   it("左にスワイプした時、どの品を渡す時にも出なくなること", async () => {
@@ -320,7 +299,7 @@ describe("スワイプの記録", () => {
     await me.send("/decisions", { itemId: mine, targetId: camera, decision: "pass" });
 
     // Act
-    const response = await api(env(), someone.muse, "remove_item", { itemId: camera });
+    const response = await api(env(), someone.token, "remove_item", { itemId: camera });
 
     // Assert
     expect(response.status).toBe(200);

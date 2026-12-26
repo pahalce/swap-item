@@ -98,19 +98,6 @@ describe("AIからの接続の開始", () => {
     expect(JSON.stringify(warn.mock.calls)).toContain(redirectUri);
     warn.mockRestore();
   });
-
-  it("Googleの設定がない環境で呼んだ時、OAuthを案内しないこと", async () => {
-    // Arrange
-    const keysOnly = oauthClient(() => ({ DB: d1.db }));
-
-    // Act
-    const metadata = await keysOnly.request("/.well-known/oauth-protected-resource/mcp");
-    const denied = await keysOnly.request("/mcp", { method: "POST" });
-
-    // Assert
-    expect(metadata.status).toBe(404);
-    expect(denied.headers.get("WWW-Authenticate")).not.toContain("resource_metadata");
-  });
 });
 
 describe("同意", () => {
@@ -128,7 +115,6 @@ describe("同意", () => {
 
     // Assert
     expect(page).toContain("ChatGPTとつなぐ");
-    expect(page).not.toContain("発行済みの鍵");
     expect(done.headers.get("Location")).toBe(path);
   });
 

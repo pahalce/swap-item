@@ -15,6 +15,9 @@ export default defineConfig(({ mode }) => {
       triggers: [triggers.scheduled({ schedule: "*/15 * * * *" })],
       env: {
         DB: bindings.d1(environment.database),
+        // A deployment without them is refused: nobody could log in (docs/deployment.md).
+        GOOGLE_CLIENT_ID: bindings.secret(),
+        GOOGLE_CLIENT_SECRET: bindings.secret(),
         PHOTOS: bindings.r2({ name: environment.workerName + "-photos" }),
       },
     },
