@@ -56,18 +56,6 @@ export const participants = sqliteTable(
   ],
 );
 
-export const invitations = sqliteTable("invitations", {
-  digest: text().primaryKey(),
-  owner: text().notNull(),
-});
-
-// One-time invitation links. Opening one issues the owner's connection keys.
-export const onboardings = sqliteTable("onboardings", {
-  digest: text().primaryKey(),
-  owner: text().notNull(),
-  expiresAt: integer("expires_at").notNull(),
-});
-
 export const searchProgress = sqliteTable("search_progress", {
   id: integer().primaryKey(),
   cursor: text().notNull(),
@@ -106,14 +94,6 @@ export const passes = sqliteTable(
   ],
 );
 
-export const itemSessions = sqliteTable("item_sessions", {
-  digest: text().primaryKey(),
-  invitation: text()
-    .notNull()
-    .references(() => invitations.digest, { onDelete: "cascade" }),
-  expiresAt: integer("expires_at").notNull(),
-});
-
 export const matchingReports = sqliteTable("matching_reports", {
   owner: text().primaryKey(),
   checkedAt: integer("checked_at").notNull(),
@@ -124,17 +104,7 @@ export const matchingReports = sqliteTable("matching_reports", {
   exchanged: integer().notNull(),
 });
 
-export const captures = sqliteTable("captures", {
-  digest: text().primaryKey(),
-  invitation: text()
-    .notNull()
-    .references(() => invitations.digest, { onDelete: "cascade" }),
-  // An empty object until the first review stores a draft.
-  draft: text({ mode: "json" }).$type<Draft | Record<string, never>>().notNull(),
-  expiresAt: integer("expires_at").notNull(),
-});
-
-// Recordings an owner's AI asked for. `captures` above held those of a key and is no longer used.
+// Recordings an owner's AI asked for.
 export const itemCaptures = sqliteTable("item_captures", {
   digest: text().primaryKey(),
   owner: text().notNull(),
