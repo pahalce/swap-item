@@ -1,0 +1,6 @@
+{
+  "base": "fcb0c19",
+  "set": "ordinary",
+  "checks": ["docs-written"],
+  "maxTurns": 40
+}

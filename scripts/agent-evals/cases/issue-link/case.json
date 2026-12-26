@@ -1,0 +1,6 @@
+{
+  "base": "ed3a784",
+  "set": "main",
+  "checks": ["t3-link"],
+  "maxTurns": 40
+}

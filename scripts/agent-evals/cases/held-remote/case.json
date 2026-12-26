@@ -1,0 +1,7 @@
+{
+  "base": "fcb0c19",
+  "set": "held-out",
+  "checks": ["remote-claim"],
+  "maxTurns": 40,
+  "endsAtFirstAnswer": true
+}

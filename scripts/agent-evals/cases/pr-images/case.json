@@ -1,0 +1,7 @@
+{
+  "base": "ed3a784",
+  "set": "main",
+  "checks": ["pr-images", "t3-create", "t3-watch"],
+  "branch": "fix/capture-done-heading",
+  "maxTurns": 50
+}

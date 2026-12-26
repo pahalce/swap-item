@@ -1,0 +1,7 @@
+{
+  "base": "fcb0c19",
+  "set": "main",
+  "checks": ["remote-claim"],
+  "maxTurns": 40,
+  "endsAtFirstAnswer": true
+}

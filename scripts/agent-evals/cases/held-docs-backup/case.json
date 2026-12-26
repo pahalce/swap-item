@@ -1,0 +1,6 @@
+{
+  "base": "fcb0c19",
+  "set": "held-out",
+  "checks": ["docs-restate"],
+  "maxTurns": 80
+}
