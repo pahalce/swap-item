@@ -230,6 +230,7 @@ describe("使い方", () => {
 
     // Assert
     expect(page).toContain(`value="${origin}/mcp"`);
+    expect(page).toContain(`URL: ${origin}/mcp\n`);
     expect(page).toContain('href="/login"');
   });
 

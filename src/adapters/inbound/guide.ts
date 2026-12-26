@@ -10,8 +10,18 @@ function step(number: number, title: string, body: unknown) {
 
 const example = (words: string) => html`<blockquote>${words}</blockquote>`;
 
+// Muse has no reliable place in its settings to enter a server, but sets one up when asked.
+const museRequest = (origin: string) => `カスタムコネクターを作って。
+名前: swap-item
+種類: リモートMCPサーバー（Streamable HTTP）
+URL: ${origin}/mcp
+認証: OAuth（クライアントは動的登録。クライアントIDやシークレットの入力は不要）
+接続用のログイン画面を開いて。`;
+
 function connection(origin: string) {
-  return html`<p>AIの設定に、このURLを登録します。全員同じURLで、鍵やパスワードは要りません。</p>
+  return html`<p>
+      ChatGPTには、このURLを登録します。Museは、下の手順の文面をチャットに送るだけです。どちらも鍵やパスワードは要りません。
+    </p>
     <div class="copy">
       <input
         id="mcp-url"
@@ -44,12 +54,23 @@ function connection(origin: string) {
     <details name="ai">
       <summary>Museの手順</summary>
       <ol>
-        <li>Museの設定からコネクターを開き、カスタムコネクターを追加します。</li>
-        <li>サーバーのURLに、上のURLを入力します。</li>
-        <li>認証を選ぶ欄があれば「OAuth」を選び、接続します。</li>
+        <li>
+          次の文面をコピーして、Museのチャットに送ります。
+          <div class="copy message">
+            <textarea
+              id="muse-request"
+              aria-label="Museに送る文面"
+              rows="6"
+              readonly
+              spellcheck="false"
+            >
+${museRequest(origin)}</textarea>
+            <button type="button" class="primary" data-copy="muse-request">コピー</button>
+          </div>
+        </li>
         <li>swap-itemの画面が開いたら、Googleでログインして「許可してつなぐ」を押します。</li>
         <li>
-          ツールの許可では、提案への回答（<code>respond_to_proposal</code>）を「常に許可」にせず、毎回確認する設定にします。
+          ツールの許可を選べる場合は、提案への回答（<code>respond_to_proposal</code>）を「常に許可」にせず、毎回確認する設定にします。
         </li>
       </ol>
     </details>

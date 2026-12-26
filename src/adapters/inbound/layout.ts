@@ -80,6 +80,7 @@ nav a{white-space:nowrap}
 .step details + .note{border-top:1px solid #d9dce3;padding-top:14px}
 .link{display:inline-block;margin-top:12px;padding:13px 24px;text-decoration:none;font-size:15px}
 .copy{display:flex;gap:8px;margin:14px 0 18px}.copy input{flex:1;border:1px solid #b9bec9;border-radius:12px;padding:11px 14px}.copy button{flex:none;min-width:104px}
+.copy.message{flex-direction:column;margin:10px 0 14px}.copy textarea{width:100%;resize:none;field-sizing:content;border:1px solid #b9bec9;border-radius:12px;padding:12px 14px;font:inherit;line-height:1.7;color:inherit;background:white}.copy.message button{align-self:flex-start}
 blockquote{margin:8px 0;padding:12px 16px;border-radius:16px 16px 16px 4px;background:#eceef2;font-size:14px;text-wrap:pretty;word-break:auto-phrase}
 .faq{display:grid;gap:16px;margin:0}.faq dt{font-size:14px}.faq dd{margin-top:2px;font:inherit;font-size:14px;color:#5b616e}
 .me svg{display:none;width:24px;height:24px}
