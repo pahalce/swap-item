@@ -175,9 +175,8 @@ function createWorld({ db, origin, google }: Server, page: Page) {
         },
       };
     },
-    // What the periodic search makes when `wants` of these items line up in a ring.
     async proposal(
-      rings: Array<{ owner: string; give: string; receive: string }>,
+      members: Array<{ owner: string; give: string; receive: string }>,
       approved: Array<string> = [],
     ) {
       const id = randomBytes(32).toString("hex");
@@ -186,7 +185,7 @@ function createWorld({ db, origin, google }: Server, page: Page) {
       );
       await db.batch([
         db.prepare("INSERT INTO proposals(id,created_at) VALUES (?,?)").bind(id, Date.now()),
-        ...rings.map(({ owner, give, receive }) =>
+        ...members.map(({ owner, give, receive }) =>
           vote.bind(id, owner, give, receive, approved.includes(owner) ? "approve" : null),
         ),
       ]);

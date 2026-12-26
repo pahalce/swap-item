@@ -7,7 +7,7 @@ test("初めての人が、Googleでログインして目的のページを見�
   await world.googleAnswers();
   await page.goto(world.origin + "/items/mine");
   await page.getByRole("link", { name: "Googleでログイン" }).click();
-  await expect(page.getByRole("heading", { name: "自分の商品" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "自分の品" })).toBeVisible();
 
   await page.getByRole("link", { name: "アカウント" }).click();
   await expect(page.getByText("taro@example.com")).toBeVisible();
@@ -27,5 +27,5 @@ test("Googleの画面で中止した時、理由が示され、そのままや�
   await world.googleAnswers();
   await page.getByRole("link", { name: "Googleでログイン" }).click();
 
-  await expect(page.getByRole("heading", { name: "自分の商品" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "自分の品" })).toBeVisible();
 });

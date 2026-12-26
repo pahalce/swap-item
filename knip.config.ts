@@ -7,6 +7,7 @@ const config = {
     "cloudflare.config.ts!",
     "src/index.ts!",
     "web/swipe/main.tsx!",
+    "web/match/main.ts!",
     "scripts/**/*.ts",
     "vitest.browser.config.ts",
     ".storybook/*.ts",

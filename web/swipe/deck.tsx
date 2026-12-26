@@ -67,7 +67,7 @@ const CardFace = memo(function CardFace({
       </div>
       <span data-veil aria-hidden="true" />
       <span data-stamp="like" aria-hidden="true">
-        交換したい
+        ほしい
       </span>
       <span data-stamp="pass" aria-hidden="true">
         見送る
@@ -110,7 +110,7 @@ export function SwipeDeck({
       role="group"
       inert={loading}
       aria-busy={loading}
-      aria-label="交換候補のカード"
+      aria-label="ほしい品を選ぶカード"
     >
       <div data-stage>
         {index >= entries.length ? empty : null}
@@ -148,7 +148,7 @@ export function SwipeDeck({
               <SwapIcon />
             </span>
           </span>
-          交換したい
+          ほしい
         </Parts.Like>
         <Parts.Detail data-size="small" aria-keyshortcuts="ArrowUp">
           <span data-key>

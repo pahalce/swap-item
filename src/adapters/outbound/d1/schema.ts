@@ -56,11 +56,6 @@ export const participants = sqliteTable(
   ],
 );
 
-export const searchProgress = sqliteTable("search_progress", {
-  id: integer().primaryKey(),
-  cursor: text().notNull(),
-});
-
 export const interests = sqliteTable(
   "interests",
   {
@@ -93,16 +88,6 @@ export const passes = sqliteTable(
     index("passes_target").on(table.target),
   ],
 );
-
-export const matchingReports = sqliteTable("matching_reports", {
-  owner: text().primaryKey(),
-  checkedAt: integer("checked_at").notNull(),
-  searching: integer().notNull(),
-  drafts: integer().notNull(),
-  unanswered: integer().notNull(),
-  waiting: integer().notNull(),
-  exchanged: integer().notNull(),
-});
 
 // Recordings an owner's AI asked for.
 export const itemCaptures = sqliteTable("item_captures", {

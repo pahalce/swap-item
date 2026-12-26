@@ -7,7 +7,6 @@ import {
   describeCards,
   emptySearch,
   exchangeCandidates,
-  matchOf,
   searchTerms,
 } from "./domain.ts";
 import type {
@@ -18,11 +17,15 @@ import type {
   searchInput,
   swipeInput,
 } from "./domain.ts";
+import type { Propose } from "../matching/domain.ts";
+import type { Recommender } from "../recommendation/domain.ts";
 import type { DiscoveryRepository } from "./ports.ts";
 
 export function swipeActions(
   repo: DiscoveryRepository,
   owner: OwnerId,
+  propose: Propose,
+  recommend: Recommender,
   newId: () => string,
   now: () => number,
 ) {
@@ -36,7 +39,7 @@ export function swipeActions(
       ]);
       return network
         ? ok({
-            ...dealDeck(network.mine, network.listings, undecided),
+            ...dealDeck(network.mine, network.listings, undecided, recommend),
             hasPassed,
             likes: describeCards(network.mine, network.listings, likes),
           })
@@ -50,27 +53,35 @@ export function swipeActions(
           ? ok({ match: null })
           : err("target_unavailable");
       }
-      const registered = await repo.register(owner, pair, newId());
-      const network = await repo.network(owner, pair.itemId);
-      if (!network) {
-        return err("item_not_found");
+      if (!(await repo.register(owner, pair, newId()))) {
+        const own = await repo.network(owner, pair.itemId);
+        return err(own ? "interest_unavailable" : "item_not_found");
       }
-      return registered
-        ? ok({ match: matchOf(network.mine, network.listings, pair.targetId) })
-        : err("interest_unavailable");
+      const [proposalId] = await propose(pair.itemId, pair.targetId);
+      return ok({ match: proposalId ? { proposalId } : null });
     },
     async undo({ decision, ...pair }: InferOutput<typeof swipeInput>) {
       if (decision === "pass") {
         await repo.forgetPasses(owner, pair.targetId);
-        return ok(pair);
+        return ok({ match: null });
       }
-      return (await repo.remove(owner, pair)) ? ok(pair) : err("interest_not_found");
+      const removed = await repo.remove(owner, pair);
+      const proposalId = await repo.openMatch(owner, pair);
+      return removed || proposalId
+        ? ok({ match: proposalId && { proposalId } })
+        : err("interest_not_found");
     },
     forgetPasses: () => repo.forgetPasses(owner, null),
   };
 }
 
-export function discoveryActions(repo: DiscoveryRepository, owner: OwnerId, newId: () => string) {
+export function discoveryActions(
+  repo: DiscoveryRepository,
+  owner: OwnerId,
+  propose: Propose,
+  recommend: Recommender,
+  newId: () => string,
+) {
   return {
     async searchItems(input: InferOutput<typeof searchInput>) {
       const query = searchTerms(input);
@@ -96,11 +107,15 @@ export function discoveryActions(repo: DiscoveryRepository, owner: OwnerId, newI
     async findExchangeCandidates({ itemId, ...options }: InferOutput<typeof candidatesInput>) {
       const network = await repo.network(owner, itemId);
       return network
-        ? ok(exchangeCandidates(network.mine, network.listings, options))
+        ? ok(exchangeCandidates(network.mine, network.listings, recommend, options))
         : err("item_not_found");
     },
     async registerInterest(pair: InterestInput) {
-      return (await repo.register(owner, pair, newId())) ? ok(pair) : err("interest_unavailable");
+      if (!(await repo.register(owner, pair, newId()))) {
+        return err("interest_unavailable");
+      }
+      const [proposalId] = await propose(pair.itemId, pair.targetId);
+      return ok({ ...pair, proposalId: proposalId ?? null });
     },
     async removeInterest(pair: InterestInput) {
       return (await repo.remove(owner, pair)) ? ok(pair) : err("interest_not_found");

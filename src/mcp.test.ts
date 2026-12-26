@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { origin } from "../tests/google.ts";
 import { book, rejected, setupMcp } from "../tests/mcp.ts";
-import { services } from "./composition.ts";
 import app from "./index.ts";
 
 const { d1, rpc, call, message, publish, list, register, proposal, vote } = setupMcp();
@@ -50,7 +49,6 @@ describe("交換基盤", () => {
     // Arrange
     const itemId = await list("a", "本", "時計");
     await list("b", "時計", "本");
-    await services(d1.db).findExchanges();
     const id = await proposal("a");
 
     // Act
@@ -59,7 +57,7 @@ describe("交換基盤", () => {
 
     // Assert
     expect(edit).toEqual(rejected("見つかりません"));
-    expect(decision).toEqual(rejected("回答できる提案がありません"));
+    expect(decision).toEqual(rejected("返事のできるマッチがありません"));
     expect(await call("c", "list_items")).toEqual([]);
     expect(await call("c", "list_proposals")).toEqual([]);
     expect(await call("a", "list_proposals")).toMatchObject([{ status: "pending" }]);
@@ -205,23 +203,24 @@ describe("自由探索と交換可能性", () => {
     });
   });
 
-  it("本人の品を指定した時、交換が成立し得る公開品だけを人数と希望への適合で区別して返すこと", async () => {
+  it("本人の品を指定した時、その品を希望する人の公開品だけを、本人の希望への適合とともに返すこと", async () => {
     // Arrange
     const itemId = await list("a", "文庫本", "時計");
     const watch = await list("b", "時計", "文庫本");
     const camera = await list("c", "カメラ", "文庫本");
-    const shoes = await list("d", "靴", "時計");
-    await list("b", "ペン", "鉛筆");
-
-    // Act
-    const all = await call("a", "find_exchange_candidates", { itemId });
-    const direct = await call("a", "find_exchange_candidates", {
-      itemId,
-      includeMultiParty: false,
+    await list("d", "靴", "時計");
+    await register("d", {
+      description: "鞄",
+      tags: ["鞄"],
+      alternatives: [["文庫本"]],
+      searchable: false,
     });
 
+    // Act
+    const result = await call("a", "find_exchange_candidates", { itemId });
+
     // Assert
-    expect(all).toEqual({
+    expect(result).toEqual({
       item: { id: itemId, status: "listed", nextActions: [] },
       candidates: [
         {
@@ -229,56 +228,17 @@ describe("自由探索と交換可能性", () => {
           title: "時計",
           description: "時計",
           tags: ["時計"],
-          match: {
-            type: "direct",
-            participants: 2,
-            wantsYourItem: true,
-            matchesYourConditions: true,
-            reason: expect.any(String),
-          },
+          match: { matchesYourConditions: true, reason: expect.any(String) },
         },
         {
           id: camera,
           title: "カメラ",
           description: "カメラ",
           tags: ["カメラ"],
-          match: expect.objectContaining({ participants: 2, matchesYourConditions: false }),
-        },
-        {
-          id: shoes,
-          title: "靴",
-          description: "靴",
-          tags: ["靴"],
-          match: expect.objectContaining({
-            type: "multi_party",
-            participants: 3,
-            wantsYourItem: false,
-          }),
+          match: { matchesYourConditions: false, reason: expect.any(String) },
         },
       ],
       hasMore: false,
-    });
-    expect(direct).toMatchObject({ candidates: [{ id: watch }, { id: camera }] });
-  });
-
-  it("相手の品が検索非公開の時、交換相手の候補には返さず循環の途中には使うこと", async () => {
-    // Arrange
-    const itemId = await register("a", { description: "文庫本", tags: ["文庫本"] });
-    await register("b", {
-      description: "時計",
-      tags: ["時計"],
-      alternatives: [["文庫本"]],
-      searchable: false,
-    });
-    const shoes = await list("c", "靴", "時計");
-
-    // Act
-    const result = await call("a", "find_exchange_candidates", { itemId });
-
-    // Assert
-    expect(result).toMatchObject({
-      item: { status: "draft", nextActions: [{ action: "set_conditions" }] },
-      candidates: [{ id: shoes, match: { participants: 3, matchesYourConditions: false } }],
     });
   });
 

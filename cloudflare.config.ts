@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => {
       // Keeps what the code reports. Requests are not recorded: their URLs carry the tokens of
       // recording links and sign-ins.
       observability: { redactQueryString: true, logs: { enabled: true, invocationLogs: false } },
-      triggers: [triggers.scheduled({ schedule: "*/15 * * * *" })],
+      triggers: [triggers.scheduled({ schedule: "0 * * * *" })],
       env: {
         DB: bindings.d1(environment.database),
         // A deployment without them is refused: nobody could log in (docs/deployment.md).

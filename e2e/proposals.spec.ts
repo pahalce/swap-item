@@ -1,6 +1,26 @@
+import type { Page } from "@playwright/test";
 import { expect, me, test } from "./world.ts";
 
-test("届いた提案に気づき、動画と理由を見て承認し、交換が成立すること", async ({ page, world }) => {
+const slideOf = (page: Page) => page.getByRole("button", { name: /交換する$/u });
+
+async function carry(page: Page, share: number) {
+  const box = await slideOf(page).boundingBox();
+  if (!box) {
+    throw new Error("スライドがありません");
+  }
+  const [from, y] = [box.x + 36, box.y + 36];
+  const travel = (box.width - 72) * share;
+  await page.mouse.move(from, y);
+  await page.mouse.down();
+  for (let step = 1; step <= 12; step++) {
+    await page.mouse.move(from + ((travel + 6) * step) / 12, y);
+    await page.waitForTimeout(12);
+  }
+  await page.waitForTimeout(120);
+  await page.mouse.up();
+}
+
+test("マッチに気づき、品をスライドして渡すと、交換が成立すること", async ({ page, world }) => {
   await world.login();
   const book = await world.item({ title: "文庫本" });
   const kettle = await world.item({ title: "ケトル", owner: "b" });
@@ -12,26 +32,78 @@ test("届いた提案に気づき、動画と理由を見て承認し、交換�
     ["b"],
   );
 
-  await page.goto(world.origin + "/items");
-  await page.getByRole("link", { name: /提案.*返事待ち1件/u }).click();
-  await page.getByRole("link", { name: /ケトル/u }).click();
-  await expect(page.getByRole("heading", { name: "この交換でどうですか？" })).toBeVisible();
+  await test.step("メニューの件数から、相手が先に決めたマッチを開く", async () => {
+    await page.goto(world.origin + "/items");
+    await page.getByRole("link", { name: /マッチ.*あなたが決めるマッチ1件/u }).click();
+    await page.getByRole("link", { name: /ケトル/u }).click();
+    await expect(page.getByRole("heading", { name: "この交換でどうですか？" })).toBeVisible();
+    await expect(page.getByText("決めるとすぐに成立します。").first()).toBeVisible();
+  });
 
-  // 押し間違いでは送られない。
-  await page.getByRole("button", { name: "承認する" }).click();
-  const dialog = page.getByRole("dialog", { name: "この交換を承認しますか？" });
-  await expect(dialog).toContainText("取り消せません");
-  await dialog.getByRole("button", { name: "戻る" }).click();
-  await expect(dialog).toBeHidden();
+  await test.step("途中で離すと、何も決まらない", async () => {
+    await carry(page, 0.6);
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(page.getByRole("heading", { name: "この交換でどうですか？" })).toBeVisible();
+  });
 
-  await page.getByRole("button", { name: "承認する" }).click();
-  await dialog.getByRole("button", { name: "承認する" }).click();
-
-  await expect(page.getByRole("heading", { name: "交換が成立しました" })).toBeVisible();
-  await expect(page.getByLabel(/返事待ち/u)).toBeHidden();
+  await test.step("端まで運んで離すと成立する", async () => {
+    await carry(page, 1);
+    await expect(page.getByRole("heading", { name: "交換が成立しました" })).toBeVisible();
+    await expect(page.getByLabel(/あなたが決めるマッチ/u)).toBeHidden();
+  });
 });
 
-test("提案を見送った時、終了した提案として後からも見られること", async ({ page, world }) => {
+test("押して決める時、確認を読む前の続けた押下では決まらないこと", async ({ page, world }) => {
+  await world.login();
+  const book = await world.item({ title: "文庫本" });
+  const kettle = await world.item({ title: "ケトル", owner: "b" });
+  const id = await world.proposal([
+    { owner: me, give: book, receive: kettle },
+    { owner: "b", give: kettle, receive: book },
+  ]);
+  await page.goto(`${world.origin}/items/proposals/${id}`);
+  const dialog = page.getByRole("dialog", { name: "この交換に決めますか？" });
+
+  await test.step("開いた直後の押下は、確認を閉じず何も送らない", async () => {
+    await slideOf(page).dblclick();
+    await expect(dialog).toBeVisible();
+    await page.waitForTimeout(600);
+    await dialog.getByRole("button", { name: "まだ考える" }).click();
+    await expect(dialog).toBeHidden();
+  });
+
+  await test.step("キーボードで開き、読んでから決められる", async () => {
+    await slideOf(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(dialog).toContainText("取り消せません");
+    await page.waitForTimeout(600);
+    await dialog.getByRole("button", { name: "交換する" }).click();
+    await expect(page.getByRole("heading", { name: "相手の返事待ちです" })).toBeVisible();
+  });
+});
+
+test("返事を送れなかった時、品が手元に戻り、理由が分かり、もう一度送れること", async ({
+  page,
+  world,
+}) => {
+  await world.login();
+  const book = await world.item({ title: "文庫本" });
+  const kettle = await world.item({ title: "ケトル", owner: "b" });
+  const id = await world.proposal([
+    { owner: me, give: book, receive: kettle },
+    { owner: "b", give: kettle, receive: book },
+  ]);
+  await page.goto(`${world.origin}/items/proposals/${id}`);
+  await page.route("**/answer", (route) => route.abort(), { times: 1 });
+
+  await carry(page, 1);
+  await expect(page.getByText("送れませんでした。").first()).toBeVisible();
+
+  await carry(page, 1);
+  await expect(page.getByRole("heading", { name: "相手の返事待ちです" })).toBeVisible();
+});
+
+test("交換をやめた時、終了したマッチとして後からも見られること", async ({ page, world }) => {
   await world.login();
   const book = await world.item({ title: "文庫本" });
   const kettle = await world.item({ title: "ケトル", owner: "b" });
@@ -41,11 +113,14 @@ test("提案を見送った時、終了した提案として後からも見ら�
   ]);
 
   await page.goto(`${world.origin}/items/proposals/${id}`);
-  await page.getByRole("button", { name: "見送る" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "見送る" }).click();
-  await expect(page.getByRole("heading", { name: "この提案を見送りました" })).toBeVisible();
+  await page.getByRole("button", { name: "交換しない" }).click();
+  const dialog = page.getByRole("dialog", { name: "この交換をやめますか？" });
+  await expect(dialog).toContainText("元には戻せません");
+  await page.waitForTimeout(600);
+  await dialog.getByRole("button", { name: "交換しない" }).click();
+  await expect(page.getByRole("heading", { name: "この交換をやめました" })).toBeVisible();
 
-  await page.getByRole("link", { name: "提案の一覧" }).click();
-  await page.getByText("終了した提案（1件）").click();
+  await page.getByRole("main").getByRole("link", { name: "マッチ" }).click();
+  await page.getByText("終了したマッチ（1件）").click();
   await expect(page.getByRole("link", { name: /ケトル/u })).toBeVisible();
 });

@@ -31,7 +31,15 @@ function repository() {
     offered: async () => [true],
     remove: async () => null,
   };
-  return { saved, actions: itemActions(store, parse(ownerId, "本人"), () => 0) };
+  return {
+    saved,
+    actions: itemActions(
+      store,
+      parse(ownerId, "本人"),
+      async () => [],
+      () => 0,
+    ),
+  };
 }
 
 describe("交換条件の設定", () => {
