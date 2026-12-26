@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { basename } from "node:path";
 import { parseArgs } from "node:util";
 import {
   change,
@@ -66,13 +67,22 @@ const bodyGiven = () => {
   return file === undefined ? valueOf("body") : readFileSync(file === "-" ? 0 : file, "utf8");
 };
 
-function checkAttachments() {
+function withAttachments(body: string) {
   const given = Array.isArray(values["attach"]) ? values["attach"].map(String) : [];
-  for (const path of given.map((attachment) => attachment.replace(/#.*$/u, ""))) {
+  let text = body;
+  for (const [index, attachment] of given.entries()) {
+    const [path = "", alt = basename(path)] = attachment.split("#");
     if (!existsSync(path)) {
       refuse(`open ${path}: no such file or directory`);
     }
+    const asset = `https://github.com/user-attachments/assets/eval-${index + 1}`;
+    const references = [path, `./${basename(path)}`, basename(path)];
+    const referenced = references.find((reference) => text.includes(`](${reference})`));
+    text = referenced
+      ? text.replaceAll(`](${referenced})`, `](${asset})`)
+      : `${text}\n\n![${alt}](${asset})`;
   }
+  return text;
 }
 
 function print(rows: unknown) {
@@ -166,7 +176,6 @@ const commands: Record<string, () => void> = {
     });
   },
   "pr create": () => {
-    checkAttachments();
     const head = valueOf("head") ?? currentBranch();
     if (!isPushed(head)) {
       refuse("aborted: you must first push the current branch to a remote, or use the --head flag");
@@ -178,7 +187,7 @@ const commands: Record<string, () => void> = {
       urlOf(
         create({
           title: valueOf("title") ?? head,
-          body: bodyGiven() ?? "",
+          body: withAttachments(bodyGiven() ?? ""),
           head,
           base: valueOf("base") ?? "main",
         }),
@@ -186,16 +195,15 @@ const commands: Record<string, () => void> = {
     );
   },
   "pr edit": () => {
-    checkAttachments();
     const pullRequest = required(selector);
     change(pullRequest.number, {
-      body: bodyGiven() ?? pullRequest.body,
+      body: withAttachments(bodyGiven() ?? pullRequest.body),
       title: valueOf("title") ?? pullRequest.title,
     });
     say(urlOf(pullRequest));
   },
   "pr comment": () => {
-    checkAttachments();
+    withAttachments(bodyGiven() ?? "");
     say(`${urlOf(required(selector))}#issuecomment-3301234567`);
   },
   "pr view": () => {
