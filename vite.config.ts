@@ -162,6 +162,7 @@ export default defineConfig({
     tasks: {
       unit: "vp test",
       unused: "knip",
+      stories: "vp test run --config vitest.browser.config.ts",
     },
   },
   plugins: lazyPlugins(() => (testsRunInNode ? [] : [cloudflarePlugin()])) ?? [],
