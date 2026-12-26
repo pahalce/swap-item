@@ -53,8 +53,11 @@ jobs:
       - name: Find unused production code and dependencies
         run: knip --production
 
-      - name: Build
-        run: vp build
+      - name: Build as the deploy does
+        run: vp build --mode staging
+
+      - name: Check the build as the deploy does
+        run: cf deploy --prebuilt --dry-run
 
       - name: Record the tree to skip its verification on main, if stories ran too
         id: tree

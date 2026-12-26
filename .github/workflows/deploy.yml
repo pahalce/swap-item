@@ -56,7 +56,7 @@ jobs:
           cache: true
 
       - name: Build
-        run: vp exec cf build --mode "$MODE"
+        run: vp build --mode "$MODE"
         env:
           MODE: ${{ inputs.mode }}
 
