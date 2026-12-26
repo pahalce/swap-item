@@ -56,6 +56,7 @@ async function perform({ evalCase, variant, index }: Trial) {
     "SSL_CERT_FILE=/usr/local/lib/devtools/ca-bundle.crt",
     "NODE_PATH=/usr/local/lib/node_modules_global",
     "PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers",
+    ...(evalCase.machine === "cloud" ? ["CLAUDE_CODE_REMOTE=true"] : []),
     "IS_SANDBOX=1",
     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
   ];
