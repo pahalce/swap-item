@@ -1,0 +1,41 @@
+name: Set up browsers
+description: テストに使うChromiumとWebKit、必要なライブラリとフォントを用意する（先にsetupを実行する）
+
+runs:
+  using: composite
+  steps:
+    # ライブラリはランナーのイメージに合わせて入るため、イメージの版が変われば作り直す。
+    - name: Find versions
+      id: versions
+      shell: bash
+      run: |
+        echo "playwright=$(node -p 'require("playwright/package.json").version')" >> "$GITHUB_OUTPUT"
+        echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+
+    - name: Restore browsers
+      id: browsers
+      uses: actions/cache@v5
+      with:
+        path: |
+          ~/.cache/ms-playwright
+          ~/.cache/browser-system.tar
+        key: browsers-${{ runner.arch }}-${{ steps.versions.outputs.image }}-${{ steps.versions.outputs.playwright }}-${{ hashFiles('.github/actions/setup-browsers/action.yml') }}
+
+    # aptは速い時でも20秒かかり、配布元が遅いと何分も止まる。インストールで
+    # 増えたファイルをまとめて保存し、次からは展開だけで済ませる。
+    - name: Install browsers
+      if: steps.browsers.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        stamp="$(mktemp)"
+        sleep 1
+        playwright install --with-deps --only-shell chromium webkit
+        sudo find /usr /etc /var/cache/fontconfig -xdev \( -type f -o -type l \) -cnewer "$stamp" \
+          -not -path '/usr/share/doc/*' -not -path '/usr/share/man/*' -print0 \
+          | sudo tar --create --file "$HOME/.cache/browser-system.tar" --null --files-from -
+        sudo chown "$USER" "$HOME/.cache/browser-system.tar"
+
+    - name: Restore system libraries
+      if: steps.browsers.outputs.cache-hit == 'true'
+      shell: bash
+      run: sudo tar --extract --file "$HOME/.cache/browser-system.tar" --directory /

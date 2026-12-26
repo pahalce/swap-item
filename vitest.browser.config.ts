@@ -3,8 +3,14 @@ import { playwright } from "vite-plus/test/browser-playwright";
 import { devices } from "playwright";
 import { defineConfig } from "vite-plus";
 
-const target = (name: string, browser: "chromium" | "webkit", device: string) => {
-  const { viewport, defaultBrowserType: _, ...contextOptions } = devices[device] ?? {};
+const target = (
+  name: string,
+  browser: "chromium" | "webkit",
+  device: string,
+  overrides: { deviceScaleFactor?: number } = {},
+) => {
+  const { viewport, defaultBrowserType: _, ...deviceOptions } = devices[device] ?? {};
+  const contextOptions = { ...deviceOptions, ...overrides };
   return {
     name,
     browser,
@@ -26,7 +32,9 @@ export default defineConfig({
       instances: [
         target("chrome", "chromium", "Desktop Chrome"),
         target("safari", "webkit", "Desktop Safari"),
-        target("iphone", "webkit", "iPhone 17"),
+        // Without a GPU, WebKit's time grows with the pixels it draws: at the phone's scale of 3
+        // these take three times as long. The e2e tests keep the real scale.
+        target("iphone", "webkit", "iPhone 17", { deviceScaleFactor: 1 }),
         target("android", "chromium", "Pixel 10"),
       ],
     },

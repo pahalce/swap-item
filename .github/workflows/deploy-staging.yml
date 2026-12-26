@@ -17,13 +17,49 @@ concurrency:
   queue: max
 
 jobs:
+  # PRのCIは、マージ後の内容を先に作って検証している。その後mainが進んでいなければ、
+  # マージしたコミットと中身（Gitのtree）が同じなので、もう一度検証しない。
+  reuse:
+    name: Find a CI run of the same tree
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run-id: ${{ steps.find.outputs.run-id }}
+    steps:
+      # 見つからない時や調べられない時は、run-id を空のままにして検証する。
+      - name: Find a successful run
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          API: repos/${{ github.repository }}
+        run: |
+          tree="$(gh api "$API/git/commits/$GITHUB_SHA" --jq .tree.sha)" || exit 0
+          # フォークからのPRは、CIの内容を変えて同じ名前の記録を残せるため使わない。
+          runs="$(gh api "$API/actions/artifacts?name=tree-$tree&per_page=100" --jq \
+            '.artifacts[].workflow_run | select(.head_repository_id == .repository_id) | .id')" || exit 0
+          for id in $runs; do
+            found="$(gh api "$API/actions/runs/$id" --jq \
+              'select(.conclusion == "success" and .event == "pull_request" and .path == ".github/workflows/ci.yml") | .id')" || continue
+            if [ -n "$found" ]; then
+              echo "run-id=$found" >> "$GITHUB_OUTPUT"
+              echo "::notice::同じ内容を検証済みです: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$found"
+              exit 0
+            fi
+          done
+
   verify:
     name: Verify
+    needs: reuse
+    if: ${{ !cancelled() && needs.reuse.outputs.run-id == '' }}
     uses: ./.github/workflows/ci.yml
 
   deploy:
     name: Deploy
-    needs: verify
+    needs: [reuse, verify]
+    if: ${{ !cancelled() && (needs.reuse.outputs.run-id != '' || needs.verify.result == 'success') }}
     uses: ./.github/workflows/deploy.yml
     with:
       environment: staging

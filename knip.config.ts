@@ -40,6 +40,7 @@ const config = {
     "!e2e/**!",
     "!.storybook/**!",
     "!**/*.stories.tsx!",
+    "!web/swipe/story-kit.ts!",
   ],
 } satisfies KnipConfig;
 
