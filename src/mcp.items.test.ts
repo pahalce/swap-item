@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { book, rejected, setupMcp } from "../tests/mcp.ts";
 import { postVideo } from "../tests/video.ts";
 
-const { d1, call, message, publish, list, proposal, vote } = setupMcp();
+const { d1, call, message, publish, list, like, match, vote } = setupMcp();
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -12,9 +12,9 @@ afterEach(() => {
 
 describe("品物の削除", () => {
   it("提案に含まれる品を削除した時、品と関連する提案が全員の一覧から消えること", async () => {
-    const itemId = await list("a", "本", "時計");
-    await list("b", "時計", "本");
-    await vote("b", await proposal("a"));
+    const itemId = await list("a", "本");
+    const id = await match("a", itemId, "b", await list("b", "時計"));
+    await vote("b", id);
 
     const result = await call("a", "remove_item", { itemId });
 
@@ -26,8 +26,8 @@ describe("品物の削除", () => {
   });
 
   it("他人が個別候補に追加した品を削除した時、相手の候補からも消えること", async () => {
-    const targetId = await list("a", "本", "時計");
-    const itemId = await list("b", "靴", "鞄");
+    const targetId = await list("a", "本");
+    const itemId = await list("b", "靴");
     await call("b", "register_interest", { itemId, targetId });
 
     await call("a", "remove_item", { itemId: targetId });
@@ -36,7 +36,7 @@ describe("品物の削除", () => {
   });
 
   it("他人の品を指定した時、削除しないこと", async () => {
-    const itemId = await list("b", "時計", "本");
+    const itemId = await list("b", "時計");
 
     const result = await call("a", "remove_item", { itemId });
 
@@ -45,9 +45,8 @@ describe("品物の削除", () => {
   });
 
   it("交換済みの品を指定した時、削除せず提案の履歴を残すこと", async () => {
-    const itemId = await list("a", "本", "時計");
-    await list("b", "時計", "本");
-    const id = await proposal("a");
+    const itemId = await list("a", "本");
+    const id = await match("a", itemId, "b", await list("b", "時計"));
     await vote("a", id);
     await vote("b", id);
 
@@ -60,11 +59,12 @@ describe("品物の削除", () => {
 
 describe("品物の削除の競合", () => {
   it("削除の直前に新しい提案が作られた時、品が残っていて再試行できると案内すること", async () => {
-    const itemId = await list("a", "本", "時計");
-    const theirs = await list("b", "時計", "靴");
+    const itemId = await list("a", "本");
+    const theirs = await list("b", "時計");
+    await like("a", itemId, theirs);
     const batch = d1.db.batch.bind(d1.db);
     vi.spyOn(d1.db, "batch").mockImplementationOnce(async (statements) => {
-      await call("b", "set_conditions", { itemId: theirs, alternatives: [["本"]] });
+      await like("b", theirs, itemId);
       return batch(statements);
     });
     vi.spyOn(console, "error").mockImplementationOnce(() => {});
@@ -102,7 +102,6 @@ describe("チャットでの動画解析", () => {
     await publish("a", {
       videoAnalysis,
       preference: "洗濯機がほしい",
-      alternatives: [["洗濯機"]],
       searchable: true,
     });
     const result = await call("b", "search_items", { keywords: ["フィルム"] });
@@ -110,7 +109,7 @@ describe("チャットでの動画解析", () => {
     expect(result).toMatchObject({ items: [videoAnalysis] });
     expect(JSON.stringify(result)).not.toContain("洗濯機");
     expect(await call("a", "list_items")).toMatchObject([
-      { ...videoAnalysis, photo: null, preference: "洗濯機がほしい", criteria: [["洗濯機"]] },
+      { ...videoAnalysis, photo: null, preference: "洗濯機がほしい" },
     ]);
   });
 });
@@ -136,15 +135,17 @@ describe("操作できない理由の案内", () => {
     expect(result).toEqual({ status: 400, message: expect.stringContaining("get_capture_video") });
   });
 
-  it("交換済みの品の条件を変更した時、存在しない品とは別の理由を返すこと", async () => {
-    const mine = await list("a", "本", "時計");
-    await list("b", "時計", "本");
-    await vote("a", await proposal("a"));
-    await vote("b", await proposal("b"));
-    const terms = { alternatives: [["靴"]] };
+  it("交換済みの品の公開を変えようとした時、存在しない品とは別の理由を返すこと", async () => {
+    const mine = await list("a", "本");
+    const id = await match("a", mine, "b", await list("b", "時計"));
+    await vote("a", id);
+    await vote("b", id);
 
-    const exchanged = await message("set_conditions", { itemId: mine, ...terms });
-    const unknown = await message("set_conditions", { itemId: crypto.randomUUID(), ...terms });
+    const exchanged = await message("set_visibility", { itemId: mine, searchable: false });
+    const unknown = await message("set_visibility", {
+      itemId: crypto.randomUUID(),
+      searchable: false,
+    });
 
     expect(exchanged.message).toContain("交換済み");
     expect(unknown.message).toContain("見つかりません");

@@ -36,7 +36,6 @@ const card = (id: string): DealtCard => ({
   photo: null,
   video: null,
   wantsYours: false,
-  wanted: false,
 });
 const cardsOf = (count: number) => Array.from({ length: count }, (_, index) => card(`品${index}`));
 

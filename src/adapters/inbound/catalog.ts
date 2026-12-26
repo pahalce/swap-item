@@ -12,19 +12,15 @@ function status(item: OwnItem) {
   if (item.status === "exchanged") {
     return html`<span class="status">交換済み</span>`;
   }
-  if (item.status === "draft") {
-    return html`<span class="status pending">交換条件がまだ</span>`;
-  }
   return item.status === "listed"
     ? html`<span class="status live">相手を探しています · 公開中</span>`
-    : html`<span class="status">相手を探しています · 非公開</span>`;
+    : html`<span class="status">非公開</span>`;
 }
 
 const poster = (photo: string | null) => (photo ? html`poster="${photo}"` : "");
 
 function card(item: Item | OwnItem) {
   const own = "status" in item ? item : null;
-  const wanted = own && own.status !== "draft" ? own.criteria : null;
   return html`<article>
     ${item.video ? html`<video controls playsinline preload="metadata" loading="lazy" ${poster(item.photo)} src="${item.video}" aria-label="${item.title ?? "品"}の動画"></video>` : item.photo ? html`<div class="photo"><img src="${item.photo}" alt="${item.tags.join("・")}の写真" loading="lazy" referrerpolicy="no-referrer" width="900" height="600" /></div>` : ""}
     <div class="info">
@@ -33,7 +29,7 @@ function card(item: Item | OwnItem) {
       ${item.title && item.description ? html`<p>${item.description}</p>` : ""}
       ${!item.title && !item.photo ? html`<small>画像未登録</small>` : ""}
       <div class="tags">${item.tags.map((tag) => html`<span>${tag}</span>`)}</div>
-      ${own ? html`<div class="condition">${own.preference ? html`<small>希望メモ（自分用）</small>${own.preference}` : ""}<small>ほしいもの</small>${wanted?.map((group) => group.join(" ＋ ")).join(" または ") ?? "まだ決めていません。AIに希望を伝えると、相手を探せます"}</div>` : ""}
+      ${own?.preference ? html`<div class="memo"><small>希望メモ（自分用）</small>${own.preference}</div>` : ""}
     </div>
   </article>`;
 }
@@ -50,7 +46,7 @@ export function reportPanel(report: MatchingReport | null) {
   });
   const stats = [
     ["相手を探している品", report.searching],
-    ["交換条件がまだの品", report.drafts],
+    ["非公開の品", report.unpublished],
     ["あなたが決める", report.unanswered],
     ["相手の返事待ち", report.waiting],
     ["交換済み", report.exchanged],
@@ -72,7 +68,7 @@ export function reportPanel(report: MatchingReport | null) {
       <p>
         ${report.unanswered ? html`あなたの返事を待っているマッチがあります。<a href="/items/proposals">マッチを見る</a>` : report.waiting ? "あなたは「交換する」と決めました。相手も決めると成立します。" : report.searching ? "返事を待っているマッチはありません。お互いに「ほしい」と思うとマッチします。" : "いま相手を探している品はありません。"}
       </p>
-      ${report.drafts ? html`<p>交換条件がまだの品は、相手を探せません。AIに「希望メモをもとに交換条件を相談したい」と伝えてください。</p>` : ""}
+      ${report.unpublished ? html`<p>非公開の品は、相手を探せません。公開する時は、AIに「登録した品を公開して」と伝えてください。</p>` : ""}
     </div>`;
 }
 
@@ -267,7 +263,7 @@ export function inventoryPage(
       <div class="terms">
         新しい品はチャットから登録
         <p>
-          ChatGPT・Museに「出品したい」と伝え、届いたリンクで動画を撮影してください。チャットに戻り、AIが作った登録案と交換の希望を確認します。<a
+          ChatGPT・Museに「出品したい」と伝え、届いたリンクで動画を撮影してください。チャットに戻り、AIが作った登録案と公開範囲を確認します。<a
             href="/guide"
             >使い方を見る</a
           >

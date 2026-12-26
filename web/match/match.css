@@ -398,13 +398,6 @@ main svg {
   rotate: 90deg;
   box-shadow: 0 0 0 4px var(--surface);
 }
-.notes {
-  margin: 14px 0 0;
-  font-size: 0.8125rem;
-  line-height: 1.6;
-  color: var(--muted);
-  text-wrap: pretty;
-}
 .decide {
   position: sticky;
   bottom: 0;

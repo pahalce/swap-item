@@ -4,12 +4,15 @@ const candidates = (count: number) => ({ name: `ほしい ${count}件` });
 
 test("品を次々に投げて相手とつながり、思い直した品は戻せること", async ({ page, world, swipe }) => {
   await world.login();
-  await world.item({ title: "文庫本", tags: ["本"], wants: "カメラ" });
-  await world.item({ title: "ギター", owner: "a", photo: "/seed/guitar.jpg", wants: "絵" });
-  await world.item({ title: "ケトル", owner: "b", photo: "/seed/kettle.jpg", wants: "絵" });
-  await world.item({ title: "カメラ", owner: "c", photo: "/seed/camera.jpg", wants: "本" });
+  const book = await world.item({ title: "文庫本" });
+  await world.item({ title: "ギター", owner: "a", photo: "/seed/guitar.jpg" });
+  await world.item({ title: "ケトル", owner: "b", photo: "/seed/kettle.jpg" });
+  await world.like(
+    await world.item({ title: "カメラ", owner: "c", photo: "/seed/camera.jpg" }),
+    book,
+  );
 
-  await test.step("自分の品を希望している人の品が最初に出る", async () => {
+  await test.step("自分の品をほしい人の品が最初に出る", async () => {
     await swipe.open();
     await expect(swipe.title()).toHaveText("カメラ");
   });
@@ -54,8 +57,11 @@ test("品を次々に投げて相手とつながり、思い直した品は戻�
 
 test("マッチした時、そのまま交換するか決めに行けること", async ({ page, world, swipe }) => {
   await world.login();
-  await world.item({ title: "文庫本", tags: ["本"], wants: "絵" });
-  await world.item({ title: "カメラ", owner: "c", photo: "/seed/camera.jpg", wants: "本" });
+  const book = await world.item({ title: "文庫本" });
+  await world.like(
+    await world.item({ title: "カメラ", owner: "c", photo: "/seed/camera.jpg" }),
+    book,
+  );
   await swipe.open();
 
   await swipe.throwCard(170);

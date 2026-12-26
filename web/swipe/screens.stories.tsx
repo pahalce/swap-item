@@ -21,7 +21,7 @@ const meta = {
   component: App,
   beforeEach: () => () => toaster.dismiss(),
   args: {
-    data: { offers: [book, game], drafts: 0, unanswered: 0, offerId: book.id, deck },
+    data: { offers: [book, game], unpublished: 0, unanswered: 0, offerId: book.id, deck },
     client: fakeClient(),
     hint: (): boolean => false,
   },
@@ -49,7 +49,7 @@ export const 詳細: Story = {
 };
 
 export const 直接の相手: Story = {
-  name: "相手も希望している時、2つの品が入れ替わる画面が出て、交換するか決めに行くか、あとで決めるか選べること",
+  name: "相手も自分の品をほしい時、2つの品が入れ替わる画面が出て、交換するか決めに行くか、あとで決めるか選べること",
   args: { client: fakeClient({ decide: fn(async () => ({ proposalId: "p1" })) }) },
   play: async () => {
     await throwCard(160);
@@ -72,7 +72,7 @@ export const マッチを後で決める: Story = {
     client: fakeClient({ decide: fn(async () => ({ proposalId: "p1" })) }),
     data: {
       offers: [book],
-      drafts: 0,
+      unpublished: 0,
       unanswered: 1,
       offerId: book.id,
       deck: { ...deck, cards: cards.slice(1) },
@@ -102,7 +102,7 @@ export const 戻してもマッチが残る: Story = {
     }),
     data: {
       offers: [book],
-      drafts: 0,
+      unpublished: 0,
       unanswered: 0,
       offerId: book.id,
       deck: { ...deck, cards: cards.slice(1) },
@@ -136,7 +136,7 @@ export const フォーカスの行き先: Story = {
   args: {
     data: {
       offers: [book],
-      drafts: 0,
+      unpublished: 0,
       unanswered: 0,
       offerId: book.id,
       deck: { ...deck, cards: cards.slice(0, 1) },
@@ -153,19 +153,17 @@ export const フォーカスの行き先: Story = {
   },
 };
 
-const reasons = () => [...topCard().querySelectorAll("[data-reason]")].map((el) => el.textContent);
-export const カードの理由: Story = {
-  name: "つながり方が異なるカードの時、それぞれの理由が出て、理由がなければ何も出ないこと",
+export const 相手がほしいカード: Story = {
+  name: "相手が自分の品を「ほしい」に入れている時だけ、カードでそのことが分かること",
   play: async () => {
-    await expect(reasons()).toEqual(["お互いに「ほしい」品です"]);
+    const wantsYours = "相手はあなたの品がほしい";
+    await expect(within(topCard()).getByText(wantsYours)).toBeVisible();
 
     await throwCard(-160);
-    await expectTop("双眼鏡");
-    await expect(reasons()).toEqual(["相手はあなたの品がほしい"]);
-
     await throwCard(-160);
+
     await expectTop("ステンレスケトル");
-    await expect(reasons()).toEqual([]);
+    await expect(within(topCard()).queryByText(wantsYours)).toBeNull();
   },
 };
 
@@ -201,7 +199,7 @@ export const 見送りがない: Story = {
   args: {
     data: {
       offers: [book],
-      drafts: 0,
+      unpublished: 0,
       unanswered: 0,
       offerId: book.id,
       deck: { ...deck, cards: cards.slice(0, 1) },
@@ -222,7 +220,7 @@ export const 長い文字と壊れた画像: Story = {
   args: {
     data: {
       offers: [card("long", unbroken)],
-      drafts: 0,
+      unpublished: 0,
       unanswered: 0,
       offerId: "long",
       deck: {
@@ -256,7 +254,7 @@ export const 静止画のある品: Story = {
   args: {
     data: {
       offers: [filmed(game)],
-      drafts: 0,
+      unpublished: 0,
       unanswered: 0,
       offerId: game.id,
       deck: { ...deck, likes: [{ ...filmedKettle, proposalId: null, ended: false }] },
@@ -280,7 +278,7 @@ export const 再生できない動画: Story = {
   args: {
     data: {
       offers: [book],
-      drafts: 0,
+      unpublished: 0,
       unanswered: 0,
       offerId: book.id,
       deck: { ...deck, cards: [filmedCamera] },
@@ -299,7 +297,7 @@ export const 動画も静止画も読めない品: Story = {
   args: {
     data: {
       offers: [book],
-      drafts: 0,
+      unpublished: 0,
       unanswered: 0,
       offerId: book.id,
       deck: {
@@ -349,7 +347,7 @@ export const 続きが届く: Story = {
   args: {
     data: {
       offers: [book],
-      drafts: 0,
+      unpublished: 0,
       unanswered: 0,
       offerId: book.id,
       deck: { cards: cards.slice(0, 2), hasMore: true, hasPassed: false, likes: [] },
@@ -370,7 +368,7 @@ export const 全部見た: Story = {
   args: {
     data: {
       offers: [book],
-      drafts: 0,
+      unpublished: 0,
       unanswered: 0,
       offerId: book.id,
       deck: { ...deck, cards: cards.slice(0, 1) },
@@ -390,8 +388,17 @@ export const 全部見た: Story = {
 
 export const 渡す品がない: Story = {
   name: "渡せる品がない時、登録の始め方が表示されること",
-  args: { data: { offers: [], drafts: 0, unanswered: 0, offerId: null, deck: null } },
+  args: { data: { offers: [], unpublished: 0, unanswered: 0, offerId: null, deck: null } },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("link", { name: "使い方を見る" })).toBeVisible();
+  },
+};
+
+export const 公開中の品がない: Story = {
+  name: "登録した品がすべて非公開の時、公開のしかたが表示されること",
+  args: { data: { offers: [], unpublished: 1, unanswered: 0, offerId: null, deck: null } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/「登録した品を公開して」と伝える/u)).toBeVisible();
+    await expect(canvas.getByRole("link", { name: "自分の品を見る" })).toBeVisible();
   },
 };

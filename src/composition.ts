@@ -13,8 +13,7 @@ import { captureActions } from "./modules/capture/application.ts";
 import { itemActions } from "./modules/item/application.ts";
 import { exchangeActions } from "./modules/exchange/application.ts";
 import { proposalId } from "./modules/exchange/domain.ts";
-import { createPropose } from "./modules/matching/application.ts";
-import { recommenders } from "./modules/recommendation/domain.ts";
+import type { MatchIfMutual } from "./modules/matching/domain.ts";
 import { digest, ownerId } from "./modules/shared/domain.ts";
 import type { OwnerId } from "./modules/shared/domain.ts";
 import { accountActions } from "./modules/account/application.ts";
@@ -31,8 +30,6 @@ function generateKey() {
   return crypto.getRandomValues(new Uint8Array(32)).toHex();
 }
 
-const recommend = recommenders.wantedByThem;
-
 const newOwner = () => parse(ownerId, crypto.randomUUID());
 
 export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">) {
@@ -45,11 +42,8 @@ export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">)
     photos ? (ids) => discardVideos(photos, ids) : undefined,
   );
   const oauthRecords = d1OauthRecords(db, Date.now);
-  const propose = createPropose(
-    d1Matching(db),
-    async (signature) => parse(proposalId, await hash(signature)),
-    Date.now,
-  );
+  const matchIfMutual: MatchIfMutual = (pair) =>
+    d1Matching(db).matchIfMutual(pair, parse(proposalId, generateKey()), Date.now());
   return {
     healthy: () => healthy(db),
     account: accountActions(d1Accounts(db), hash, generateKey, newOwner, Date.now),
@@ -60,14 +54,7 @@ export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">)
         report: () => currentReport(db, owner, Date.now()),
         mine: () => d1Items(db).inventory(owner),
         proposals: exchangeActions(d1Proposals(db), owner),
-        ...swipeActions(
-          d1Discovery(db),
-          owner,
-          propose,
-          recommend,
-          () => crypto.randomUUID(),
-          Date.now,
-        ),
+        ...swipeActions(d1Discovery(db), owner, matchIfMutual, () => crypto.randomUUID(), Date.now),
         browse: (query: string, offset: number, limit: number) =>
           browseItems(db, query, offset, limit),
       };
@@ -79,7 +66,6 @@ export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">)
       const items = itemActions(
         d1Items(db),
         owner,
-        propose,
         Date.now,
         photos ? (media) => discardUploadedMedia(photos, media) : undefined,
       );
@@ -93,7 +79,7 @@ export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">)
             gate,
           }),
         ),
-        ...discoveryActions(d1Discovery(db), owner, propose, recommend, () => crypto.randomUUID()),
+        ...discoveryActions(d1Discovery(db), owner, matchIfMutual, () => crypto.randomUUID()),
         ...items,
         ...exchangeActions(d1Proposals(db), owner),
       };

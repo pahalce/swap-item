@@ -1,5 +1,5 @@
 import type { Draft } from "../../../modules/capture/domain.ts";
-import type { Criteria, Tags } from "../../../modules/item/domain.ts";
+import type { Tags } from "../../../modules/item/domain.ts";
 import { decision, status } from "../../../modules/exchange/domain.ts";
 import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
@@ -15,7 +15,7 @@ export const items = sqliteTable(
     photo: text(),
     video: text(),
     tags: text({ mode: "json" }).$type<Tags>().notNull(),
-    criteria: text({ mode: "json" }).$type<Criteria>(),
+    criteria: text({ mode: "json" }),
     revision: integer().notNull().default(0),
     exchanged: integer({ mode: "boolean" }).notNull().default(false),
     createdAt: integer("created_at").notNull().default(0),
@@ -42,8 +42,8 @@ export const participants = sqliteTable(
     receive: text()
       .notNull()
       .references(() => items.id),
-    reasonBeforeMatchedTags: text("reason").notNull(),
-    matchedTags: text("matched_tags", { mode: "json" }).$type<Tags>(),
+    reason: text().notNull(),
+    matchedTags: text("matched_tags", { mode: "json" }),
     interestId: text("interest_id"),
     decision: text({ enum: decision.options }),
   },

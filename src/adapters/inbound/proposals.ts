@@ -2,7 +2,6 @@ import { html, raw } from "hono/html";
 import type { decision, Offer } from "../../modules/exchange/domain.ts";
 import type { InferOutput } from "valibot";
 import { layout } from "./layout.ts";
-import { matchedBecause } from "./messages.ts";
 
 type Side = Offer["give"];
 const letters = new Intl.Segmenter("ja");
@@ -158,15 +157,15 @@ const groups: ReadonlyArray<{ state: State; title: string }> = [
 
 const rowsOnFirstScreen = 4;
 
-type Stock = "ready" | "draft" | "none";
+type Stock = "ready" | "unpublished" | "none";
 const beginnings: Record<Stock, { text: string; href: string; label: string }> = {
   ready: {
     text: "お互いの品を「ほしい」と思うと、ここに並びます。",
     href: "/items/swipe",
     label: "スワイプで探す",
   },
-  draft: {
-    text: "あと一歩です。登録した品の交換条件を決めると、相手を探せます。",
+  unpublished: {
+    text: "あと一歩です。登録した品を公開すると、相手を探せます。",
     href: "/items/mine",
     label: "自分の品を見る",
   },
@@ -317,7 +316,6 @@ function question(offer: Offer, rivals: number) {
         <h2>${nameOf(give)}</h2>
       </div>
     </article>
-    <p class="notes">${matchedBecause(offer)}</p>
     <section class="decide" aria-label="返事">
       <p class="fine">
         ${sentences(consequence)}<strong class="clause">${final}</strong>${sentences(handover)}
@@ -383,7 +381,7 @@ function outcomeOf(offer: Offer, settled: Offer | null, rivals: number): Outcome
     text:
       offer.status === "declined"
         ? "相手は、今回は交換しないことにしました。ほかの「ほしい」を探してみましょう。"
-        : "相手の品が先にほかの人と交換されたか、どちらかの希望や条件が変わりました。",
+        : "相手の品が先にほかの人と交換されたか、どちらかが「ほしい」や公開をやめました。",
   };
 }
 
@@ -400,7 +398,7 @@ function onward({ settled, next, stock }: Context) {
   }
   const further: Record<Stock, { href: string; label: string }> = {
     ready: { href: "/items/swipe", label: "スワイプを続ける" },
-    draft: { href: "/items/mine", label: "次に渡す品の条件を決める" },
+    unpublished: { href: "/items/mine", label: "次に渡す品を公開する" },
     none: { href: "/guide", label: "次に渡す品を登録する" },
   };
   return further[stock];

@@ -1,6 +1,6 @@
 import type { InferOutput } from "valibot";
 import { boolean, literal, object, picklist, variant } from "valibot";
-import { itemId, registerItem, toCriteria, toTags } from "../item/domain.ts";
+import { itemId, registerItem, toTags } from "../item/domain.ts";
 import type { ItemId } from "../item/domain.ts";
 import { digest, err, ok } from "../shared/domain.ts";
 import type { Digest, Result } from "../shared/domain.ts";
@@ -41,15 +41,7 @@ export function uploadedVideo(
 export function reviewDraft(
   current: Capture | null,
   input: Draft,
-): Result<
-  Draft,
-  | "capture_unavailable"
-  | "video_missing"
-  | "video_not_viewed"
-  | "publish_requires_conditions"
-  | "invalid_tags"
-  | "invalid_criteria"
-> {
+): Result<Draft, "capture_unavailable" | "video_missing" | "video_not_viewed" | "invalid_tags"> {
   if (!current) {
     return err("capture_unavailable");
   }
@@ -60,14 +52,7 @@ export function reviewDraft(
     return err("video_not_viewed");
   }
   const tags = toTags(input.videoAnalysis.tags);
-  if (!tags.ok) {
-    return tags;
-  }
-  if (!input.alternatives) {
-    return input.searchable === undefined ? ok(input) : err("publish_requires_conditions");
-  }
-  const wanted = toCriteria(input.alternatives);
-  return wanted.ok ? ok({ ...input, searchable: input.searchable ?? false }) : wanted;
+  return tags.ok ? ok({ ...input, searchable: input.searchable ?? false }) : tags;
 }
 
 export function approvedDraft(

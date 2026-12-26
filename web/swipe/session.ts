@@ -98,18 +98,17 @@ export function useSwipeSession(data: PageData, client: Client) {
         client.decide({ itemId: offerId, targetId: card.id, decision }),
       ).then(
         async (match) => {
-          const remaining = match && !card.wanted;
           dispatch({
             type: "settled",
             id: card.id,
             choice,
             delivered:
-              decision === "like" || remaining
+              decision === "like" || match
                 ? { ...card, proposalId: match?.proposalId ?? null, ended: false }
                 : "none",
           });
           if (decision === "pass") {
-            if (remaining) {
+            if (match) {
               remains(card, match.proposalId);
             }
             return;
@@ -118,9 +117,7 @@ export function useSwipeSession(data: PageData, client: Client) {
           const listed = latest.current.likes.some(({ id }) => id === card.id);
           if (match && listed && stands(latest.current, key, choice)) {
             setMatches((all) => [...all, { card, proposalId: match.proposalId }]);
-            if (!card.wanted) {
-              setMade((all) => new Set(all).add(card.id));
-            }
+            setMade((all) => new Set(all).add(card.id));
           }
         },
         (error: unknown) => {
@@ -166,20 +163,15 @@ export function useSwipeSession(data: PageData, client: Client) {
         client.undo({ itemId: offerId, targetId: card.id, decision }),
       ).then(
         (match) => {
-          const remaining = match && !card.wanted;
           const delivered = decision === "like" ? "none" : "unchanged";
           dispatch({
             type: "settled",
             id: card.id,
             choice,
-            delivered: remaining
-              ? { ...card, proposalId: match.proposalId, ended: false }
-              : delivered,
+            delivered: match ? { ...card, proposalId: match.proposalId, ended: false } : delivered,
           });
           if (match) {
             remains(card, match.proposalId);
-          }
-          if (remaining) {
             setMade((all) => new Set(all).add(card.id));
           }
         },
