@@ -1,16 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { book, rejected, setupMcp } from "../tests/mcp.ts";
-import { services } from "./composition.ts";
 
-const { d1, call, publish, list, register, proposal, vote } = setupMcp();
+const { call, publish, list, register, proposal, vote } = setupMcp();
 
 describe("AIの商品検索と自動提案", () => {
   it("自然文で検索した時、語句が一致した品と検索に依存しない未回答提案を分けて返すこと", async () => {
     await list("a", "本", "時計");
     await list("b", "時計", "本");
     const id = await list("c", "キャンプ用ケトル", "靴");
-    await services(d1.db).findExchanges();
 
     const result = await call("a", "search_items", { query: "キャンプで使えるケトルを探して" });
 
@@ -55,38 +53,45 @@ describe("AIの商品検索と自動提案", () => {
     expect(second).toMatchObject({ items: [{ id: ids[1] }], nextOffset: null });
   });
 
-  it("検索した品を候補に追加した時、タグ条件を維持しながら循環を提案し全員承認後は検索対象から外すこと", async () => {
+  it("自分の品を希望する人の品を候補に追加した時、タグ条件を維持しながらすぐ提案し、承認後は検索対象から外すこと", async () => {
     const itemId = await list("a", "本", "時計");
-    const targetId = await list("b", "バーナー", "靴");
-    await list("c", "靴", "本");
-    await services(d1.db).findExchanges();
+    const targetId = await list("b", "バーナー", "本");
     const before = await call("a", "list_proposals");
 
-    await call("a", "register_interest", { itemId, targetId });
-    await call("a", "register_interest", { itemId, targetId });
-    await services(d1.db).findExchanges();
+    const added = await call("a", "register_interest", { itemId, targetId });
+    const again = await call("a", "register_interest", { itemId, targetId });
     const interests = await call("a", "list_interests");
     const proposals = await call("a", "list_proposals");
     const id = await proposal("a");
     await vote("a", id);
     const afterVote = await call("a", "search_items", { tags: ["バーナー"] });
-    await vote("b", id);
-    const last = await vote("c", id);
+    const last = await vote("b", id);
 
     expect(before).toEqual([]);
+    expect(added).toEqual({ itemId, targetId, proposalId: id });
+    expect(again).toEqual(added);
     expect(interests).toMatchObject([{ itemId, targetId }]);
     expect(proposals).toMatchObject([
-      {
-        size: 3,
-        reason: expect.stringContaining("候補"),
-        decision: null,
-        receive: { id: targetId },
-      },
+      { reason: expect.stringContaining("「ほしい」"), decision: null, receive: { id: targetId } },
     ]);
     expect(afterVote).toMatchObject({ recommendations: [] });
     expect(last).toEqual({ status: "accepted" });
     expect(await call("a", "list_items")).toMatchObject([{ criteria: [["時計"]] }]);
     expect(await call("a", "search_items", { tags: ["バーナー"] })).toMatchObject({ items: [] });
+  });
+
+  it("お互いに相手の品を候補に追加した時だけ、提案が届くこと", async () => {
+    const mine = await list("a", "本", "時計");
+    const theirs = await list("b", "靴", "鞄");
+
+    const first = await call("a", "register_interest", { itemId: mine, targetId: theirs });
+    const waiting = await call("b", "list_proposals");
+    const second = await call("b", "register_interest", { itemId: theirs, targetId: mine });
+
+    expect(first).toMatchObject({ proposalId: null });
+    expect(waiting).toEqual([]);
+    expect(second).toMatchObject({ proposalId: await proposal("a") });
+    expect(await call("a", "list_proposals")).toMatchObject([{ status: "pending" }]);
   });
 
   it.each(["解除", "非公開"])(
@@ -96,7 +101,6 @@ describe("AIの商品検索と自動提案", () => {
       const targetId = await list("b", "靴", "本");
       await list("c", "時計", "本");
       await call("a", "register_interest", { itemId, targetId });
-      await services(d1.db).findExchanges();
       const before = await call("b", "list_proposals");
 
       if (action === "解除") {
@@ -108,7 +112,6 @@ describe("AIの商品検索と自動提案", () => {
           searchable: false,
         });
       }
-      await services(d1.db).findExchanges();
 
       expect(before).toMatchObject([{ status: "pending" }]);
       expect(await call("b", "list_proposals")).toMatchObject([{ status: "cancelled" }]);
@@ -131,7 +134,7 @@ describe("AIの商品検索と自動提案", () => {
     });
     const hidden = await call("a", "register_interest", { itemId, targetId });
 
-    expect([foreign, self, hidden]).toEqual(Array(3).fill(rejected("交換候補に追加できません")));
+    expect([foreign, self, hidden]).toEqual(Array(3).fill(rejected("「ほしい」に入れられません")));
   });
 });
 

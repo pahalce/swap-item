@@ -29,7 +29,7 @@ type Seed = {
   criteria: Array<Array<string>>;
 };
 
-const closesTwoPersonCycleWithBook: Array<Seed> = [
+const seeds: Array<Seed> = [
   {
     id: "5eed1000-0000-4000-8000-0000000000a1",
     owner: dummyOwners.camera,
@@ -38,15 +38,13 @@ const closesTwoPersonCycleWithBook: Array<Seed> = [
     tags: ["カメラ", "フィルムカメラ", "美品"],
     criteria: [["本"]],
   },
-];
-const closesThreePersonCycleWithGame: Array<Seed> = [
   {
     id: "5eed1000-0000-4000-8000-0000000000b1",
     owner: dummyOwners.binoculars,
     photo: "/seed/binoculars.jpg",
     description: "8倍の双眼鏡。バードウォッチング向け",
     tags: ["双眼鏡", "アウトドア"],
-    criteria: [["ケトル"]],
+    criteria: [["ゲーム"]],
   },
   {
     id: "5eed1000-0000-4000-8000-0000000000c1",
@@ -56,8 +54,6 @@ const closesThreePersonCycleWithGame: Array<Seed> = [
     tags: ["ケトル", "アウトドア", "キャンプ"],
     criteria: [["ゲーム"]],
   },
-];
-const closesCycleOnceAddedAsCandidate: Array<Seed> = [
   {
     id: "5eed1000-0000-4000-8000-0000000000d1",
     owner: dummyOwners.guitar,
@@ -74,11 +70,6 @@ const closesCycleOnceAddedAsCandidate: Array<Seed> = [
     tags: ["バーナー", "アウトドア", "キャンプ"],
     criteria: [["ゲーム"]],
   },
-];
-const seeds = [
-  ...closesTwoPersonCycleWithBook,
-  ...closesThreePersonCycleWithGame,
-  ...closesCycleOnceAddedAsCandidate,
 ];
 
 type Statement = { sql: string; params: Array<string> };
@@ -109,11 +100,9 @@ const overwriteItemsAsNewRevisions = seeds.map((seed) => {
     ],
   };
 });
-const restartSearchFromBeginning: Statement = { sql: "DELETE FROM search_progress", params: [] };
 const statements: Array<Statement> = [
   cancelProposalsFromEarlierRuns,
   ...overwriteItemsAsNewRevisions,
-  restartSearchFromBeginning,
 ];
 
 if (target === "--local") {
@@ -129,8 +118,9 @@ if (target === "--local") {
 }
 
 process.stdout.write(`交換相手のダミーの品を${seeds.length}件投入しました（${target.slice(2)}）。
-AIの案内で動画を撮影して次のように登録すると、次の定期探索（15分ごと、ローカルでは pnpm match:local）で提案が届きます。
-- 2人: 「本」のタグの品を登録し、希望条件を「カメラ」にする
-- 3人: 「ゲーム」のタグの品を登録し、希望条件を「双眼鏡」にする
-- 検索: 「ギター」や「お湯を沸かせるもの」を検索し、本やゲームの品の個別候補に追加する
+AIの案内で動画を撮影して次のように登録すると、すぐにマッチします。
+- 「本」のタグの品を登録し、希望条件を「カメラ」にする
+- 「ゲーム」のタグの品を登録し、希望条件を「双眼鏡」にする
+- 「本」や「ゲーム」の品を渡す品に選び、ギターやケトルを右にスワイプするか、検索して「ほしい」に入れる
+登録済みの品で試し直す時は、その品の交換条件を設定し直してください。
 `);

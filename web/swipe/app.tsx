@@ -104,7 +104,7 @@ function SidePanel({ card }: { card: DealtCard }) {
           <dt>
             <kbd>→</kbd>
           </dt>
-          <dd>交換したい</dd>
+          <dd>ほしい</dd>
         </div>
         <div>
           <dt>
@@ -133,7 +133,7 @@ function NoOffer({ drafts }: { drafts: number }) {
           : "ChatGPTやMuseに「出品したい」と伝えて、届いたリンクで動画を撮るだけです。"}
       </p>
       <a data-button="primary" href={drafts ? "/items/mine" : "/guide"}>
-        {drafts ? "自分の商品を見る" : "使い方を見る"}
+        {drafts ? "自分の品を見る" : "使い方を見る"}
       </a>
     </section>
   );
@@ -166,16 +166,20 @@ export function App({
           <a href="/items/swipe" aria-current="page">
             スワイプ
           </a>
-          <a href="/items">一覧</a>
-          <a href="/items/mine">自分の商品</a>
           <a href="/items/proposals">
-            提案
-            {data.unanswered ? (
-              <span data-unanswered aria-label={`返事待ち${data.unanswered}件`}>
-                {data.unanswered}
+            マッチ
+            {session.unanswered ? (
+              <span
+                key={session.unanswered}
+                data-unanswered
+                aria-label={`あなたが決めるマッチ${session.unanswered}件`}
+              >
+                {session.unanswered}
               </span>
             ) : null}
           </a>
+          <a href="/items">さがす</a>
+          <a href="/items/mine">自分の品</a>
         </nav>
         {offer ? (
           <LikesSheet offer={offer} likes={session.likes} onRemove={session.unlike} />
@@ -204,14 +208,15 @@ export function App({
                     {session.entries.length ? "全部見ました" : "いま見られる品はありません"}
                   </h1>
                   <p>
-                    新しく出品された品は、ここに並びます。
-                    {session.likes.length ? (
-                      <>
-                        <br />
-                        候補に入れた{session.likes.length}件で、交換できる組み合わせを探しています。
-                      </>
-                    ) : null}
+                    {session.unanswered
+                      ? `あなたが決めるマッチが${session.unanswered}件あります。`
+                      : "新しく出品された品は、ここに並びます。"}
                   </p>
+                  {session.unanswered ? (
+                    <a data-button="accent" href="/items/proposals">
+                      マッチを見る
+                    </a>
+                  ) : null}
                   {session.hasPassed ? (
                     <Button
                       data-button="quiet"

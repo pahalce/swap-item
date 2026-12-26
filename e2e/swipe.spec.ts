@@ -1,6 +1,6 @@
 import { expect, test } from "./world.ts";
 
-const candidates = (count: number) => ({ name: `交換候補 ${count}件` });
+const candidates = (count: number) => ({ name: `ほしい ${count}件` });
 
 test("品を次々に投げて相手とつながり、思い直した品は戻せること", async ({ page, world, swipe }) => {
   await world.login();
@@ -9,7 +9,7 @@ test("品を次々に投げて相手とつながり、思い直した品は戻�
   await world.item({ title: "ケトル", owner: "b", photo: "/seed/kettle.jpg", wants: "絵" });
   await world.item({ title: "カメラ", owner: "c", photo: "/seed/camera.jpg", wants: "本" });
 
-  await test.step("つながる可能性のある品が最初に出る", async () => {
+  await test.step("自分の品を希望している人の品が最初に出る", async () => {
     await swipe.open();
     await expect(swipe.title()).toHaveText("カメラ");
   });
@@ -25,11 +25,11 @@ test("品を次々に投げて相手とつながり、思い直した品は戻�
     await expect(swipe.title()).toHaveText("カメラ");
   });
 
-  await test.step("右へ投げると候補に入り、相手も希望していると分かる", async () => {
+  await test.step("右へ投げると「ほしい」に入り、マッチしたと分かる", async () => {
     await swipe.throwCard(170);
-    const match = page.getByRole("dialog", { name: "交換できそうです" });
+    const match = page.getByRole("dialog", { name: "マッチしました" });
     await expect(match).toBeVisible();
-    await match.getByRole("button", { name: "続ける" }).click();
+    await match.getByRole("button", { name: "あとで決める" }).click();
     await expect(match).toBeHidden();
     expect(await world.likes()).toEqual(["カメラ"]);
   });
@@ -45,14 +45,27 @@ test("品を次々に投げて相手とつながり、思い直した品は戻�
     await expect.poll(world.passes).toEqual([]);
   });
 
-  await test.step("開き直しても、候補と残りのカードが続きから出る", async () => {
+  await test.step("開き直しても、「ほしい」と残りのカードが続きから出る", async () => {
     await swipe.open();
     await expect(page.getByRole("button", candidates(1))).toBeVisible();
     await expect(swipe.title()).toHaveText("ケトル");
   });
 });
 
-test("詳細を読んでから決め、候補を一覧から外せること", async ({ page, world, swipe }) => {
+test("マッチした時、そのまま交換するか決めに行けること", async ({ page, world, swipe }) => {
+  await world.login();
+  await world.item({ title: "文庫本", tags: ["本"], wants: "絵" });
+  await world.item({ title: "カメラ", owner: "c", photo: "/seed/camera.jpg", wants: "本" });
+  await swipe.open();
+
+  await swipe.throwCard(170);
+  await page.getByRole("link", { name: "交換するか決める" }).click();
+
+  await expect(page.getByRole("heading", { name: "この交換でどうですか？" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /交換する/u })).toBeVisible();
+});
+
+test("詳細を読んでから決め、「ほしい」から外せること", async ({ page, world, swipe }) => {
   await world.login();
   await world.item({ title: "文庫本" });
   await world.item({ title: "ケトル", owner: "b", photo: "/seed/kettle.jpg" });
@@ -66,15 +79,15 @@ test("詳細を読んでから決め、候補を一覧から外せること", as
     await expect(detail).toBeHidden();
   });
 
-  await test.step("ボタンでも候補に入れられる", async () => {
-    await page.getByRole("button", { name: "交換したい" }).click();
+  await test.step("ボタンでも「ほしい」に入れられる", async () => {
+    await page.getByRole("button", { name: "ほしい", exact: true }).click();
     await expect(page.getByRole("heading", { name: "全部見ました" })).toBeVisible();
     await expect.poll(world.likes).toEqual(["ケトル"]);
   });
 
-  await test.step("候補の一覧から外す", async () => {
+  await test.step("「ほしい」の一覧から外す", async () => {
     await page.getByRole("button", candidates(1)).click();
-    await page.getByRole("button", { name: "ケトルを候補から外す" }).click();
+    await page.getByRole("button", { name: "ケトルを「ほしい」から外す" }).click();
     await expect.poll(world.likes).toEqual([]);
   });
 });

@@ -34,7 +34,7 @@ async function add(
 }
 
 describe("商品の閲覧", () => {
-  it("公開状態の異なる商品がある時、みんなの商品には本人を含む公開中の未交換品だけが表示されること", async () => {
+  it("公開状態の異なる商品がある時、みんなの品には本人を含む公開中の未交換品だけが表示されること", async () => {
     const { owner, cookie } = await member();
     await add(owner, "自分の品");
     await add("other", "相手の品<script>");
@@ -50,7 +50,7 @@ describe("商品の閲覧", () => {
     expect(page).not.toContain(owner);
     expect(page).toContain('src="https://example.org/item.jpg"');
   });
-  it("自分の商品を開いた時、本人の全状態の商品と交換条件だけが表示されること", async () => {
+  it("自分の品を開いた時、本人の全状態の商品と交換条件だけが表示されること", async () => {
     const { owner, cookie } = await member();
     await add(owner, "秘密の品", "private", "https://example.org/private.jpg");
     await add(owner, "交換した品", "done");
@@ -62,12 +62,12 @@ describe("商品の閲覧", () => {
     for (const value of [
       'src="https://example.org/private.jpg"',
       "秘密の品",
-      "検索非公開",
+      "非公開",
       "希望の品",
       "交換した品",
       "交換済み",
       "準備中の品",
-      "条件未設定",
+      "交換条件がまだ",
     ]) {
       expect(page).toContain(value);
     }
@@ -169,12 +169,11 @@ describe("動画の投稿と閲覧", () => {
     const other = await member();
     await publish(owner.token, { preference: "洗濯機が気になる" });
 
-    await services(d1.db).findExchanges();
     const report = await (await request("/items/report", owner.cookie)).text();
     const unrelated = await (await request("/items/report", other.cookie)).text();
 
-    expect(report).toContain("条件未設定の品は探索が始まっていません");
-    expect(unrelated).toContain("初回の集計を待っています");
+    expect(report).toContain("交換条件がまだの品は、相手を探せません");
+    expect(unrelated).toContain("品を登録すると");
     expect((await request("/items/report")).status).toBe(401);
   });
   it("既存の非公開写真がある時、本人だけが閲覧できること", async () => {
@@ -202,7 +201,7 @@ describe("動画の投稿と閲覧", () => {
       await d1.db.prepare("SELECT id FROM pending_videos").first(),
     );
     await d1.db.prepare("UPDATE item_captures SET expires_at=0").run();
-    await services(d1.db, d1.photos).findExchanges();
+    await services(d1.db, d1.photos).cleanup();
     expect(response.status).toBe(400);
     expect(await d1.photos.get("videos/" + id)).toBeNull();
   });
@@ -268,7 +267,6 @@ describe("動画の投稿と閲覧", () => {
     const terms = { alternatives: [["本"]], searchable: false };
     await publish(a.token, terms);
     await publish(b.token, terms);
-    await services(d1.db).findExchanges();
     const actions = services(d1.db).agent(a.owner);
     const [offer] = await actions.listProposals();
     const path = offer!.receive.video!;
@@ -297,7 +295,6 @@ describe("動画の投稿と閲覧", () => {
     const terms = { alternatives: [["本"]], searchable: false };
     await publish(a.token, terms);
     await publish(b.token, terms);
-    await services(d1.db).findExchanges();
     const actions = services(d1.db).agent(a.owner);
     const [offer] = await actions.listProposals();
     const { id } = offer!.receive;

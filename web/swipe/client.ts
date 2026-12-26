@@ -10,12 +10,13 @@ const card = object({
   photo: nullable(string()),
   video: nullable(string()),
 });
-const dealt = object({ ...card.entries, participants: nullable(number()), wanted: boolean() });
+const dealt = object({ ...card.entries, wantsYours: boolean(), wanted: boolean() });
+const liked = object({ ...dealt.entries, proposalId: nullable(string()), ended: boolean() });
 const deck = object({
   cards: array(dealt),
   hasMore: boolean(),
   hasPassed: boolean(),
-  likes: array(dealt),
+  likes: array(liked),
 });
 export const pageData = object({
   offers: array(card),
@@ -24,9 +25,10 @@ export const pageData = object({
   offerId: nullable(string()),
   deck: nullable(deck),
 });
-const decided = object({ match: nullable(object({ participants: number() })) });
+const decided = object({ match: nullable(object({ proposalId: string() })) });
 export type Card = InferOutput<typeof card>;
 export type DealtCard = InferOutput<typeof dealt>;
+export type LikedCard = InferOutput<typeof liked>;
 export type Deck = InferOutput<typeof deck>;
 export type PageData = InferOutput<typeof pageData>;
 type Choice = { itemId: string; targetId: string; decision: Decision };
@@ -76,7 +78,8 @@ export const httpClient = {
     return parse(decided, await response.json()).match;
   },
   async undo(choice: Choice) {
-    await request("/items/swipe/undo", choice);
+    const response = await request("/items/swipe/undo", choice);
+    return parse(decided, await response.json()).match;
   },
   async reset() {
     await request("/items/swipe/reset", {});

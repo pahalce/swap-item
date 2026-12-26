@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { book, rejected, setupMcp } from "../tests/mcp.ts";
 import { postVideo } from "../tests/video.ts";
-import { services } from "./composition.ts";
 
 const { d1, call, message, publish, list, proposal, vote } = setupMcp();
 
@@ -12,14 +11,12 @@ afterEach(() => {
 });
 
 describe("品物の削除", () => {
-  it("提案に含まれる品を削除した時、品と関連する提案が全員の一覧から消え再探索でも提案されないこと", async () => {
+  it("提案に含まれる品を削除した時、品と関連する提案が全員の一覧から消えること", async () => {
     const itemId = await list("a", "本", "時計");
     await list("b", "時計", "本");
-    await services(d1.db).findExchanges();
     await vote("b", await proposal("a"));
 
     const result = await call("a", "remove_item", { itemId });
-    await services(d1.db).findExchanges();
 
     expect(result).toEqual({ id: itemId, removed: true });
     expect(await call("a", "list_items")).toEqual([]);
@@ -50,7 +47,6 @@ describe("品物の削除", () => {
   it("交換済みの品を指定した時、削除せず提案の履歴を残すこと", async () => {
     const itemId = await list("a", "本", "時計");
     await list("b", "時計", "本");
-    await services(d1.db).findExchanges();
     const id = await proposal("a");
     await vote("a", id);
     await vote("b", id);
@@ -65,10 +61,10 @@ describe("品物の削除", () => {
 describe("品物の削除の競合", () => {
   it("削除の直前に新しい提案が作られた時、品が残っていて再試行できると案内すること", async () => {
     const itemId = await list("a", "本", "時計");
-    await list("b", "時計", "本");
+    const theirs = await list("b", "時計", "靴");
     const batch = d1.db.batch.bind(d1.db);
     vi.spyOn(d1.db, "batch").mockImplementationOnce(async (statements) => {
-      await services(d1.db).findExchanges();
+      await call("b", "set_conditions", { itemId: theirs, alternatives: [["本"]] });
       return batch(statements);
     });
     vi.spyOn(console, "error").mockImplementationOnce(() => {});
@@ -143,7 +139,6 @@ describe("操作できない理由の案内", () => {
   it("交換済みの品の条件を変更した時、存在しない品とは別の理由を返すこと", async () => {
     const mine = await list("a", "本", "時計");
     await list("b", "時計", "本");
-    await services(d1.db).findExchanges();
     await vote("a", await proposal("a"));
     await vote("b", await proposal("b"));
     const terms = { alternatives: [["靴"]] };

@@ -38,6 +38,7 @@ export const offer = object({
   decision: nullable(decision),
   matched,
   size: number(),
+  approvals: number(),
   give: itemView,
   receive: object({ ...itemView.entries, tags }),
 });

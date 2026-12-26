@@ -11,33 +11,33 @@ function status(item: OwnItem) {
     return html`<span class="status">交換済み</span>`;
   }
   if (item.status === "draft") {
-    return html`<span class="status pending">条件未設定</span>`;
+    return html`<span class="status pending">交換条件がまだ</span>`;
   }
   return item.status === "listed"
-    ? html`<span class="status live">探索対象 · 検索公開中</span>`
-    : html`<span class="status">探索対象 · 検索非公開</span>`;
+    ? html`<span class="status live">相手を探しています · 公開中</span>`
+    : html`<span class="status">相手を探しています · 非公開</span>`;
 }
 
 function card(item: Item | OwnItem) {
   const own = "status" in item ? item : null;
   const wanted = own && own.status !== "draft" ? own.criteria : null;
   return html`<article>
-    ${item.video ? html`<video controls playsinline preload="metadata" src="${item.video}" aria-label="${item.title ?? "商品"}の動画"></video>` : item.photo ? html`<div class="photo"><img src="${item.photo}" alt="${item.tags.join("・")}の写真" loading="lazy" referrerpolicy="no-referrer" width="900" height="600" /></div>` : ""}
+    ${item.video ? html`<video controls playsinline preload="metadata" src="${item.video}" aria-label="${item.title ?? "品"}の動画"></video>` : item.photo ? html`<div class="photo"><img src="${item.photo}" alt="${item.tags.join("・")}の写真" loading="lazy" referrerpolicy="no-referrer" width="900" height="600" /></div>` : ""}
     <div class="info">
       ${own ? status(own) : ""}
       <h2>${item.title ?? item.description ?? item.tags.join("・")}</h2>
       ${item.title && item.description ? html`<p>${item.description}</p>` : ""}
       ${!item.title && !item.photo ? html`<small>画像未登録</small>` : ""}
       <div class="tags">${item.tags.map((tag) => html`<span>${tag}</span>`)}</div>
-      ${own ? html`<div class="condition">${own.preference ? html`<small>希望メモ（自分用）</small>${own.preference}` : ""}<small>探索条件</small>${wanted?.map((group) => group.join(" ＋ ")).join(" または ") ?? "未設定 · AIに希望を伝えて探索を始めましょう"}</div>` : ""}
+      ${own ? html`<div class="condition">${own.preference ? html`<small>希望メモ（自分用）</small>${own.preference}` : ""}<small>ほしいもの</small>${wanted?.map((group) => group.join(" ＋ ")).join(" または ") ?? "まだ決めていません。AIに希望を伝えると、相手を探せます"}</div>` : ""}
     </div>
   </article>`;
 }
 
 export function reportPanel(report: MatchingReport | null) {
   if (!report) {
-    return html`<h2>マッチングレポート</h2>
-      <p>初回の集計を待っています。15分ごとに状況をお知らせします。</p>`;
+    return html`<h2>交換の状況</h2>
+      <p>品を登録すると、交換の状況が表示されます。</p>`;
   }
   const time = new Date(report.checkedAt).toLocaleString("ja-JP", {
     timeZone: "Asia/Tokyo",
@@ -45,15 +45,15 @@ export function reportPanel(report: MatchingReport | null) {
     timeStyle: "short",
   });
   const stats = [
-    ["探索対象", report.searching],
-    ["条件未設定", report.drafts],
-    ["あなたの回答待ち", report.unanswered],
-    ["相手の回答待ち", report.waiting],
+    ["相手を探している品", report.searching],
+    ["交換条件がまだの品", report.drafts],
+    ["あなたが決める", report.unanswered],
+    ["相手の返事待ち", report.waiting],
     ["交換済み", report.exchanged],
   ];
   return html`<div class="report-head">
-      <h2>マッチングレポート</h2>
-      <small>${time}（日本時間）集計 · 15分ごと</small>
+      <h2>交換の状況</h2>
+      <small>${time}（日本時間）時点</small>
     </div>
     <dl>
       ${stats.map(
@@ -65,9 +65,9 @@ export function reportPanel(report: MatchingReport | null) {
       )}
     </dl>
     <p>
-      ${report.unanswered ? html`返事を待っている提案があります。<a href="/items/proposals">提案を見る</a>` : report.waiting ? "あなたは承認済みです。全員が承認すると交換が成立します。" : report.searching ? "回答待ちの提案はありません。次の探索でまた相手を探します。" : "現在、探索対象の品はありません。"}
+      ${report.unanswered ? html`あなたの返事を待っているマッチがあります。<a href="/items/proposals">マッチを見る</a>` : report.waiting ? "あなたは「交換する」と決めました。相手も決めると成立します。" : report.searching ? "返事を待っているマッチはありません。お互いに「ほしい」と思うとマッチします。" : "いま相手を探している品はありません。"}
     </p>
-    ${report.drafts ? html`<p>条件未設定の品は探索が始まっていません。AIに「希望メモをもとに交換条件を相談したい」と伝えてください。</p>` : ""}`;
+    ${report.drafts ? html`<p>交換条件がまだの品は、相手を探せません。AIに「希望メモをもとに交換条件を相談したい」と伝えてください。</p>` : ""}`;
 }
 
 export function watchPage(id: string, unanswered: number) {
@@ -83,10 +83,10 @@ export function watchPage(id: string, unanswered: number) {
 
 export function capturePage(nonce: string) {
   return layout(
-    "商品の撮影",
+    "品の撮影",
     html`<section class="panel media">
         <div id="camera">
-          <h1 id="heading">商品を撮影</h1>
+          <h1 id="heading">品を撮影</h1>
           <p id="hint">全体・型番・傷・動く様子をゆっくり映してください。</p>
           <video playsinline muted autoplay hidden></video>
           <p id="message" role="status">カメラを許可してください。</p>
@@ -201,13 +201,13 @@ export function inventoryPage(
   report: MatchingReport | null,
   unanswered: number,
 ) {
-  const title = "自分の商品";
+  const title = "自分の品";
   return layout(
     title,
     html`<div class="heading">
         <div>
           <h1>${title}</h1>
-          <p>登録商品 ${items.length}件 · 交換は参加者全員の承認で成立します。</p>
+          <p>登録した品 ${items.length}件 · 交換は、2人とも「交換する」と決めると成立します。</p>
         </div>
       </div>
       ${items.length ? html`<section class="report" aria-live="polite">${reportPanel(report)}</section>` : ""}
@@ -233,14 +233,14 @@ export function catalogPage(
   { query, offset, limit }: { query: string; offset: number; limit: number },
   unanswered: number,
 ) {
-  const title = "みんなの商品";
+  const title = "みんなの品";
   const url = (n: number) => "/items?" + new URLSearchParams({ q: query, offset: String(n) });
   return layout(
     title,
     html`<div class="heading">
         <div>
           <h1>${title}</h1>
-          <p>交換できる商品から、気になるものを探しましょう。</p>
+          <p>交換できる品から、気になるものを探しましょう。</p>
         </div>
         <form class="search" action="/items">
           <svg
@@ -265,7 +265,7 @@ export function catalogPage(
         </form>
       </div>
       ${query ? html`<p>「${query}」の検索結果　<a href="/items">検索を解除</a></p>` : ""}
-      ${rows.length ? html`<div class="grid">${rows.slice(0, limit).map(card)}</div>` : html`<p>${query ? "該当する商品がありません。" : "表示できる商品がありません。"}</p>`}
+      ${rows.length ? html`<div class="grid">${rows.slice(0, limit).map(card)}</div>` : html`<p>${query ? "合う品が見つかりませんでした。" : "いま見られる品はありません。"}</p>`}
       <footer>
         <span
           >${offset ? html`<a href="${url(Math.max(0, offset - limit))}">← 前のページ</a>` : ""}</span

@@ -17,7 +17,7 @@ export default defineConfig(({ mode }) => {
       compatibilityDate: "2026-12-08",
       entrypoint,
       observability: logsWithoutTokensInUrls,
-      triggers: [triggers.scheduled({ schedule: "*/15 * * * *" })],
+      triggers: [triggers.scheduled({ schedule: "0 * * * *" })],
       env: {
         DB: bindings.d1(environment.database),
         GOOGLE_CLIENT_ID: bindings.secret(),

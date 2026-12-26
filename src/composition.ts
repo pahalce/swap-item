@@ -5,14 +5,15 @@ import { d1Discovery } from "./adapters/outbound/d1/discovery.ts";
 import { discoveryActions, swipeActions } from "./modules/discovery/application.ts";
 import { createDb, healthy } from "./adapters/outbound/d1/client.ts";
 import { browseItems, d1Items, canViewMedia } from "./adapters/outbound/d1/items.ts";
-import { latestReport, publishReports } from "./adapters/outbound/d1/reports.ts";
+import { currentReport } from "./adapters/outbound/d1/reports.ts";
 import { d1Matching } from "./adapters/outbound/d1/matching.ts";
 import { d1Proposals } from "./adapters/outbound/d1/proposals.ts";
 import { captureActions } from "./modules/capture/application.ts";
 import { itemActions } from "./modules/item/application.ts";
 import { exchangeActions } from "./modules/exchange/application.ts";
 import { proposalId } from "./modules/exchange/domain.ts";
-import { createSearch } from "./modules/matching/application.ts";
+import { createPropose } from "./modules/matching/application.ts";
+import { recommenders } from "./modules/recommendation/domain.ts";
 import { digest, ownerId } from "./modules/shared/domain.ts";
 import type { OwnerId } from "./modules/shared/domain.ts";
 import { accountActions } from "./modules/account/application.ts";
@@ -29,6 +30,8 @@ function generateKey() {
   return crypto.getRandomValues(new Uint8Array(32)).toHex();
 }
 
+const recommend = recommenders.wantedByThem;
+
 const newOwner = () => parse(ownerId, crypto.randomUUID());
 
 export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">) {
@@ -40,6 +43,12 @@ export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">)
     Date.now,
     photos ? (ids) => discardVideos(photos, ids) : undefined,
   );
+  const oauthRecords = d1OauthRecords(db, Date.now);
+  const propose = createPropose(
+    d1Matching(db),
+    async (signature) => parse(proposalId, await hash(signature)),
+    Date.now,
+  );
   return {
     healthy: () => healthy(db),
     account: accountActions(d1Accounts(db), hash, generateKey, newOwner, Date.now),
@@ -47,42 +56,45 @@ export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">)
       return {
         canViewVideo: (id: string) => canViewMedia(db, owner, id, videoPath(id)),
         canViewPhoto: (id: string, photo: string) => canViewMedia(db, owner, id, photo),
-        report: () => latestReport(db, owner),
+        report: () => currentReport(db, owner, Date.now()),
         mine: () => d1Items(db).inventory(owner),
         proposals: exchangeActions(d1Proposals(db), owner),
-        ...swipeActions(d1Discovery(db), owner, () => crypto.randomUUID(), Date.now),
+        ...swipeActions(
+          d1Discovery(db),
+          owner,
+          propose,
+          recommend,
+          () => crypto.randomUUID(),
+          Date.now,
+        ),
         browse: (query: string, offset: number, limit: number) =>
           browseItems(db, query, offset, limit),
       };
     },
     analysisVideo: (token: string) => capture.analysisVideo(token),
     captureUpload: (token: string) => capture.upload(token),
-    oauthRecords: d1OauthRecords(db, Date.now),
+    oauthRecords,
     agent(owner: OwnerId) {
       const items = itemActions(
         d1Items(db),
         owner,
+        propose,
         Date.now,
         photos ? (media) => discardUploadedMedia(photos, media) : undefined,
       );
       return {
-        report: () => latestReport(db, owner),
+        report: () => currentReport(db, owner, Date.now()),
         ...capture.forOwner(owner, (draft, { id, gate }) =>
           items.register(draft, { id, video: videoPath(id), gate }),
         ),
-        ...discoveryActions(d1Discovery(db), owner, () => crypto.randomUUID()),
+        ...discoveryActions(d1Discovery(db), owner, propose, recommend, () => crypto.randomUUID()),
         ...items,
         ...exchangeActions(d1Proposals(db), owner),
       };
     },
-    async findExchanges() {
-      await createSearch(
-        d1Matching(db),
-        async (signature) => parse(proposalId, await hash(signature)),
-        Date.now,
-      )();
-      await publishReports(db, Date.now());
+    async cleanup() {
       await capture.cleanup();
+      await oauthRecords.purge();
     },
   };
 }

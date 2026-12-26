@@ -18,13 +18,13 @@ import {
 import type { ReactNode } from "react";
 import { useState, useSyncExternalStore } from "react";
 import { nameOf } from "./client.ts";
-import type { Card, DealtCard } from "./client.ts";
+import type { Card, DealtCard, LikedCard } from "./client.ts";
 import { Reasons } from "./deck.tsx";
 import { PassIcon, SwapIcon } from "./icons.tsx";
 import { Media, withIosStillFrame } from "./media.tsx";
 import type { Decision } from "./motion.ts";
 import type { Match } from "./session.ts";
-import { linkOf, outlookOf } from "./words.ts";
+import { outlookOf, statusOf } from "./words.ts";
 
 const wide = "(min-width: 960px)";
 function useSheetSide() {
@@ -131,7 +131,7 @@ export function DetailSheet({
             見送る
           </button>
           <button type="button" data-button="accent" onClick={() => onDecide("like")}>
-            交換したい
+            ほしい
           </button>
         </div>
       </DrawerContent>
@@ -145,14 +145,14 @@ export function LikesSheet({
   onRemove,
 }: {
   offer: Card;
-  likes: ReadonlyArray<DealtCard>;
-  onRemove: (card: DealtCard) => void;
+  likes: ReadonlyArray<LikedCard>;
+  onRemove: (card: LikedCard) => void;
 }) {
   const side = useSheetSide();
   return (
     <Drawer side={side}>
-      <DrawerTrigger data-likes aria-label={`交換候補 ${likes.length}件`}>
-        候補
+      <DrawerTrigger data-likes aria-label={`ほしい ${likes.length}件`}>
+        ほしい
         <span key={likes.length} data-count data-some={likes.length > 0 || undefined}>
           {likes.length}
         </span>
@@ -160,7 +160,7 @@ export function LikesSheet({
       <DrawerBackdrop />
       <DrawerContent initialFocus="content">
         <SheetHead>
-          <DrawerTitle>交換候補</DrawerTitle>
+          <DrawerTitle>ほしい品</DrawerTitle>
         </SheetHead>
         <div data-scroll data-drawer-no-drag={side === "right" ? "" : undefined}>
           <p data-for>
@@ -169,16 +169,16 @@ export function LikesSheet({
           <DrawerDescription>
             {likes.length ? (
               <>
-                交換できる組み合わせを15分ごとに探しています。見つかると
-                <a href="/items/proposals">提案</a>に届きます。
+                相手もあなたの品をほしい時に
+                <a href="/items/proposals">マッチ</a>します。
               </>
             ) : (
-              "「交換したい」を選んだ品が、ここに並びます。"
+              "「ほしい」を選んだ品が、ここに並びます。"
             )}
           </DrawerDescription>
           <ul data-list>
             {likes.map((card) => {
-              const link = linkOf(card);
+              const link = statusOf(card);
               return (
                 <li key={card.id}>
                   <span data-thumb>
@@ -186,18 +186,28 @@ export function LikesSheet({
                   </span>
                   <span data-entry>
                     <span data-title>{nameOf(card)}</span>
-                    <small data-linked={link ? "" : undefined}>
-                      {link ?? "つながる相手を探しています"}
+                    <small data-linked={link && (card.proposalId || !card.ended) ? "" : undefined}>
+                      {link ?? "相手の「ほしい」を待っています"}
                     </small>
                   </span>
-                  <button
-                    type="button"
-                    data-button="quiet"
-                    aria-label={`${nameOf(card)}を候補から外す`}
-                    onClick={() => onRemove(card)}
-                  >
-                    外す
-                  </button>
+                  {card.proposalId ? (
+                    <a
+                      data-button="accent"
+                      href={`/items/proposals/${card.proposalId}`}
+                      aria-label={`${nameOf(card)}とのマッチを見る`}
+                    >
+                      見る
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      data-button="quiet"
+                      aria-label={`${nameOf(card)}を「ほしい」から外す`}
+                      onClick={() => onRemove(card)}
+                    >
+                      外す
+                    </button>
+                  )}
                 </li>
               );
             })}
@@ -207,6 +217,11 @@ export function LikesSheet({
     </Drawer>
   );
 }
+
+const travels = (role: "receive" | "give", { proposalId }: Match) => ({
+  viewTransitionName: `${role}-${proposalId}`,
+  viewTransitionClass: "item",
+});
 
 export function MatchDialog({
   match,
@@ -231,7 +246,7 @@ export function MatchDialog({
       <DialogContent initialFocus="content">
         <div data-swap>
           <figure data-side-of="theirs">
-            <span data-tile="theirs">
+            <span data-tile="theirs" style={travels("receive", shown)}>
               <Media item={shown.card} />
             </span>
             <figcaption>
@@ -253,18 +268,17 @@ export function MatchDialog({
           </figure>
         </div>
         <div data-words>
-          <DialogTitle>
-            {shown.participants === 2
-              ? "交換できそうです"
-              : `${shown.participants}人で交換できそうです`}
-          </DialogTitle>
+          <DialogTitle>マッチしました</DialogTitle>
           <DialogDescription>
-            まもなく提案が作られる見込みです。「提案」に届いたら、返事をしてください。
+            お互いに「ほしい」品です。
             <br />
-            全員が承認すると成立します。
+            じっくり見て、交換するか決めましょう。
           </DialogDescription>
         </div>
-        <DialogClose data-button="paper">続ける</DialogClose>
+        <a data-button="paper" href={`/items/proposals/${shown.proposalId}`}>
+          交換するか決める
+        </a>
+        <DialogClose data-button="bare">あとで決める</DialogClose>
       </DialogContent>
     </Dialog>
   );

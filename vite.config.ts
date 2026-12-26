@@ -172,7 +172,11 @@ export default defineConfig({
       build: {
         assetsInlineLimit: neverAsDataUrl,
         rolldownOptions: {
-          input: { swipe: "web/swipe/main.tsx", fonts: "web/fonts.css" },
+          input: {
+            swipe: "web/swipe/main.tsx",
+            match: "web/match/main.ts",
+            fonts: "web/fonts.css",
+          },
           output: fixedNamesWrittenIntoWorkerPages,
         },
       },

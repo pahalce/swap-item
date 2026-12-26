@@ -11,6 +11,7 @@ import {
 } from "./adapters/inbound/catalog.ts";
 import { describeInventory, swipePage } from "./adapters/inbound/swipe.ts";
 import { proposalMissingPage, proposalPage, proposalsPage } from "./adapters/inbound/proposals.ts";
+import { canOffer } from "./modules/item/domain.ts";
 import { respondInput } from "./modules/exchange/domain.ts";
 import { errorMessages } from "./adapters/inbound/messages.ts";
 import { deckInput, swipeInput } from "./modules/discovery/domain.ts";
@@ -201,14 +202,20 @@ app.on("GET", paths, async (c) => {
   }
   const unanswered = await pages.proposals.unanswered();
   if (c.req.path.startsWith("/items/proposals")) {
-    const offers = await pages.proposals.listProposals();
+    protect(c, "", true, true);
+    const [offers, items] = await Promise.all([pages.proposals.listProposals(), pages.mine()]);
+    const stock = items.some(canOffer)
+      ? "ready"
+      : items.some(({ status }) => status === "draft")
+        ? "draft"
+        : "none";
     const id = c.req.param("proposal");
     if (!id) {
-      return c.html(proposalsPage(offers, unanswered));
+      return c.html(proposalsPage(offers, unanswered, stock));
     }
     const offer = offers.find((candidate) => candidate.id === id);
     return offer
-      ? c.html(proposalPage(offer, unanswered))
+      ? c.html(proposalPage(offer, offers, unanswered, stock))
       : c.html(proposalMissingPage(unanswered), 404);
   }
   const videoId = c.req.param("id");
@@ -292,8 +299,6 @@ app.on("POST", ["/mcp", "/api/:operation"], async (c) => {
 
 export default Object.assign(app, {
   async scheduled(_event: ScheduledController, env: Env) {
-    const actions = services(env.DB, env.PHOTOS);
-    await actions.findExchanges();
-    await actions.oauthRecords.purge();
+    await services(env.DB, env.PHOTOS).cleanup();
   },
 });

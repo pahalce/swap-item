@@ -1,31 +1,22 @@
-import { eq } from "drizzle-orm";
+import type { MatchingReport } from "../../../modules/matching/domain.ts";
 import type { OwnerId } from "../../../modules/shared/domain.ts";
 import type { Database } from "./client.ts";
-import { matchingReports } from "./schema.ts";
 
-export async function publishReports(db: Database, now: number) {
-  await db.$client.batch([
-    db.$client.prepare("DELETE FROM matching_reports WHERE owner NOT IN (SELECT owner FROM items)"),
-    db.$client
-      .prepare(`WITH pending AS (
-      SELECT t.owner, sum(t.decision IS NULL) unanswered, sum(t.decision IS NOT NULL) waiting
-      FROM participants t JOIN proposals p ON p.id=t.proposal
-      WHERE p.status='pending' GROUP BY t.owner
-    )
-    INSERT OR REPLACE INTO matching_reports(owner,checked_at,searching,drafts,unanswered,waiting,exchanged)
-    SELECT i.owner, ?, sum(i.exchanged=0 AND i.criteria IS NOT NULL),
-      sum(i.exchanged=0 AND i.criteria IS NULL), coalesce(p.unanswered,0),
-      coalesce(p.waiting,0), sum(i.exchanged)
-    FROM items i LEFT JOIN pending p ON i.owner=p.owner GROUP BY i.owner`)
-      .bind(now),
-  ]);
-}
+const pending = (answered: boolean) => `(SELECT count(*) FROM participants t
+  JOIN proposals p ON p.id=t.proposal WHERE t.owner=items.owner AND p.status='pending'
+  AND t.decision IS ${answered ? "NOT NULL" : "NULL"})`;
 
-export async function latestReport(db: Database, owner: OwnerId) {
-  const row = await db.select().from(matchingReports).where(eq(matchingReports.owner, owner)).get();
-  if (!row) {
-    return null;
-  }
-  const { checkedAt, searching, drafts, unanswered, waiting, exchanged } = row;
-  return { checkedAt, searching, drafts, unanswered, waiting, exchanged };
+export async function currentReport(
+  db: Database,
+  owner: OwnerId,
+  now: number,
+): Promise<MatchingReport | null> {
+  const row = await db.$client
+    .prepare(`SELECT sum(exchanged=0 AND criteria IS NOT NULL) searching,
+      sum(exchanged=0 AND criteria IS NULL) drafts, sum(exchanged) exchanged,
+      ${pending(false)} unanswered, ${pending(true)} waiting
+      FROM items WHERE owner=? GROUP BY owner`)
+    .bind(owner)
+    .first<Omit<MatchingReport, "checkedAt">>();
+  return row && { checkedAt: now, ...row };
 }

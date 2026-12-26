@@ -1,6 +1,6 @@
 # swap-item
 
-MuseやChatGPTに手持ちのモノと交換条件を伝えると、AIエージェントが交換相手を探し、本人が提案を承認できる物々交換サービスを目指しています。Web UIは補助的な利用窓口です。
+MuseやChatGPTに手持ちのモノと交換条件を伝えると、AIエージェントが交換相手を探し、本人が最後に決められる物々交換サービスを目指しています。Web UIは補助的な利用窓口です。
 
 [ユーザーストーリーと優先度](docs/user-stories.md)
 
@@ -18,6 +18,6 @@ AIからは、全員共通の `<ホスト>/mcp` をMCPサーバーとして登�
 - [設計判断とその理由](docs/architecture.md)
 - [worktreeを使った並列開発](docs/worktree-development.md)
 - [データベーステスト](docs/database-testing.md)
-- [スワイプ画面の設計](docs/swipe.md)
+- [スワイプとマッチの画面の設計](docs/swipe.md)
 - [デプロイ](docs/deployment.md)
 - [レビューチェックリスト](docs/review/README.md)
