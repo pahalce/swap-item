@@ -143,7 +143,7 @@ describe("一覧の閲覧セッション", () => {
     expect(response.headers.get("location")).toBe("/items");
     const cookie = response.headers.get("set-cookie");
     expect(cookie).not.toContain(chatgpt);
-    for (const attr of ["HttpOnly", "Secure", "SameSite=Lax", "Path=/items", "Max-Age=1800"]) {
+    for (const attr of ["HttpOnly", "Secure", "SameSite=Lax", "Path=/", "Max-Age=1800"]) {
       expect(cookie).toContain(attr);
     }
   });
@@ -192,7 +192,7 @@ describe("一覧の閲覧セッション", () => {
       // Arrange
       const { cookie } = await member();
       if (reason === "ログアウト") {
-        await request("/items/logout", cookie, "POST");
+        await request("/logout", cookie, "POST");
       }
       if (reason === "鍵の失効") {
         await d1.db.prepare("DELETE FROM invitations").run();

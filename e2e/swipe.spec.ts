@@ -97,7 +97,8 @@ test("途中でログインが切れた時、選択を失わずログインし�
   world,
   swipe,
 }) => {
-  const key = await world.login();
+  await world.login();
+  await world.googleAnswers();
   await world.item({ title: "文庫本" });
   await world.item({ title: "ケトル", owner: "b" });
   await swipe.open();
@@ -106,8 +107,7 @@ test("途中でログインが切れた時、選択を失わずログインし�
 
   await swipe.throwCard(170);
   await page.getByRole("button", { name: "ログイン" }).click();
-  await page.locator("input[name=key]").fill(key);
-  await page.keyboard.press("Enter");
+  await page.getByRole("link", { name: "Googleでログイン" }).click();
 
   await expect(swipe.title()).toHaveText("ケトル");
 });

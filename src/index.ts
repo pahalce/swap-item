@@ -7,11 +7,9 @@ import {
   unavailablePage,
   welcomePage,
 } from "./adapters/inbound/onboarding.ts";
-import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import {
   watchPage,
   capturePage,
-  loginPage,
   catalogPage,
   reportPanel,
   inventoryPage,
@@ -20,7 +18,12 @@ import { describeInventory, swipePage } from "./adapters/inbound/swipe.ts";
 import { errorMessages } from "./adapters/inbound/messages.ts";
 import { deckInput, swipeInput } from "./modules/discovery/domain.ts";
 import { safeParse } from "valibot";
-import { services, sessionSeconds } from "./composition.ts";
+import { services } from "./composition.ts";
+import { loginPage } from "./adapters/inbound/account.ts";
+import { auth } from "./edge/auth.ts";
+import { googleClient } from "./edge/google.ts";
+import { protect, sameOrigin } from "./edge/guard.ts";
+import { keepKeySession, viewer } from "./edge/session.ts";
 import type { Context } from "hono";
 import { Hono } from "hono";
 
@@ -37,24 +40,7 @@ app.get("/health", async (c) => {
   return c.json({ status: "unavailable", database: "error" }, 503);
 });
 
-function sameOrigin(c: Context) {
-  const origin = c.req.header("Origin");
-  return !origin || origin === new URL(c.req.url).origin;
-}
-
-// Invitation pages carry secrets: never cache, index, frame or leak them via Referer.
-// "same-origin" rather than "no-referrer": under no-referrer browsers send `Origin: null`
-// on form POSTs, which sameOrigin() rejects with 403.
-function protect(c: Context, nonce = "", images = false, bundle = false) {
-  c.header("Cache-Control", "no-store");
-  c.header("Referrer-Policy", "same-origin");
-  c.header("X-Robots-Tag", "noindex");
-  const scripts = bundle ? "'self'" : `'${nonce ? "nonce-" + nonce : "none"}'`;
-  c.header(
-    "Content-Security-Policy",
-    `default-src 'none'; ${images ? "img-src 'self' https:; media-src 'self' blob:; connect-src 'self'; font-src 'self';" : ""} style-src ${images ? "'self' " : ""}'unsafe-inline'; script-src ${scripts}; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
-  );
-}
+app.route("/", auth);
 
 app.get("/", (c) => c.redirect("/guide"));
 app.get("/guide", (c) => {
@@ -136,7 +122,11 @@ function loginReturn(c: Context) {
   const item = c.req.path === "/items/swipe" ? c.req.query("item") : undefined;
   return item ? `${c.req.path}?${new URLSearchParams({ item })}` : c.req.path;
 }
-const cookieName = "item_session";
+const usesGoogle = (c: Context<{ Bindings: Env }>) => googleClient(c.env) !== null;
+async function pagesOf(c: Context<{ Bindings: Env }>) {
+  const owner = await viewer(c);
+  return owner && services(c.env.DB).itemPages(owner);
+}
 app.use("/items/*", async (c: Context, next) => {
   protect(c, "", true);
   if (c.req.method === "POST" && !sameOrigin(c)) {
@@ -152,22 +142,14 @@ app.on("POST", paths, async (c) => {
   const secret = value.startsWith(prefix) ? value.slice(prefix.length) : value;
   const token = /^[a-f0-9]{64}$/u.test(secret) ? await services(c.env.DB).login(secret) : null;
   if (!token) {
-    return c.html(loginPage(loginReturn(c), true), 401);
+    return c.html(loginPage(loginReturn(c), { google: usesGoogle(c), notice: "key" }), 401);
   }
-  setCookie(c, cookieName, token, {
-    path: "/items",
-    httpOnly: true,
-    // Item links opened from a chat are cross-site; Strict would ask for the key every time.
-    sameSite: "Lax",
-    secure: c.req.url.startsWith("https:"),
-    maxAge: sessionSeconds,
-  });
+  keepKeySession(c, token);
   return c.redirect(loginReturn(c), 303);
 });
 
 app.get("/items/report", async (c) => {
-  const token = getCookie(c, cookieName);
-  const pages = token && (await services(c.env.DB).itemPages(token));
+  const pages = await pagesOf(c);
   if (!pages) {
     return c.body(null, 401);
   }
@@ -175,8 +157,7 @@ app.get("/items/report", async (c) => {
 });
 
 app.get("/items/videos/:id", async (c) => {
-  const token = getCookie(c, cookieName);
-  const pages = token && (await services(c.env.DB).itemPages(token));
+  const pages = await pagesOf(c);
   const id = c.req.param("id");
   if (!pages || !(await pages.canViewVideo(id))) {
     return c.body(null, 404);
@@ -185,8 +166,7 @@ app.get("/items/videos/:id", async (c) => {
 });
 
 app.get("/items/photos/:id", async (c) => {
-  const token = getCookie(c, cookieName);
-  const pages = token && (await services(c.env.DB).itemPages(token));
+  const pages = await pagesOf(c);
   const key = c.req.param("id");
   if (!pages || !(await pages.canViewPhoto(key, photoPath(key)))) {
     return c.body(null, 404);
@@ -201,22 +181,8 @@ app.get("/items/photos/:id", async (c) => {
   return c.body(photo.body);
 });
 
-app.post("/items/logout", async (c) => {
-  const token = getCookie(c, cookieName);
-  if (token) {
-    await services(c.env.DB).logout(token);
-  }
-  deleteCookie(c, cookieName, { path: "/items" });
-  return c.redirect("/items", 303);
-});
-
-async function swipePages(c: Context<{ Bindings: Env }>) {
-  const token = getCookie(c, cookieName);
-  return token ? services(c.env.DB).itemPages(token) : null;
-}
-
 app.get("/items/swipe/deck", async (c) => {
-  const pages = await swipePages(c);
+  const pages = await pagesOf(c);
   if (!pages) {
     return c.body(null, 401);
   }
@@ -226,7 +192,7 @@ app.get("/items/swipe/deck", async (c) => {
 });
 
 app.on("POST", ["/items/swipe/decisions", "/items/swipe/undo"], async (c) => {
-  const pages = await swipePages(c);
+  const pages = await pagesOf(c);
   if (!pages) {
     return c.body(null, 401);
   }
@@ -248,7 +214,7 @@ app.on("POST", ["/items/swipe/decisions", "/items/swipe/undo"], async (c) => {
 });
 
 app.post("/items/swipe/reset", async (c) => {
-  const pages = await swipePages(c);
+  const pages = await pagesOf(c);
   if (!pages) {
     return c.body(null, 401);
   }
@@ -257,10 +223,9 @@ app.post("/items/swipe/reset", async (c) => {
 });
 
 app.on("GET", paths, async (c) => {
-  const token = getCookie(c, cookieName);
-  const pages = token && (await services(c.env.DB).itemPages(token));
+  const pages = await pagesOf(c);
   if (!pages) {
-    return c.html(loginPage(loginReturn(c)));
+    return c.html(loginPage(loginReturn(c), { google: usesGoogle(c) }));
   }
   const videoId = c.req.param("id");
   if (videoId) {
