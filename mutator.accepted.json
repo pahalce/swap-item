@@ -1,0 +1,30 @@
+{
+  "1hb4c0ogqn6": {
+    "reason": "同じ条件は1つにまとめた後なので、等しくならない",
+    "where": "src/modules/item/domain.ts:92:52 a < b -> a <= b"
+  },
+  "1iyrph21p9z": {
+    "reason": "同じ品が組になることはない",
+    "where": "src/modules/matching/domain.ts:38:13 item.id < other.id -> item.id <= other.id"
+  },
+  "1wkij4evo9e": {
+    "reason": "辞退があった時点で提案が終わり、辞退済みの参加者は渡されない",
+    "where": "src/modules/exchange/domain.ts:69:61 member.decision === \"decline\" -> undefined"
+  },
+  "1ze5j44zyub": {
+    "reason": "交換は2人だけなので、本人以外は1人しかいない",
+    "where": "src/modules/exchange/domain.ts:69:44 some -> every"
+  },
+  "20dv5d1suhn": {
+    "reason": "ASCIIの範囲だけを調べるので、uフラグの有無で結果が変わらない",
+    "where": "src/modules/discovery/domain.ts:115:44 /^[\\u0020-\\u007e]+$/u -> /^[\\u0020-\\u007e]+$/"
+  },
+  "7k7zvijj4u": {
+    "reason": "交換は2人だけなので、本人以外は1人しかいない",
+    "where": "src/modules/exchange/domain.ts:70:28 every -> some"
+  },
+  "bdzciyl43w": {
+    "reason": "辞退があった時点で提案が終わり、辞退済みの参加者は渡されない",
+    "where": "src/modules/exchange/domain.ts:69:61 member.decision === \"decline\" -> false"
+  }
+}

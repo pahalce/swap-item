@@ -9,6 +9,7 @@
     "db:generate": "drizzle-kit generate",
     "lint": "vp lint",
     "test": "vp test",
+    "test:mutation": "mutator --since $(git merge-base origin/main HEAD)",
     "test:stories": "vp test run --config vitest.browser.config.ts",
     "test:e2e": "vp build && playwright test",
     "storybook": "storybook dev -p 6006",
@@ -37,6 +38,7 @@
   "devDependencies": {
     "@cloudflare/oxlint-config": "0.3.0",
     "@cloudflare/vite-plugin": "^2.0.3",
+    "@mizchi/mutator": "0.5.14",
     "@playwright/test": "1.63.0",
     "@storybook/addon-a11y": "11.1.0",
     "@storybook/addon-vitest": "11.1.0",
