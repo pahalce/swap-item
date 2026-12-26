@@ -66,6 +66,12 @@ async function keepingReasonInLogs<T>(loading: Promise<T>) {
   }
 }
 
+function listsEntityTag(ifNoneMatch: string | undefined, entityTag: string) {
+  return Boolean(
+    ifNoneMatch?.split(",").some((listed) => listed.trim().replace(/^W\//u, "") === entityTag),
+  );
+}
+
 export function createApp(screens: Screens) {
   const app = new Hono<{ Bindings: Env }>();
 
@@ -154,21 +160,30 @@ export function createApp(screens: Screens) {
   });
 
   const photoCacheSeconds = 5 * 60;
+  function keepOnViewersDevice(c: Context, entityTag: string) {
+    c.header("ETag", entityTag);
+    c.header("Cache-Control", `private, max-age=${photoCacheSeconds}`);
+    c.header("Vary", "Cookie");
+    c.header("X-Content-Type-Options", "nosniff");
+    c.header("Cross-Origin-Resource-Policy", "same-origin");
+  }
   app.get("/items/photos/:id", async (c) => {
     const pages = await pagesOf(c);
     const id = c.req.param("id");
     if (!pages || !(await pages.viewablePhoto(id))) {
       return c.body(null, 404);
     }
+    const writtenOnceTag = `"${id}"`;
+    if (listsEntityTag(c.req.header("If-None-Match"), writtenOnceTag)) {
+      keepOnViewersDevice(c, writtenOnceTag);
+      return c.body(null, 304);
+    }
     const photo = await c.env.PHOTOS.get(photoKey(id));
     if (!photo) {
       return c.body(null, 404);
     }
-    c.header("Cache-Control", `private, max-age=${photoCacheSeconds}`);
-    c.header("Vary", "Cookie");
+    keepOnViewersDevice(c, writtenOnceTag);
     c.header("Content-Type", photo.httpMetadata?.contentType ?? "application/octet-stream");
-    c.header("X-Content-Type-Options", "nosniff");
-    c.header("Cross-Origin-Resource-Policy", "same-origin");
     return c.body(photo.body);
   });
 
