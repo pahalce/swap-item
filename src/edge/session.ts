@@ -3,12 +3,11 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { services } from "../composition.ts";
 import { loginLifetimeMs, sessionLifetimeMs } from "../modules/account/domain.ts";
 
-// Local development runs on http, where browsers refuse the __Host- prefix.
 const secure = (c: Context) => c.req.url.startsWith("https:");
 const nameOf = (c: Context, name: string) => (secure(c) ? "__Host-" : "") + name;
-// Lax: links from a chat and the way back from Google are cross-site.
+const sentOnLinksFromOtherSites = "Lax";
 const options = (c: Context) =>
-  ({ path: "/", secure: secure(c), httpOnly: true, sameSite: "Lax" }) as const;
+  ({ path: "/", secure: secure(c), httpOnly: true, sameSite: sentOnLinksFromOtherSites }) as const;
 
 function readSession(c: Context) {
   return getCookie(c, nameOf(c, "session"));
@@ -33,19 +32,20 @@ export async function endSession(c: Context<{ Bindings: Env }>) {
   deleteCookie(c, nameOf(c, "session"), options(c));
 }
 
-// The answer from Google must come back to the browser that asked. One cookie per
-// attempt, so signing in from two tabs works.
-const attempt = (c: Context, state: string) => nameOf(c, "login-" + state.slice(0, 16));
+const loginAttemptCookie = (c: Context, state: string) => nameOf(c, "login-" + state.slice(0, 16));
 
 export function keepLogin(c: Context, state: string) {
-  setCookie(c, attempt(c, state), state, { ...options(c), maxAge: loginLifetimeMs / 1000 });
+  setCookie(c, loginAttemptCookie(c, state), state, {
+    ...options(c),
+    maxAge: loginLifetimeMs / 1000,
+  });
 }
 export function takeLogin(c: Context) {
   const state = c.req.query("state");
   if (!state || !/^[a-f0-9]{64}$/u.test(state)) {
     return null;
   }
-  const name = attempt(c, state);
+  const name = loginAttemptCookie(c, state);
   const held = getCookie(c, name) === state;
   deleteCookie(c, name, options(c));
   return held ? state : null;

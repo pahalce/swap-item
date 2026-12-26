@@ -1,7 +1,6 @@
 import { html } from "hono/html";
 import { layout } from "./layout.ts";
 
-// Google's sign-in button: its mark, colors and wording follow their branding guidelines.
 const googleMark = html`<svg viewBox="0 0 48 48" aria-hidden="true">
   <path
     fill="#EA4335"
@@ -28,7 +27,6 @@ const loginNotices = {
 } as const;
 export type LoginNotice = keyof typeof loginNotices;
 
-// What the person was about to open, so the page says why it asks to sign in.
 function purpose(returnTo: string) {
   if (returnTo.startsWith("/items/watch/")) {
     return "交換相手の動画を見る";
@@ -37,12 +35,12 @@ function purpose(returnTo: string) {
     return "スワイプで探す";
   }
   if (returnTo.startsWith("/items/proposals")) {
-    return "交換の提案を見る";
+    return "マッチを見る";
   }
   if (returnTo.startsWith("/items/mine")) {
-    return "自分の商品を見る";
+    return "自分の品を見る";
   }
-  return returnTo.startsWith("/items") ? "みんなの商品を見る" : "ログイン";
+  return returnTo.startsWith("/items") ? "みんなの品を見る" : "ログイン";
 }
 
 export function loginPage(
@@ -131,10 +129,10 @@ export function consentPage({
       </div>
       <h2>${app}ができること</h2>
       <ul class="grants">
-        <li>商品と希望条件の確認・登録・変更・削除</li>
+        <li>品と交換条件の確認・登録・変更・削除</li>
         <li>撮影リンクの発行と、撮影した動画の確認</li>
-        <li>交換相手の検索と、交換候補の登録</li>
-        <li>交換の提案の確認と、あなたの返事の送信（承認すると取り消せません）</li>
+        <li>交換相手の検索と、「ほしい」の登録</li>
+        <li>マッチの確認と、交換するかどうかの返事（取り消せません）</li>
       </ul>
       <p class="note">
         メールアドレスは${app}に伝えません。接続は「アカウント」からいつでも解除できます。

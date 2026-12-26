@@ -4,8 +4,6 @@ import type { Offer } from "../../modules/exchange/domain.ts";
 import { maxActiveItems } from "../../modules/item/domain.ts";
 import type { Item, Tags } from "../../modules/item/domain.ts";
 
-// Everything an agent or its user reads is worded here. The modules return codes
-// and structured facts, so wording can change without touching rules or stored data.
 export const errorMessages = {
   publish_requires_conditions:
     "検索への公開を指定するには交換条件(alternatives)も指定してください。",
@@ -25,16 +23,15 @@ export const errorMessages = {
   stale_confirmation: "確認内容が古いか期限切れです。最新の登録案と本人の同意を確認してください。",
   search_terms_required:
     "検索する語句またはタグを指定してください。条件なしで探す場合はbrowse_itemsを使います。",
-  interest_unavailable: "交換候補に追加できません。双方の品と条件を確認してください。",
+  interest_unavailable: "「ほしい」に入れられません。双方の品と条件を確認してください。",
   target_unavailable: "この品は交換済みか、公開が終わっています。",
-  interest_not_found: "解除できる候補がありません。",
-  proposal_unavailable: "回答できる提案がありません。",
-  already_answered: "この提案には回答済みです。回答は変更できません。",
+  interest_not_found:
+    "「ほしい」から外せる品がありません。すでにどちらかが返事をしたマッチは、返事をするまで残ります。",
+  proposal_unavailable: "返事のできるマッチがありません。",
+  already_answered: "このマッチには返事済みです。返事は変更できません。",
 } as const;
 export type ErrorCode = keyof typeof errorMessages;
 
-// Explain what the service will do with the item, so an agent can tell its user
-// whether registration is complete and which step is missing.
 function nextActions(status: Item["status"]) {
   if (status === "draft") {
     return [
@@ -83,12 +80,11 @@ export function conditionWarnings(unmatched: ReadonlyArray<Tags>) {
   };
 }
 
-// The same reason, said to the person on the web rather than to their agent.
 export function matchedBecause({ matched }: Offer) {
   return matched.kind === "criteria"
     ? `あなたの希望「${matched.tags.join("・")}」に合っています。`
     : matched.kind === "interest"
-      ? "あなたが交換候補に入れた品です。"
+      ? "あなたが「ほしい」に入れた品です。"
       : matched.text;
 }
 
@@ -99,14 +95,14 @@ function describeOffer({ matched, ...offer }: Offer) {
       matched.kind === "criteria"
         ? `希望条件「${matched.tags.join("・")}」を受け取る品がすべて満たしています。`
         : matched.kind === "interest"
-          ? "商品検索でこの品を交換候補に追加しています。"
+          ? "本人がこの品を「ほしい」に入れています。"
           : matched.text,
   };
 }
 
 export function searchHint(empty: ReturnType<typeof emptySearch>) {
   if (empty.cause === "no_listings") {
-    return "現在、他の利用者の公開中の品はありません。時間をおいて再検索するか、本人の品を登録して自動探索を待ってください。";
+    return "現在、他の利用者の公開中の品はありません。時間をおいて再検索するか、本人の品を登録して、希望の合う相手が現れるのを待ってください。";
   }
   return [
     "他の利用者の公開中の品はありますが、語句またはタグが一致しませんでした。",
@@ -123,11 +119,10 @@ export function describeCandidates({
   candidates,
   hasMore,
 }: ReturnType<typeof exchangeCandidates>) {
-  // register_interest is refused while the user's own item has no conditions.
   const add =
     item.status === "draft"
-      ? "set_conditionsで本人の品の条件を設定した後、register_interestで交換候補に追加できます。"
-      : "register_interestで交換候補に追加できます。";
+      ? "set_conditionsで本人の品の条件を設定した後、register_interestで「ほしい」に入れられます。"
+      : "register_interestで「ほしい」に入れられます。";
   return {
     item: { ...item, nextActions: nextActions(item.status) },
     candidates: candidates.map((candidate) => ({
@@ -135,12 +130,10 @@ export function describeCandidates({
       match: {
         ...candidate.match,
         reason:
-          (candidate.match.participants === 2
-            ? "相手の希望条件にあなたの品が合います。"
-            : `あなたを含む${candidate.match.participants}人の希望条件がつながります。`) +
+          "相手の希望条件にあなたの品が合います。" +
           (candidate.match.matchesYourConditions
-            ? "この品はあなたの条件にも合うため、自動探索で提案される見込みです。"
-            : "本人が希望すれば" + add),
+            ? "あなたの希望にも合う品です。list_proposalsでマッチの状況を確認してください。"
+            : "本人が希望すれば" + add + "追加するとその場でマッチします。"),
       },
     })),
     hasMore,
@@ -158,13 +151,12 @@ export function draftVisibility(draft: Draft) {
   return draft.searchable
     ? "ログインした利用者に公開"
     : draft.alternatives
-      ? "本人と、この品を受け取る提案の相手"
+      ? "本人と、マッチした相手"
       : "本人だけの下書き";
 }
 
 export function withVideoLinks(origin: string, offers: ReadonlyArray<Offer>) {
   return offers.map(describeOffer).map((described) => {
-    // Where the person can watch the video and answer without the agent.
     const offer = {
       ...described,
       proposalUrl: new URL("/items/proposals/" + described.id, origin).href,

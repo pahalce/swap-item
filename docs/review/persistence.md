@@ -13,14 +13,14 @@ applies_to:
 
 - **確認**: 行をドメインの型にする時は、ドメインのスキーマで `parse` する。ブランド型は `parse` で付ける。
 - **兆候**: クエリ結果をそのまま返している。JSON列を `JSON.parse` した値を検証せずに使っている。型アサーション（`as`）はlintが検査する。
-- **直し方**: `parse(array(schema), rows)` を通す。`d1/items.ts` の `inventory`、`d1/captures.ts` の `find` を参考にする。
+- **直し方**: `parse(array(schema), rows)` を通す。`d1/items.ts` の `inventory`、`d1/captures.ts` の `findUnexpired` を参考にする。
 - **対象外**: 件数や真偽など、アダプター内で完結する値。
 
 ## P2. 判定の前提を、書き込みと同じ文かバッチで確かめている
 
 - **確認**: アプリケーションが読んでから書くまでに状態が変わっても、誤った変更が起きない。複数の変更は1つのバッチで行う。
 - **兆候**: `WHERE` に所有者・未交換・期限などの条件がない `UPDATE` や `DELETE`。関連する変更を別々の `await` で実行している。`changes()` や影響行数を確かめずに成功を返している。
-- **直し方**: 前提を `WHERE` に書き、後続の文は `changes()` で前の文の成否に連動させる。`d1/proposals.ts` の `saveDecision`、`d1/items.ts` の `add` を参考にする。`architecture.md` の「交換成立を保証する仕組み」に挙げた保証を維持する。
+- **直し方**: 前提を `WHERE` に書き、後続の文は `changes()` で前の文の成否に連動させる。`d1/proposals.ts` の `saveDecisionIfVotesUnchanged`、`d1/items.ts` の `add` を参考にする。`architecture.md` の「交換成立を保証する仕組み」に挙げた保証を維持する。
 - **対象外**: 競合しても結果が変わらない書き込み。
 
 ## P3. 規則の数値をアダプターが決めていない
@@ -48,5 +48,5 @@ applies_to:
 
 - **確認**: ダイジェストやIDを複数受け取る関数は、ブランド型か名前付きのオブジェクトで受け取る。
 - **兆候**: `(db, key, digest, now, expiresAt)` のように、同じ型の引数が並んでいる。`.bind(...)` の順序だけが頼りになっている。
-- **直し方**: `d1/access.ts` の `startSession`、`d1/captures.ts` の `grant` のようにオブジェクトで受け取る。
+- **直し方**: `d1/accounts.ts` の `startSession`、`d1/captures.ts` の `replaceAccess` のようにオブジェクトで受け取る。
 - **対象外**: 引数が2つ以下で型が異なる関数。

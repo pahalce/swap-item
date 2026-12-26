@@ -7,10 +7,6 @@ import { connectD1, D1_WORKER } from "./d1-client.ts";
 
 const migrations = readMigrationFiles({ migrationsFolder: "./migrations" }).map(({ sql }) => sql);
 
-/**
- * テストファイルごとにインメモリのD1（Miniflare）を起動し、各テストの前に空のスキーマへ戻す。
- * 永続化しないため、worktreeやテストworkerの間で状態を共有しない。
- */
 export function setupTestD1() {
   let miniflare: Miniflare | undefined;
   let photos: Awaited<ReturnType<Miniflare["getR2Bucket"]>>;

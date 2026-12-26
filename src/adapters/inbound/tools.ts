@@ -8,7 +8,6 @@ import { itemOperations } from "./operations/item.ts";
 import { matchingOperations } from "./operations/matching.ts";
 import { exchangeOperations } from "./operations/exchange.ts";
 
-// Brands exist only in types, so JSON Schema describes the same input without them.
 const jsonSchemaConfig = { ignoreActions: ["brand"] };
 
 const operations = [
@@ -18,7 +17,6 @@ const operations = [
   ...matchingOperations,
   ...exchangeOperations,
 ];
-// The MCP server asks the schema for its JSON Schema, so pass the same options there.
 function standardSchema<T extends GenericSchema>(schema: T) {
   const standard = toStandardJsonSchema(schema)["~standard"];
   const input: typeof standard.jsonSchema.input = (options) =>
@@ -89,7 +87,7 @@ export async function handleMcp(req: Request, actions: Actions) {
     {
       instructions:
         videoInstructions +
-        " 定期報告の希望にはprepare_matching_updatesを使ってクライアントの定期タスクを設定する。提案への回答には必ず本人の明示的な判断を待つ。",
+        " 定期報告の希望にはprepare_matching_updatesを使ってクライアントの定期タスクを設定する。マッチへの返事には必ず本人の明示的な判断を待つ。",
     },
   );
   for (const tool of operations) {

@@ -1,9 +1,6 @@
 import { definePlugin, defineRule } from "vite-plus/lint/plugins";
 import type { ESTree } from "vite-plus/lint/plugins";
 
-// Rules for the review checklist items in docs/review that a linter can decide.
-// vite.config.ts chooses the files each rule applies to.
-
 type Expression = { type: string };
 const calls = (node: Expression | undefined, name: string) =>
   node?.type === "CallExpression" &&
@@ -13,10 +10,8 @@ const calls = (node: Expression | undefined, name: string) =>
   "name" in node.callee &&
   node.callee.name === name;
 
-// Hiragana, katakana and kanji: text a user or their AI reads is written in Japanese.
 const japanese = /[぀-ヿ一-鿿]/u;
 
-// D3: rules are pure functions, so a domain file never waits for anything.
 const noAsyncDomain = defineRule({
   meta: {
     type: "problem",
@@ -33,7 +28,6 @@ const noAsyncDomain = defineRule({
   },
 });
 
-// D4: modules return codes and structured facts; adapters/inbound/messages.ts words them.
 const noUserText = defineRule({
   meta: {
     type: "problem",
@@ -57,7 +51,6 @@ const noUserText = defineRule({
   },
 });
 
-// D5: a field either holds a value or null; two ways to be absent is two shapes.
 const noOptionalNullable = defineRule({
   meta: {
     type: "problem",
@@ -81,7 +74,6 @@ const noOptionalNullable = defineRule({
   },
 });
 
-// A1: a failure is a Result with a code, never an object that happens to have `error`.
 const noErrorObject = defineRule({
   meta: {
     type: "problem",
@@ -97,7 +89,6 @@ const noErrorObject = defineRule({
           context.report({ node, messageId: "probe" });
         }
       },
-      // An object returned as the outcome: a `return` argument or an arrow function's body.
       ObjectExpression(node) {
         const keys = new Set(
           node.properties.map((property) =>
@@ -116,8 +107,6 @@ const noErrorObject = defineRule({
   },
 });
 
-// P1: a branded or domain type is earned by parsing, so only `as const` and
-// `as unknown` (which claim nothing) are allowed.
 const noTypeAssertion = defineRule({
   meta: {
     type: "problem",
@@ -142,7 +131,34 @@ const noTypeAssertion = defineRule({
   },
 });
 
+const commentInTemplate = /<!--|\/\*\s|^\s*\/\/\s/mu;
+
+const noComments = defineRule({
+  meta: {
+    type: "problem",
+    messages: {
+      comment:
+        "Say it in code: a name, a type, a smaller function or a test. If the intent needs a comment, change the design. Rule exceptions belong in vite.config.ts.",
+    },
+  },
+  create(context) {
+    return {
+      Program() {
+        for (const { loc } of context.sourceCode.getAllComments()) {
+          context.report({ loc, messageId: "comment" });
+        }
+      },
+      TemplateElement(node) {
+        if (commentInTemplate.test(node.value.raw)) {
+          context.report({ node, messageId: "comment" });
+        }
+      },
+    };
+  },
+});
+
 export const rules = {
+  "no-comments": noComments,
   "no-async-domain": noAsyncDomain,
   "no-user-text": noUserText,
   "no-optional-nullable": noOptionalNullable,

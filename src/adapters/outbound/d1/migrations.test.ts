@@ -4,6 +4,7 @@ import { storeItem, storeProposal } from "../../../../tests/stored-item.ts";
 
 const d1 = setupTestD1();
 const migrationsBeforeRemovingKeyOwners = 13;
+const migrationsBeforePairs = 14;
 
 async function migrateWithBothKindsOfOwners() {
   const { migrate } = await d1.rewindTo(migrationsBeforeRemovingKeyOwners);
@@ -61,5 +62,36 @@ describe("鍵だけの利用者を消すマイグレーション", () => {
     await migrateWithBothKindsOfOwners();
 
     expect(await column("SELECT id AS value FROM pending_videos")).toEqual(["鍵の人の品"]);
+  });
+});
+
+describe("交換を2人だけにするマイグレーション", () => {
+  it("返事待ちの提案がある時、3人の提案だけを取りやめること", async () => {
+    const { migrate } = await d1.rewindTo(migrationsBeforePairs);
+    const owners = ["a", "b", "c"];
+    for (const id of owners) {
+      await storeItem(d1.db, { id, owner: id, tags: ["本"] });
+    }
+    const cycle = (members: Array<string>) =>
+      storeProposal(d1.db, {
+        members: members.map((owner, i) => ({
+          owner,
+          give: owner,
+          receive: members[(i + 1) % members.length] ?? owner,
+        })),
+      });
+    const pair = await cycle(["a", "b"]);
+    const three = await cycle(owners);
+
+    await migrate();
+
+    const { results } = await d1.db.prepare("SELECT id,status FROM proposals").all();
+    expect(results).toHaveLength(2);
+    expect(results).toEqual(
+      expect.arrayContaining([
+        { id: pair, status: "pending" },
+        { id: three, status: "cancelled" },
+      ]),
+    );
   });
 });

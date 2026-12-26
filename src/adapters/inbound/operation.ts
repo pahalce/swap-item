@@ -38,7 +38,6 @@ export function operation<T extends GenericSchema>(
     async execute(input: unknown, actions: Actions) {
       const parsed = safeParse(config.inputSchema, input);
       if (!parsed.success) {
-        // Name the field and limit so an agent can fix its arguments in one retry.
         const issues = parsed.issues.map(
           (issue) => `${getDotPath(issue) ?? "(入力全体)"}: ${issue.message}`,
         );

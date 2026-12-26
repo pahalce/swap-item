@@ -1,7 +1,5 @@
 name: Checklist review
 
-# 変更したパスに対応するチェックリスト（docs/review）だけで差分をレビューし、PRにコメントする。
-# 手順は .agents/skills/checklist-review/SKILL.md、準備は docs/review/README.md にある。
 on:
   pull_request:
     types: [opened, synchronize, ready_for_review, reopened]
@@ -11,13 +9,11 @@ permissions:
 
 concurrency:
   group: review-${{ github.ref }}
-  # 新しいコミットが来たら、古いコミットのレビューは止める。
   cancel-in-progress: true
 
 jobs:
   review:
     name: Review against checklists
-    # 下書きと、シークレットを渡せないフォークからのPRは対象にしない。
     if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -30,17 +26,14 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
         with:
-          # 比較元との分岐点を求めるために履歴が要る。
           fetch-depth: 0
 
-      # 選択スクリプトはNodeの標準機能だけで動くので、依存はインストールしない。
       - name: Set up Vite+
         uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           node-version-file: .node-version
           run-install: false
 
-      # 対象のチェックリストがない変更（文書だけ、設定だけなど）ではレビューを実行しない。
       - name: Select checklists for the changed paths
         id: select
         env:

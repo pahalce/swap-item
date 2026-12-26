@@ -1,30 +1,36 @@
-import { array, parse } from "valibot";
+import { parse, tuple } from "valibot";
 import { describe, expect, it } from "vite-plus/test";
 import { listing } from "../item/domain.ts";
-import { searchSteps } from "./domain.ts";
+import { pairsOf, signatureOf } from "./domain.ts";
 
-describe("循環交換の人数制限", () => {
-  it.each([
-    { size: 2, count: 1 },
-    { size: 5, count: 1 },
-    { size: 6, count: 0 },
-  ])("$size 人だけで循環する時、提案が $count 件になること", ({ size, count }) => {
-    // Arrange
-    const listings = parse(
-      array(listing),
-      Array.from({ length: size }, (_, i) => ({
-        owner: String(i),
-        id: String(i),
-        revision: 1,
-        tags: [String(i)],
-        criteria: [[String((i + 1) % size)]],
-      })),
-    );
+const [book, ...others] = parse(tuple([listing, listing, listing, listing, listing]), [
+  {
+    id: "b本",
+    owner: "本人",
+    revision: 1,
+    tags: ["本"],
+    criteria: [["カメラ"]],
+    interests: [{ target: "c時計", id: "選択1" }],
+  },
+  { id: "aカメラ", owner: "A", revision: 2, tags: ["カメラ"], criteria: [["本"]] },
+  { id: "c時計", owner: "B", revision: 3, tags: ["時計"], criteria: [["本"]] },
+  { id: "d靴", owner: "C", revision: 1, tags: ["靴"], criteria: [["本"]] },
+  { id: "e自分のカメラ", owner: "本人", revision: 1, tags: ["カメラ"], criteria: [["本"]] },
+]);
+const [, clock] = others;
 
-    // Act
-    const proposals = [...searchSteps(listings, null, () => true)].filter((step) => step.cycle);
+describe("お互いの希望が合う組", () => {
+  it("相手の品がある時、条件か個別の選択で両方が希望している他人の品だけと組になること", () => {
+    const pairs = pairsOf(book, others);
 
-    // Assert
-    expect(proposals).toHaveLength(count);
+    expect(pairs.map((pair) => pair.map(({ give }) => give))).toEqual([
+      ["aカメラ", "b本"],
+      ["b本", "c時計"],
+    ]);
+  });
+  it("どちらの品から探しても、同じ提案として識別されること", () => {
+    const signatures = [pairsOf(book, [clock]), pairsOf(clock, [book])].flat().map(signatureOf);
+
+    expect(signatures).toEqual(["b本.1.選択1_c時計.3", "b本.1.選択1_c時計.3"]);
   });
 });

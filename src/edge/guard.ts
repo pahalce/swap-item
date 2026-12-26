@@ -5,9 +5,8 @@ export function sameOrigin(c: Context) {
   return !origin || origin === new URL(c.req.url).origin;
 }
 
-// These pages are personal: never cache, index, frame or leak them via Referer.
-// "same-origin" rather than "no-referrer": under no-referrer browsers send `Origin: null`
-// on form POSTs, which sameOrigin() rejects with 403.
+const referrerPolicyKeepingOriginOnFormPosts = "same-origin";
+
 export function protect(
   c: Context,
   nonce = "",
@@ -16,7 +15,7 @@ export function protect(
   formAction = " form-action 'self';",
 ) {
   c.header("Cache-Control", "no-store");
-  c.header("Referrer-Policy", "same-origin");
+  c.header("Referrer-Policy", referrerPolicyKeepingOriginOnFormPosts);
   c.header("X-Robots-Tag", "noindex");
   const scripts = bundle ? "'self'" : `'${nonce ? "nonce-" + nonce : "none"}'`;
   c.header(

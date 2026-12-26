@@ -34,12 +34,12 @@ describe("送れなかった理由", () => {
   });
 });
 
-it("選択を送る時、ページを離れても届くように送り、一致した人数を返すこと", async () => {
-  const fetch = serverAnswers(async () => Response.json({ match: { participants: 2 } }));
+it("選択を送る時、ページを離れても届くように送り、できたマッチを返すこと", async () => {
+  const fetch = serverAnswers(async () => Response.json({ match: { proposalId: "マッチ" } }));
 
   const match = await httpClient.decide(choice);
 
-  expect(match).toEqual({ participants: 2 });
+  expect(match).toEqual({ proposalId: "マッチ" });
   expect(fetch).toHaveBeenCalledWith(
     "/items/swipe/decisions",
     expect.objectContaining({ method: "POST", keepalive: true, body: JSON.stringify(choice) }),

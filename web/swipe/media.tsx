@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { nameOf } from "./client.ts";
 import type { Card } from "./client.ts";
 
-// iOS shows nothing of a paused video until it is asked for a moment after the start.
-const firstFrame = (src: string) => src + "#t=0.001";
+export const withIosStillFrame = (src: string) => src + "#t=0.001";
 
-// An emoji can be several characters long.
-const letters = new Intl.Segmenter("ja");
+const graphemes = new Intl.Segmenter("ja");
 const firstLetter = (text: string) =>
-  letters.segment(text)[Symbol.iterator]().next().value?.segment;
+  graphemes.segment(text)[Symbol.iterator]().next().value?.segment;
+
+const keepStillFrame = () => undefined;
 
 export function Media({
   item,
@@ -26,11 +26,12 @@ export function Media({
     if (!el) {
       return;
     }
-    // React does not write the attribute, and iOS only autoplays muted videos.
-    el.muted = true;
+    const allowAutoplayOnIos = () => {
+      el.muted = true;
+    };
+    allowAutoplayOnIos();
     if (playing && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      // Refused in Low Power Mode: the first frame stays, and the details have controls.
-      el.play().catch(() => undefined);
+      el.play().catch(keepStillFrame);
     } else {
       el.pause();
     }
@@ -41,7 +42,7 @@ export function Media({
         onError={() => setBroken(item.video)}
         ref={video}
         data-media
-        src={firstFrame(item.video)}
+        src={withIosStillFrame(item.video)}
         muted
         loop
         playsInline

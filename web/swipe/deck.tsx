@@ -20,8 +20,7 @@ const Parts = createParts(swipeDeck, {
 
 export type DeckItem = { key: string; card: DealtCard; decision: Decision | null };
 
-// Decided cards stay a while: a few may still be in the air during fast swiping.
-const keptBehind = 6;
+const keptWhileFlying = 6;
 const keptAhead = 4;
 
 export function Reasons({ card }: { card: DealtCard }) {
@@ -67,7 +66,7 @@ const CardFace = memo(function CardFace({
       </div>
       <span data-veil aria-hidden="true" />
       <span data-stamp="like" aria-hidden="true">
-        交換したい
+        ほしい
       </span>
       <span data-stamp="pass" aria-hidden="true">
         見送る
@@ -97,7 +96,7 @@ export function SwipeDeck({
   loading: boolean;
   empty: ReactNode;
 }) {
-  const start = Math.max(0, index - keptBehind);
+  const start = Math.max(0, index - keptWhileFlying);
   return (
     <Parts.Root
       entries={entries}
@@ -110,7 +109,7 @@ export function SwipeDeck({
       role="group"
       inert={loading}
       aria-busy={loading}
-      aria-label="交換候補のカード"
+      aria-label="ほしい品を選ぶカード"
     >
       <div data-stage>
         {index >= entries.length ? empty : null}
@@ -124,7 +123,6 @@ export function SwipeDeck({
           </Parts.Card>
         ))}
       </div>
-      {/* The middle is left for the item the user gives (app.tsx). */}
       <div data-dock>
         <Parts.Undo data-size="small" aria-keyshortcuts="Backspace">
           <span data-key>
@@ -148,7 +146,7 @@ export function SwipeDeck({
               <SwapIcon />
             </span>
           </span>
-          交換したい
+          ほしい
         </Parts.Like>
         <Parts.Detail data-size="small" aria-keyshortcuts="ArrowUp">
           <span data-key>

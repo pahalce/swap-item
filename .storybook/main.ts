@@ -5,7 +5,6 @@ export default {
   addons: ["@storybook/addon-vitest", "@storybook/addon-a11y"],
   framework: {
     name: "@storybook/react-vite",
-    // The root config is for the Worker.
     options: { builder: { viteConfigPath: ".storybook/vite.config.ts" } },
   },
   staticDirs: ["../public"],

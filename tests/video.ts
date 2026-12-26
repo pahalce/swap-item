@@ -32,7 +32,6 @@ type TestEnv = {
   DB: D1Database;
   PHOTOS: ReturnType<typeof setupTestD1>["photos"];
 };
-// Node's Request streams lose their known length crossing Miniflare's RPC boundary.
 function testBucket(bucket: TestEnv["PHOTOS"]) {
   return {
     get: bucket.get.bind(bucket),

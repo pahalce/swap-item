@@ -4,7 +4,7 @@ test("初めての人が、ChatGPTからログインと許可を経てつなぎ�
   page,
   world,
 }) => {
-  await world.googleAnswers();
+  await world.skipGoogleScreen();
   const ai = await world.ai("https://chatgpt.com/connector_platform_oauth_redirect");
   await page.goto(ai.authorizeUrl);
   await expect(page.getByRole("heading", { name: "ChatGPTとつなぐ" })).toBeVisible();

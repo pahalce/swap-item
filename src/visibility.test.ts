@@ -3,7 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
 import { origin } from "../tests/google.ts";
 import { setupMembers } from "../tests/members.ts";
-import { runSchedule } from "../tests/schedule.ts";
 import { storeItem, storeProposal } from "../tests/stored-item.ts";
 import { api } from "../tests/video.ts";
 import app from "./index.ts";
@@ -197,10 +196,9 @@ describe("検索と候補の並び", () => {
     );
   });
 
-  it("交換済みの品がある時、定期報告にその件数が出ること", async () => {
+  it("交換済みの品がある時、報告にその件数が出ること", async () => {
     const me = await connected();
     await storeItem(d1.db, { owner: me.owner, tags: ["本"], state: "exchanged" });
-    await runSchedule(env());
 
     const result = await me.call("matching_report");
 

@@ -14,7 +14,7 @@ export function d1Accounts(db: Database): AccountStore {
         db.insert(logins).values(row),
       ]);
     },
-    async finishLogin(state, now) {
+    async consumeLogin(state, now) {
       const row = await db
         .delete(logins)
         .where(and(eq(logins.state, state), gt(logins.expiresAt, now)))
@@ -22,10 +22,10 @@ export function d1Accounts(db: Database): AccountStore {
         .get();
       return parse(nullable(login), row ?? null);
     },
-    async register({ subject, email }, newOwner, now) {
+    async findOrRegister({ subject, email }, ownerIfNew, now) {
       const row = await db
         .insert(accounts)
-        .values({ subject, email, owner: newOwner, createdAt: now })
+        .values({ subject, email, owner: ownerIfNew, createdAt: now })
         .onConflictDoUpdate({ target: accounts.subject, set: { email } })
         .returning({ owner: accounts.owner })
         .get();

@@ -43,27 +43,27 @@ export const 送信の順番: Story = {
 };
 
 export const 戻せなかった: Story = {
-  name: "候補に入れた選択の取り消しを送れなかった時、候補に残ること",
+  name: "「ほしい」の取り消しを送れなかった時、「ほしい」に残ること",
   args: { client: fakeClient({ undo: refuse("offline") }) },
   play: async ({ canvas }) => {
     await throwCard(160);
-    await canvas.findByRole("button", { name: "交換候補 1件" });
+    await canvas.findByRole("button", { name: "ほしい 1件" });
 
     await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
 
     await screen.findByText("通信できませんでした");
-    await expect(canvas.getByRole("button", { name: "交換候補 1件" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "ほしい 1件" })).toBeVisible();
   },
 };
 
 export const 公開が終わっていた: Story = {
-  name: "選んだ品の公開が終わっていた時、理由を伝えて候補から外すこと",
+  name: "選んだ品の公開が終わっていた時、理由を伝えて「ほしい」から外すこと",
   args: { client: fakeClient({ decide: refuse("unavailable") }) },
   play: async ({ canvas }) => {
     await throwCard(160);
 
     await screen.findByText("「フィルムカメラ」は交換済みか、公開が終わっています");
-    await canvas.findByRole("button", { name: "交換候補 0件" });
+    await canvas.findByRole("button", { name: "ほしい 0件" });
   },
 };
 

@@ -5,7 +5,7 @@ import { accountPage, loginPage } from "../adapters/inbound/account.ts";
 import type { LoginNotice } from "../adapters/inbound/account.ts";
 import { services } from "../composition.ts";
 import { returnPath } from "../modules/account/domain.ts";
-import { callbackPath, googleClient, googleIdentity, googleLoginUrl } from "./google.ts";
+import { callbackPath, googleClient, verifiedGoogleIdentity, googleLoginUrl } from "./google.ts";
 import { protect, sameOrigin } from "./guard.ts";
 import { connectedApps, oauthOf } from "./oauth.ts";
 import { endSession, keepLogin, keepSession, takeLogin, viewer } from "./session.ts";
@@ -53,13 +53,12 @@ auth.get(callbackPath, async (c) => {
     return askToLogIn(c, login.returnTo, "cancelled");
   }
   try {
-    const identity = await googleIdentity(googleClient(c.env), new URL(c.req.url), {
+    const identity = await verifiedGoogleIdentity(googleClient(c.env), new URL(c.req.url), {
       ...login,
       state,
     });
     keepSession(c, await accountOf(c).signIn(identity));
   } catch (error) {
-    // Never log the callback URL: it carries the authorization code.
     console.error("Google sign-in failed", error);
     return askToLogIn(c, login.returnTo, "failed", 502);
   }

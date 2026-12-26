@@ -11,6 +11,7 @@ import {
 } from "./adapters/inbound/catalog.ts";
 import { describeInventory, swipePage } from "./adapters/inbound/swipe.ts";
 import { proposalMissingPage, proposalPage, proposalsPage } from "./adapters/inbound/proposals.ts";
+import { canOffer } from "./modules/item/domain.ts";
 import { respondInput } from "./modules/exchange/domain.ts";
 import { errorMessages } from "./adapters/inbound/messages.ts";
 import { deckInput, swipeInput } from "./modules/discovery/domain.ts";
@@ -75,14 +76,12 @@ app.on(["GET", "POST"], "/capture/:token", async (c) => {
     const error = "撮影済みです。チャットに戻って「撮影したよ」と送ってください。";
     return c.req.method === "POST" ? c.json({ error }, 410) : c.text(error, 410);
   }
-  // Hono also routes HEAD here, which link previews use.
   if (c.req.method !== "POST") {
     return c.html(capturePage(nonce));
   }
-  // Finish even if the sender disconnects, so a rejected video is always deleted.
-  const uploaded = uploadVideo(c.env.PHOTOS, c.req.raw, upload.value.attach);
-  c.executionCtx.waitUntil(uploaded);
-  return uploaded;
+  const storedOrDiscarded = uploadVideo(c.env.PHOTOS, c.req.raw, upload.value.attach);
+  c.executionCtx.waitUntil(storedOrDiscarded);
+  return storedOrDiscarded;
 });
 
 const paths = [
@@ -93,8 +92,7 @@ const paths = [
   "/items/proposals",
   "/items/proposals/:proposal",
 ];
-// Logging in again on the swipe page keeps the item being offered.
-function loginReturn(c: Context) {
+function returnPathKeepingOffer(c: Context) {
   const item = c.req.path === "/items/swipe" ? c.req.query("item") : undefined;
   return item ? `${c.req.path}?${new URLSearchParams({ item })}` : c.req.path;
 }
@@ -168,11 +166,8 @@ app.on("POST", ["/items/swipe/decisions", "/items/swipe/undo"], async (c) => {
   if (result.ok) {
     return c.json(result.value);
   }
-  // 404 is about the user's own item, 409 about the other one.
-  return c.json(
-    { error: errorMessages[result.error] },
-    result.error === "item_not_found" ? 404 : 409,
-  );
+  const ownItemMissing = result.error === "item_not_found";
+  return c.json({ error: errorMessages[result.error] }, ownItemMissing ? 404 : 409);
 });
 
 app.post("/items/swipe/reset", async (c) => {
@@ -189,7 +184,6 @@ app.post("/items/proposals/:proposal/answer", async (c) => {
   const page = "/items/proposals/" + encodeURIComponent(proposalId);
   const pages = await pagesOf(c);
   if (!pages) {
-    // The answer is not kept: after logging in, the person sees the proposal and decides again.
     return c.redirect(page, 303);
   }
   const { decision } = await c.req.parseBody();
@@ -197,7 +191,6 @@ app.post("/items/proposals/:proposal/answer", async (c) => {
   if (!input.success) {
     return c.body(null, 400);
   }
-  // Refused when it was answered or closed meanwhile. The page shows what became of it.
   await pages.proposals.respond(input.output);
   return c.redirect(page, 303);
 });
@@ -205,18 +198,24 @@ app.post("/items/proposals/:proposal/answer", async (c) => {
 app.on("GET", paths, async (c) => {
   const pages = await pagesOf(c);
   if (!pages) {
-    return c.html(loginPage(loginReturn(c)));
+    return c.html(loginPage(returnPathKeepingOffer(c)));
   }
   const unanswered = await pages.proposals.unanswered();
   if (c.req.path.startsWith("/items/proposals")) {
-    const offers = await pages.proposals.listProposals();
+    protect(c, "", true, true);
+    const [offers, items] = await Promise.all([pages.proposals.listProposals(), pages.mine()]);
+    const stock = items.some(canOffer)
+      ? "ready"
+      : items.some(({ status }) => status === "draft")
+        ? "draft"
+        : "none";
     const id = c.req.param("proposal");
     if (!id) {
-      return c.html(proposalsPage(offers, unanswered));
+      return c.html(proposalsPage(offers, unanswered, stock));
     }
     const offer = offers.find((candidate) => candidate.id === id);
     return offer
-      ? c.html(proposalPage(offer, unanswered))
+      ? c.html(proposalPage(offer, offers, unanswered, stock))
       : c.html(proposalMissingPage(unanswered), 404);
   }
   const videoId = c.req.param("id");
@@ -247,7 +246,6 @@ app.on("GET", paths, async (c) => {
   return c.html(catalogPage(rows, { query, offset, limit }, unanswered));
 });
 
-// Tell MCP clients and agents why they are refused and how the person can connect them.
 function unauthorized(c: Context<{ Bindings: Env }>, missing: boolean) {
   const guide = new URL("/guide", c.req.url).href;
   const reason = missing ? "まだ接続されていません。" : "接続の期限が切れたか、解除されています。";
@@ -269,8 +267,8 @@ function unauthorized(c: Context<{ Bindings: Env }>, missing: boolean) {
 
 app.get("/openapi.json", (c) => c.json(specification(new URL(c.req.url).origin)));
 app.on(["GET", "DELETE"], "/mcp", (c) => {
-  // Clients may look for the sign-in instructions with a GET.
-  if (!c.req.header("Authorization")) {
+  const looksForSignIn = !c.req.header("Authorization");
+  if (looksForSignIn) {
     return unauthorized(c, true);
   }
   c.header("Allow", "POST");
@@ -292,7 +290,6 @@ app.on("POST", ["/mcp", "/api/:operation"], async (c) => {
     origin: new URL(c.req.url).origin,
   };
   const operation = c.req.param("operation");
-  // Headers set on `c` are not added to a Response built elsewhere.
   const response = await (operation
     ? handleApi(operation, c.req.raw, actions)
     : handleMcp(c.req.raw, actions));
@@ -305,8 +302,6 @@ export default Object.assign(app, {
     _event: ScheduledController,
     env: { DB: D1Database; PHOTOS: Pick<R2Bucket, "delete"> },
   ) {
-    const actions = services(env.DB, env.PHOTOS);
-    await actions.findExchanges();
-    await actions.oauthRecords.purge();
+    await services(env.DB, env.PHOTOS).cleanup();
   },
 });

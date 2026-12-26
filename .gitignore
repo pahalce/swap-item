@@ -1,7 +1,5 @@
-# prod
 dist/
 
-# dev
 .cloudflare/
 .wrangler/
 .vscode/*
@@ -11,21 +9,17 @@ dist/
 .idea/usage.statistics.xml
 .idea/shelf
 
-# deps
 node_modules/
 
-# env
 .env
 .env.production
 .dev.vars
 
-# logs
 logs/
 *.log
 npm-debug.log*
 pnpm-debug.log*
 
-# misc
 .DS_Store
 test-results/
 playwright-report/

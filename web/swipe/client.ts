@@ -10,33 +10,31 @@ const card = object({
   photo: nullable(string()),
   video: nullable(string()),
 });
-// What the card means for the item the user offers.
-const dealt = object({ ...card.entries, participants: nullable(number()), wanted: boolean() });
+const dealt = object({ ...card.entries, wantsYours: boolean(), wanted: boolean() });
+const liked = object({ ...dealt.entries, proposalId: nullable(string()), ended: boolean() });
 const deck = object({
   cards: array(dealt),
   hasMore: boolean(),
   hasPassed: boolean(),
-  likes: array(dealt),
+  likes: array(liked),
 });
 export const pageData = object({
   offers: array(card),
-  // Items that cannot be offered yet because they have no conditions.
   drafts: number(),
-  // Proposals that wait for this person's answer.
   unanswered: number(),
   offerId: nullable(string()),
   deck: nullable(deck),
 });
-const decided = object({ match: nullable(object({ participants: number() })) });
+const decided = object({ match: nullable(object({ proposalId: string() })) });
 export type Card = InferOutput<typeof card>;
 export type DealtCard = InferOutput<typeof dealt>;
+export type LikedCard = InferOutput<typeof liked>;
 export type Deck = InferOutput<typeof deck>;
 export type PageData = InferOutput<typeof pageData>;
 type Choice = { itemId: string; targetId: string; decision: Decision };
 
 export const nameOf = (item: Card) => item.title ?? item.description ?? item.tags.join("・");
 
-// What a failed request means for the person swiping.
 export type Failure = "signed_out" | "no_offer" | "unavailable" | "offline";
 export class RequestError extends Error {
   constructor(readonly failure: Failure) {
@@ -52,7 +50,6 @@ async function request(path: string, body?: object) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-      // A choice made just before leaving the page still arrives.
       keepalive: true,
     }),
   }).catch(() => null);
@@ -81,7 +78,8 @@ export const httpClient = {
     return parse(decided, await response.json()).match;
   },
   async undo(choice: Choice) {
-    await request("/items/swipe/undo", choice);
+    const response = await request("/items/swipe/undo", choice);
+    return parse(decided, await response.json()).match;
   },
   async reset() {
     await request("/items/swipe/reset", {});

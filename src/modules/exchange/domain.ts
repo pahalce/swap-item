@@ -27,8 +27,6 @@ export const respondInput = strictObject({
   proposalId: pipe(string(), regex(/^[a-f0-9]{64}$/), brand("ProposalId")),
   decision,
 });
-// Why the participant would want the item they receive. Proposals created before
-// the matched tags were stored only have the sentence written at that time.
 const matched = variant("kind", [
   object({ kind: literal("criteria"), tags }),
   object({ kind: literal("interest") }),
@@ -40,6 +38,7 @@ export const offer = object({
   decision: nullable(decision),
   matched,
   size: number(),
+  approvals: number(),
   give: itemView,
   receive: object({ ...itemView.entries, tags }),
 });
@@ -49,13 +48,10 @@ export type Participant = InferOutput<typeof participant>;
 
 export type Change = InferOutput<typeof respondInput> & {
   owner: OwnerId;
-  // The number of votes read. Votes are never changed, so it works as a version.
   expectedVotes: number;
   status: "pending" | "accepted" | "declined";
 };
 
-// `participants` are those of a pending proposal: empty once it is closed or unknown.
-// A stranger learns nothing more than that there is nothing to answer.
 export function recordDecision(
   participants: ReadonlyArray<Participant>,
   owner: OwnerId,

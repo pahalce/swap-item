@@ -1,5 +1,13 @@
-import { array, parse } from "valibot";
-import { candidate, card, interest, mine, resultItem } from "../../../modules/discovery/domain.ts";
+import { array, nullable, parse } from "valibot";
+import {
+  candidate,
+  card,
+  interest,
+  liked,
+  mine,
+  resultItem,
+} from "../../../modules/discovery/domain.ts";
+import { proposalId } from "../../../modules/exchange/domain.ts";
 import type { DiscoveryRepository } from "../../../modules/discovery/ports.ts";
 import type { Database } from "./client.ts";
 import { published, status } from "./items.ts";
@@ -21,7 +29,7 @@ const withTags = (row: { tags: string }) => ({ ...row, tags: JSON.parse(row.tags
 export function d1Discovery(db: Database): DiscoveryRepository {
   const client = db.$client;
   return {
-    async browse(owner, { sort, limit, exclude }) {
+    async browseWithOneExtra(owner, { sort, limit, exclude }) {
       const order = sort === "random" ? "random()" : "created_at DESC,id DESC";
       const { results } = await client
         .prepare(`SELECT id,title,description,tags FROM items
@@ -39,8 +47,8 @@ export function d1Discovery(db: Database): DiscoveryRepository {
           .bind(itemId, owner),
         client
           .prepare(`SELECT id,owner,title,description,tags,criteria,search_text IS NOT NULL searchable,${interestsOf("i")} interests
-       FROM items i WHERE exchanged=0 AND criteria IS NOT NULL AND id<>? ORDER BY id`)
-          .bind(itemId),
+       FROM items i WHERE exchanged=0 AND criteria IS NOT NULL AND owner<>? ORDER BY created_at DESC,id DESC`)
+          .bind(owner),
       ]);
       const row = mineRows?.results[0];
       if (!row) {
@@ -51,7 +59,7 @@ export function d1Discovery(db: Database): DiscoveryRepository {
         listings: parse(array(candidate), (others?.results ?? []).map(decode)),
       };
     },
-    async search(owner, { terms, tags, limit, offset }) {
+    async searchWithOneExtra(owner, { terms, tags, limit, offset }) {
       const { results } = await client
         .prepare(`SELECT id,title,description,tags FROM (
        SELECT id,title,description,tags,
@@ -79,15 +87,25 @@ export function d1Discovery(db: Database): DiscoveryRepository {
       const [, removed] = await client.batch([
         client
           .prepare(`UPDATE proposals SET status='cancelled' WHERE status='pending'
-         AND id IN (SELECT proposal FROM participants WHERE owner=? AND give=? AND receive=? AND interest_id IS NOT NULL)`)
+         AND id IN (SELECT proposal FROM participants WHERE owner=? AND give=? AND receive=? AND interest_id IS NOT NULL)
+         AND NOT EXISTS (SELECT 1 FROM participants WHERE proposal=proposals.id AND decision IS NOT NULL)`)
           .bind(owner, itemId, targetId),
         client
-          .prepare(
-            "DELETE FROM interests WHERE give=? AND target=? AND EXISTS (SELECT 1 FROM items WHERE id=? AND owner=?)",
-          )
+          .prepare(`DELETE FROM interests WHERE give=? AND target=?
+         AND EXISTS (SELECT 1 FROM items WHERE id=? AND owner=?)
+         AND NOT EXISTS (SELECT 1 FROM participants m JOIN proposals p ON p.id=m.proposal
+           WHERE m.interest_id=interests.id AND p.status='pending')`)
           .bind(itemId, targetId, itemId, owner),
       ]);
       return removed?.meta.changes === 1;
+    },
+    async openMatch(owner, { itemId, targetId }) {
+      const id = await client
+        .prepare(`SELECT p.id FROM participants m JOIN proposals p ON p.id=m.proposal
+       WHERE m.owner=? AND m.give=? AND m.receive=? AND p.status='pending' LIMIT 1`)
+        .bind(owner, itemId, targetId)
+        .first("id");
+      return parse(nullable(proposalId), id);
     },
     async undecided(owner, itemId) {
       const { results } = await client
@@ -95,20 +113,28 @@ export function d1Discovery(db: Database): DiscoveryRepository {
        WHERE i.owner<>? AND ${published("i")}
        AND NOT EXISTS (SELECT 1 FROM passes WHERE owner=? AND target=i.id)
        AND NOT EXISTS (SELECT 1 FROM interests WHERE give=? AND target=i.id)
+       AND NOT EXISTS (SELECT 1 FROM participants m JOIN proposals p ON p.id=m.proposal
+         WHERE m.give=? AND m.receive=i.id AND p.status='declined')
        ORDER BY i.created_at DESC,i.id DESC`)
-        .bind(owner, owner, itemId)
+        .bind(owner, owner, itemId, itemId)
         .all<{ tags: string }>();
       return parse(array(card), results.map(withTags));
     },
     async liked(owner, itemId) {
       const { results } = await client
-        .prepare(`SELECT ${cardColumns} FROM interests f
+        .prepare(`SELECT ${cardColumns},
+         (SELECT p.id FROM participants m JOIN proposals p ON p.id=m.proposal
+          WHERE m.give=f.give AND m.receive=f.target AND p.status='pending' LIMIT 1) proposalId,
+         EXISTS (SELECT 1 FROM participants m JOIN proposals p ON p.id=m.proposal
+          WHERE m.give=f.give AND m.receive=f.target AND p.status IN ('declined','cancelled')
+          AND coalesce(m.interest_id,f.id)=f.id) ended
+       FROM interests f
        JOIN items g ON g.id=f.give JOIN items i ON i.id=f.target
        WHERE g.id=? AND g.owner=? AND g.exchanged=0 AND ${published("i")}
        ORDER BY f.rowid DESC`)
         .bind(itemId, owner)
         .all<{ tags: string }>();
-      return parse(array(card), results.map(withTags));
+      return parse(array(liked), results.map(withTags));
     },
     async pass(owner, targetId, now) {
       const result = await client
@@ -130,7 +156,7 @@ export function d1Discovery(db: Database): DiscoveryRepository {
     async forgetPasses(owner, targetId) {
       await client
         .prepare("DELETE FROM passes WHERE owner=? AND target=coalesce(?,target)")
-        .bind(owner, targetId)
+        .bind(owner, targetId === "all" ? null : targetId)
         .run();
     },
     async interests(owner) {

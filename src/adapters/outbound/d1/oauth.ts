@@ -5,9 +5,6 @@ type Write = { expirationTtl?: number; expiration?: number; metadata?: unknown }
 type List = { prefix?: string; limit?: number; cursor?: string };
 type Row = { key: string; metadata: string | null };
 
-// The part of a KV namespace the OAuth library uses, kept in D1. KV may serve an old value
-// for a minute, so a disconnected app would keep working and a refresh could read a stale
-// token; D1 answers with the last write.
 export function d1OauthRecords(db: Database, now: () => number) {
   const sql = (text: string, ...params: Array<string | number | null>) =>
     db.$client.prepare(text).bind(...params);

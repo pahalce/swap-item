@@ -10,7 +10,6 @@ function step(number: number, title: string, body: unknown) {
 
 const example = (words: string) => html`<blockquote>${words}</blockquote>`;
 
-// Muse has no reliable place in its settings to enter a server, but sets one up when asked.
 const museRequest = (origin: string) => `カスタムコネクターを作って。
 名前: swap-item
 種類: リモートMCPサーバー（Streamable HTTP）
@@ -70,12 +69,12 @@ ${museRequest(origin)}</textarea>
         </li>
         <li>swap-itemの画面が開いたら、Googleでログインして「許可してつなぐ」を押します。</li>
         <li>
-          ツールの許可を選べる場合は、提案への回答（<code>respond_to_proposal</code>）を「常に許可」にせず、毎回確認する設定にします。
+          ツールの許可を選べる場合は、マッチへの返事（<code>respond_to_proposal</code>）を「常に許可」にせず、毎回確認する設定にします。
         </li>
       </ol>
     </details>
     <p class="note">
-      AIの画面の表示は変わることがあります。両方つないでも、同じGoogleアカウントなら同じ商品と提案を扱えます。接続は「<a
+      AIの画面の表示は変わることがあります。両方つないでも、同じGoogleアカウントなら同じ品とマッチを扱えます。接続は「<a
         href="/account"
         >アカウント</a
       >」からいつでも解除できます。
@@ -89,7 +88,7 @@ export function guidePage(origin: string, nonce: string, viewer: { unanswered: n
         <div>
           <h1>持っている物を、欲しい物に。</h1>
           <p>
-            手持ちの品と「何となら交換したいか」をAIに伝えると、交換できる相手を探します。2人の交換だけでなく、3人以上で品物が一巡する交換も見つけます。
+            手持ちの品と「何となら交換したいか」をAIに伝えると、お互いの希望が合う相手を見つけます。
           </p>
         </div>
       </div>
@@ -99,7 +98,7 @@ export function guidePage(origin: string, nonce: string, viewer: { unanswered: n
           viewer ? "ログイン済みです" : "Googleでログインする",
           viewer
             ? html`<p>
-                <a href="/items">みんなの商品</a>や<a href="/items/swipe">スワイプ</a
+                <a href="/items">みんなの品</a>や<a href="/items/swipe">スワイプ</a
                 >で、交換できる品を見られます。
               </p>`
             : html`<p>初めての方も、Googleアカウントだけで始められます。</p>
@@ -115,9 +114,7 @@ export function guidePage(origin: string, nonce: string, viewer: { unanswered: n
                 届いたリンクを開き、品物を10〜20秒ほど撮影します。全体、メーカーや型番、傷や汚れ、動く様子を順に映してください。
               </li>
               <li>チャットに戻って「撮影したよ」と伝えます。</li>
-              <li>
-                AIが作った商品名や説明、交換の希望、公開範囲を確かめ、同意すると登録されます。
-              </li>
+              <li>AIが作った品名や説明、交換の希望、公開範囲を確かめ、同意すると登録されます。</li>
             </ol>
             <p class="note">
               動画は音声も含めてほかの利用者が見ます。顔・住所・製造番号や私的な会話が入らないようにしてください。
@@ -125,17 +122,17 @@ export function guidePage(origin: string, nonce: string, viewer: { unanswered: n
         )}
         ${step(
           4,
-          "届いた提案に返事をする",
+          "マッチしたら、交換するか決める",
           html`<p>
-            交換相手は15分ごとに探します。スワイプで「交換したい」品を選んでおくと、見つかりやすくなります。見つかると「<a
+            スワイプで「ほしい」を選ぶと、相手もあなたの品をほしい時にマッチします。「ほしい」だけでは交換は決まりません。届いた「<a
               href="/items/proposals"
-              >提案</a
-            >」に届くので、動画で品物の状態を確かめ、承認するか見送るかを決めてください。全員が承認すると成立します。返事は取り消せません。
+              >マッチ</a
+            >」で品物の状態を動画で確かめ、本当に交換するかを決めてください。2人とも「交換する」と決めると成立します。返事は取り消せません。
           </p>`,
         )}
         <section class="step">
           <h2>ほかの話しかけ方</h2>
-          ${example("毎朝9時に交換の状況を確認して、提案がない日も報告して")}
+          ${example("毎朝9時に交換の状況を確認して、マッチがない日も報告して")}
           ${example("希望メモに合いそうな品を見せて。条件は一緒に決めたい")}
           ${example("キャンプでお湯を沸かせるものを探して")}
           ${example("さっき登録した本を削除して")}
@@ -155,7 +152,7 @@ export function guidePage(origin: string, nonce: string, viewer: { unanswered: n
             <div>
               <dt>だれに見えるか知りたい</dt>
               <dd>
-                検索に公開した品は、動画・商品名・説明・タグがログインした人に見えます。非公開の品も、交換の提案で受け取る相手には見えます。メールアドレスはだれにも見えません。
+                検索に公開した品は、動画・品名・説明・タグがログインした人に見えます。非公開の品も、マッチした相手には見えます。メールアドレスはだれにも見えません。
               </dd>
             </div>
             <div>
