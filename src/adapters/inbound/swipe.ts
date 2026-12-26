@@ -32,8 +32,9 @@ export function describeInventory(items: ReadonlyArray<Item>, selected: string |
 export function swipePage(
   { offers, drafts, offer }: ReturnType<typeof describeInventory>,
   deck: Deck | null,
+  unanswered: number,
 ) {
-  const data = JSON.stringify({ offers, drafts, offerId: offer?.id ?? null, deck });
+  const data = JSON.stringify({ offers, drafts, unanswered, offerId: offer?.id ?? null, deck });
   return html`<!doctype html>
     <html lang="ja">
       <head>

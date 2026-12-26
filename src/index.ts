@@ -15,6 +15,8 @@ import {
   inventoryPage,
 } from "./adapters/inbound/catalog.ts";
 import { describeInventory, swipePage } from "./adapters/inbound/swipe.ts";
+import { proposalMissingPage, proposalPage, proposalsPage } from "./adapters/inbound/proposals.ts";
+import { respondInput } from "./modules/exchange/domain.ts";
 import { errorMessages } from "./adapters/inbound/messages.ts";
 import { deckInput, swipeInput } from "./modules/discovery/domain.ts";
 import { safeParse } from "valibot";
@@ -118,7 +120,14 @@ app.on(["GET", "POST"], "/capture/:token", async (c) => {
   return uploaded;
 });
 
-const paths = ["/items", "/items/mine", "/items/swipe", "/items/watch/:id"];
+const paths = [
+  "/items",
+  "/items/mine",
+  "/items/swipe",
+  "/items/watch/:id",
+  "/items/proposals",
+  "/items/proposals/:proposal",
+];
 // Logging in again on the swipe page keeps the item being offered.
 function loginReturn(c: Context) {
   const item = c.req.path === "/items/swipe" ? c.req.query("item") : undefined;
@@ -224,28 +233,58 @@ app.post("/items/swipe/reset", async (c) => {
   return c.body(null, 204);
 });
 
+app.post("/items/proposals/:proposal/answer", async (c) => {
+  const proposalId = c.req.param("proposal");
+  const page = "/items/proposals/" + encodeURIComponent(proposalId);
+  const pages = await pagesOf(c);
+  if (!pages) {
+    // The answer is not kept: after logging in, the person sees the proposal and decides again.
+    return c.redirect(page, 303);
+  }
+  const { decision } = await c.req.parseBody();
+  const input = safeParse(respondInput, { proposalId, decision });
+  if (!input.success) {
+    return c.body(null, 400);
+  }
+  // Refused when it was answered or closed meanwhile. The page shows what became of it.
+  await pages.proposals.respond(input.output);
+  return c.redirect(page, 303);
+});
+
 app.on("GET", paths, async (c) => {
   const pages = await pagesOf(c);
   if (!pages) {
     return c.html(loginPage(loginReturn(c), { google: usesGoogle(c) }));
+  }
+  const unanswered = await pages.proposals.unanswered();
+  if (c.req.path.startsWith("/items/proposals")) {
+    const offers = await pages.proposals.listProposals();
+    const id = c.req.param("proposal");
+    if (!id) {
+      return c.html(proposalsPage(offers, unanswered));
+    }
+    const offer = offers.find((candidate) => candidate.id === id);
+    return offer
+      ? c.html(proposalPage(offer, unanswered))
+      : c.html(proposalMissingPage(unanswered), 404);
   }
   const videoId = c.req.param("id");
   if (videoId) {
     if (!(await pages.canViewVideo(videoId))) {
       return c.text("この動画は閲覧できません。", 404);
     }
-    return c.html(watchPage(videoId));
+    return c.html(watchPage(videoId, unanswered));
   }
   if (c.req.path === "/items/mine") {
     const nonce = crypto.randomUUID();
     protect(c, nonce, true);
-    return c.html(inventoryPage(await pages.mine(), nonce, await pages.report()));
+    return c.html(inventoryPage(await pages.mine(), nonce, await pages.report(), unanswered));
   }
   if (c.req.path === "/items/swipe") {
     protect(c, "", true, true);
     const inventory = describeInventory(await pages.mine(), c.req.query("item"));
     const deck = inventory.offer ? await pages.deck({ itemId: inventory.offer.id }) : null;
-    return c.html(swipePage(inventory, deck?.ok ? deck.value : null));
+    return c.html(swipePage(inventory, deck?.ok ? deck.value : null, unanswered));
   }
   const query = c.req.query("q")?.trim().slice(0, 200) ?? "";
   const offset = Number(c.req.query("offset") ?? 0);
@@ -254,7 +293,7 @@ app.on("GET", paths, async (c) => {
   }
   const limit = 12;
   const rows = await pages.browse(query, offset, limit);
-  return c.html(catalogPage(rows, query, offset, limit));
+  return c.html(catalogPage(rows, { query, offset, limit }, unanswered));
 });
 
 // Tell MCP clients and agents whether the key is missing or wrong, and where to get one.

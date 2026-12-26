@@ -170,9 +170,14 @@ export function LikesSheet({
             渡す品<span data-title>{nameOf(offer)}</span>
           </p>
           <DrawerDescription>
-            {likes.length
-              ? "交換できる組み合わせを15分ごとに探しています。提案は、AIに「交換の提案を見せて」と伝えると確認できます。"
-              : "「交換したい」を選んだ品が、ここに並びます。"}
+            {likes.length ? (
+              <>
+                交換できる組み合わせを15分ごとに探しています。見つかると
+                <a href="/items/proposals">提案</a>に届きます。
+              </>
+            ) : (
+              "「交換したい」を選んだ品が、ここに並びます。"
+            )}
           </DrawerDescription>
           <ul data-list>
             {likes.map((card) => {
@@ -260,7 +265,7 @@ export function MatchDialog({
               : `${shown.participants}人で交換できそうです`}
           </DialogTitle>
           <DialogDescription>
-            まもなく提案が作られる見込みです。AIに「交換の提案を見せて」と伝えて確認してください。
+            まもなく提案が作られる見込みです。「提案」に届いたら、返事をしてください。
             <br />
             全員が承認すると成立します。
           </DialogDescription>

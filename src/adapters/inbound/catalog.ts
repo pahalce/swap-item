@@ -65,18 +65,19 @@ export function reportPanel(report: MatchingReport | null) {
       )}
     </dl>
     <p>
-      ${report.unanswered ? "確認が必要な提案があります。AIに「交換の提案を見せて」と伝えてください。" : report.waiting ? "あなたは承認済みです。全員が承認すると交換が成立します。" : report.searching ? "回答待ちの提案はありません。次の探索でまた相手を探します。" : "現在、探索対象の品はありません。"}
+      ${report.unanswered ? html`返事を待っている提案があります。<a href="/items/proposals">提案を見る</a>` : report.waiting ? "あなたは承認済みです。全員が承認すると交換が成立します。" : report.searching ? "回答待ちの提案はありません。次の探索でまた相手を探します。" : "現在、探索対象の品はありません。"}
     </p>
     ${report.drafts ? html`<p>条件未設定の品は探索が始まっていません。AIに「希望メモをもとに交換条件を相談したい」と伝えてください。</p>` : ""}`;
 }
 
-export function watchPage(id: string) {
+export function watchPage(id: string, unanswered: number) {
   return layout(
     "交換相手の動画",
     html`<section class="panel media">
       <h1>交換相手の動画</h1>
       <video src="${videoPath(id)}" controls playsinline preload="metadata"></video>
     </section>`,
+    { unanswered },
   );
 }
 
@@ -104,7 +105,7 @@ export function capturePage(nonce: string) {
       <script nonce="${nonce}">
         ${raw(cameraScript)};
       </script>`,
-    false,
+    null,
   );
 }
 
@@ -194,7 +195,12 @@ el("send").onclick=async()=>{
 openCamera();
 `;
 
-export function inventoryPage(items: Array<OwnItem>, nonce: string, report: MatchingReport | null) {
+export function inventoryPage(
+  items: Array<OwnItem>,
+  nonce: string,
+  report: MatchingReport | null,
+  unanswered: number,
+) {
   const title = "自分の商品";
   return layout(
     title,
@@ -218,10 +224,15 @@ export function inventoryPage(items: Array<OwnItem>, nonce: string, report: Matc
       <script nonce="${nonce}">
         ${raw(inventoryScript)};
       </script>`,
+    { unanswered },
   );
 }
 
-export function catalogPage(rows: Array<Item>, query: string, offset: number, limit: number) {
+export function catalogPage(
+  rows: Array<Item>,
+  { query, offset, limit }: { query: string; offset: number; limit: number },
+  unanswered: number,
+) {
   const title = "みんなの商品";
   const url = (n: number) => "/items?" + new URLSearchParams({ q: query, offset: String(n) });
   return layout(
@@ -260,6 +271,7 @@ export function catalogPage(rows: Array<Item>, query: string, offset: number, li
           >${offset ? html`<a href="${url(Math.max(0, offset - limit))}">← 前のページ</a>` : ""}</span
         >${rows.length > limit ? html`<a href="${url(offset + limit)}">次のページ →</a>` : ""}
       </footer>`,
+    { unanswered },
   );
 }
 

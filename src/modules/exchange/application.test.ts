@@ -10,6 +10,7 @@ it("回答の保存に失敗して回答数が増えない時、再試行を打�
   const actions = exchangeActions(
     {
       offers: async () => [],
+      unanswered: async () => 0,
       pendingParticipants: async () =>
         parse(array(participant), [
           { owner: "a", decision: null },

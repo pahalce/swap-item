@@ -172,6 +172,14 @@ export function App({
           </a>
           <a href="/items">一覧</a>
           <a href="/items/mine">自分の商品</a>
+          <a href="/items/proposals">
+            提案
+            {data.unanswered ? (
+              <span data-unanswered aria-label={`返事待ち${data.unanswered}件`}>
+                {data.unanswered}
+              </span>
+            ) : null}
+          </a>
         </nav>
         {offer ? (
           <LikesSheet offer={offer} likes={session.likes} onRemove={session.unlike} />

@@ -41,7 +41,7 @@ const meta = {
   component: App,
   beforeEach: () => () => toaster.dismiss(),
   args: {
-    data: { offers: [book, game], drafts: 0, offerId: book.id, deck },
+    data: { offers: [book, game], drafts: 0, unanswered: 0, offerId: book.id, deck },
     client: fakeClient(),
     hint: (): boolean => false,
   },
@@ -426,6 +426,7 @@ export const フォーカスの行き先: Story = {
     data: {
       offers: [book],
       drafts: 0,
+      unanswered: 0,
       offerId: book.id,
       deck: { ...deck, cards: cards.slice(0, 1) },
     },
@@ -490,6 +491,7 @@ export const 見送りがない: Story = {
     data: {
       offers: [book],
       drafts: 0,
+      unanswered: 0,
       offerId: book.id,
       deck: { ...deck, cards: cards.slice(0, 1) },
     },
@@ -510,6 +512,7 @@ export const 長い文字と壊れた画像: Story = {
     data: {
       offers: [card("long", unbroken)],
       drafts: 0,
+      unanswered: 0,
       offerId: "long",
       deck: {
         ...deck,
@@ -590,6 +593,7 @@ export const 続きが届く: Story = {
     data: {
       offers: [book],
       drafts: 0,
+      unanswered: 0,
       offerId: book.id,
       deck: { cards: cards.slice(0, 2), hasMore: true, hasPassed: false, likes: [] },
     },
@@ -610,6 +614,7 @@ export const 全部見た: Story = {
     data: {
       offers: [book],
       drafts: 0,
+      unanswered: 0,
       offerId: book.id,
       deck: { ...deck, cards: cards.slice(0, 1) },
     },
@@ -628,7 +633,7 @@ export const 全部見た: Story = {
 
 export const 渡す品がない: Story = {
   name: "渡せる品がない時、登録の始め方が表示されること",
-  args: { data: { offers: [], drafts: 0, offerId: null, deck: null } },
+  args: { data: { offers: [], drafts: 0, unanswered: 0, offerId: null, deck: null } },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("link", { name: "使い方を見る" })).toBeVisible();
   },

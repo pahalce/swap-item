@@ -77,6 +77,7 @@ export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">)
         canViewPhoto: (id: string, photo: string) => canViewMedia(db, owner, id, photo),
         report: () => latestReport(db, owner),
         mine: () => d1Items(db).inventory(owner),
+        proposals: exchangeActions(d1Proposals(db), owner),
         ...swipeActions(d1Discovery(db), owner, () => crypto.randomUUID(), Date.now),
         browse: (query: string, offset: number, limit: number) =>
           browseItems(db, query, offset, limit),

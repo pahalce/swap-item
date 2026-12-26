@@ -52,8 +52,7 @@ h2{font-size:18px;line-height:1.45;margin:0 0 10px;white-space:pre-line}
 .note{font-size:13px}
 .notice{background:#fdebe6;color:#b02808;border-radius:12px;padding:12px 16px;margin:16px 0}
 .panel .notice{color:#b02808}
-.panel .quiet{border:1px solid #b9bec9;border-radius:12px;padding:10px 20px;font-size:14px}
-.panel .quiet:hover{background:#f6f7f9}
+.quiet{font-size:14px}
 .panel form + p,details + p{margin-top:20px}
 .panel summary{min-height:44px;display:list-item;padding:10px 0}
 .panel h2{margin:32px 0 8px}
@@ -70,6 +69,42 @@ h2{font-size:18px;line-height:1.45;margin:0 0 10px;white-space:pre-line}
 .answers button{min-height:48px}
 .identity{font-size:17px;font-weight:600;color:#14161c}
 :focus-visible{outline:3px solid #14161c;outline-offset:3px}
+nav a{white-space:nowrap}
+.count{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:5px;padding:0 6px;border-radius:10px;background:#c92e0f;color:white;font-size:12px;line-height:1;font-variant-numeric:tabular-nums}
+.me svg{display:none;width:24px;height:24px}
+.narrow{max-width:760px;margin-inline:auto}
+.offers{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.offer{display:flex;align-items:center;gap:16px;background:white;border-radius:24px;padding:14px;text-decoration:none;overflow-wrap:anywhere}
+.offer:hover strong{text-decoration:underline;text-underline-offset:4px}
+.pair{position:relative;flex:none;width:112px;height:84px}
+.thumb{position:absolute;width:78px;height:62px;border-radius:14px;overflow:hidden;background:#e2e5eb;border:2px solid white}
+.thumb:first-child{z-index:1;top:0;left:0}.thumb:last-child{right:0;bottom:0}
+.thumb img,.thumb video{display:block;width:100%;height:100%;object-fit:cover;background:none}
+.words{flex:1;min-width:0;display:grid;gap:3px}
+.words .status{margin:0 0 3px;white-space:nowrap}
+.words strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:16px;line-height:1.45}.words small{color:#5b616e;font-size:13px}
+.next{color:#5b616e;font-size:22px}
+.past{margin-top:28px}.past summary{min-height:44px;padding:10px 0;cursor:pointer}
+.proposal{padding-top:20px}
+.proposal h1{margin:0 0 16px}
+.back{margin:0 0 20px}.back a{display:inline-block;padding:8px 0;text-decoration:none;color:#5b616e}
+.sides{display:grid;grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr);align-items:center;gap:10px}
+.sides article{align-self:stretch;background:white;border-radius:28px;padding:8px;overflow-wrap:anywhere}
+.sides .photo,.sides video{border-radius:21px;overflow:hidden;font-size:13px}
+.sides small,.facts dt{color:#5b616e;font-size:13px}
+.sides h2{margin:0 0 6px}
+.swap{width:40px;height:40px;padding:8px;border-radius:50%;background:#c92e0f;color:white}
+.facts{display:grid;gap:12px;margin:24px 4px}.facts div{min-width:0}
+.facts dd{font:inherit}
+.proposal>.status:not(.pending){background:white}
+.outcome{background:white;border-radius:24px;padding:18px 22px;margin:0 0 20px}.outcome h2{margin:0 0 4px}
+.decide{position:sticky;bottom:0;display:grid;grid-template-columns:2fr 1fr;gap:12px;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:#eceef2}
+.decide button,.confirm button{min-height:52px;font-size:15px}
+.primary.go{background:#c92e0f}.primary.go:hover{background:#b02808}
+.quiet{border:1px solid #b9bec9;border-radius:12px;padding:10px 20px;background:white}.quiet:hover{background:#f6f7f9}
+.confirm{width:min(420px,calc(100vw - 32px));border:0;border-radius:28px;padding:26px 24px 22px;color:inherit;background:white;overflow-wrap:anywhere}
+.confirm::backdrop{background:rgb(20 22 28 / 45%)}
+.confirm form{margin-top:20px}
 [role=alert]{color:#b02808}
 .grid article{background:white;border-radius:28px;overflow:hidden;overflow-wrap:anywhere;padding:8px}.grid .photo,.grid video{border-radius:21px;overflow:hidden}
 .media{max-width:620px;margin:32px auto}
@@ -89,15 +124,21 @@ dl div{flex:1;min-width:108px}dt{font-size:13px}dd{margin:0;font-size:26px;font-
 .terms p{font-weight:400}
 .info p{margin-bottom:12px;white-space:pre-line}
 @media(max-width:960px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bar{gap:28px}.heading{flex-wrap:wrap}}
-@media(max-width:730px){.bar,main{padding-inline:18px}.bar{flex-wrap:wrap;gap:0;min-height:56px;padding-inline:20px}.bar.in .brand,.bar.in .guide{display:none}.bar:not(.in){padding-top:12px}nav{gap:20px}nav a{font-size:14px}.end{gap:14px}.heading{margin:26px 0 20px}h1{font-size:25px}.search{width:100%}.search input{flex:1;font-size:16px}.panel{padding:22px;margin:28px auto}}
+@media(max-width:730px){.bar,main{padding-inline:18px}.bar{flex-wrap:wrap;gap:0;min-height:56px;padding-inline:20px}.bar.in .brand,.bar.in .guide{display:none}.bar:not(.in){padding-top:12px}nav{gap:16px}nav a{font-size:14px;padding:12px 0}.me svg{display:block}.me span{display:none}.end a.me{padding:10px 0}.sides{grid-template-columns:minmax(0,1fr)}.swap{justify-self:center;rotate:90deg}.proposal{padding-top:4px}.heading{margin:26px 0 20px}h1{font-size:25px}.search{width:100%}.search input{flex:1;font-size:16px}.panel{padding:22px;margin:28px auto}}
+@media(max-width:350px){nav{gap:10px}.offer{gap:12px;padding:12px}.pair{width:88px;height:70px}.thumb{width:62px;height:50px}}
 @media(max-width:560px){.grid{grid-template-columns:1fr;gap:16px}}
 `;
 
 const fonts = import.meta.env.DEV ? "/web/fonts.css?direct" : "/app/fonts.css";
 
-export function layout(title: string, body: unknown, loggedIn = true) {
-  const link = (path: string, label: string, page = label) =>
-    html`<a href="${path}" ${title === page ? html`aria-current="page"` : ""}>${label}</a>`;
+type Viewer = { unanswered: number };
+
+// `viewer` is null on pages for people who are not logged in.
+export function layout(title: string, body: unknown, viewer: Viewer | null) {
+  const link = (path: string, label: string, page = label, count = 0) =>
+    html`<a href="${path}" ${title === page ? html`aria-current="page"` : ""}
+      >${label}${count ? html`<span class="count" aria-label="返事待ち${count}件">${count}</span>` : ""}</a
+    >`;
   return html`<!doctype html>
     <html lang="ja">
       <head>
@@ -109,7 +150,7 @@ export function layout(title: string, body: unknown, loggedIn = true) {
       </head>
       <body>
         <header>
-          <div class="bar${loggedIn ? " in" : ""}">
+          <div class="bar${viewer ? " in" : ""}">
             <a class="brand" href="/items"
               ><svg
                 viewBox="0 0 24 24"
@@ -124,11 +165,31 @@ export function layout(title: string, body: unknown, loggedIn = true) {
               >swap-item</a
             >
             <nav>
-              ${link("/items/swipe", "スワイプ")}${link("/items", "一覧", "みんなの商品")}${link("/items/mine", "自分の商品")}
+              ${link("/items/swipe", "スワイプ")}${link("/items", "一覧", "みんなの商品")}${link("/items/mine", "自分の商品")}${link("/items/proposals", "提案", "交換の提案", viewer?.unanswered)}
             </nav>
             <div class="end">
               <a class="guide" href="/guide">使い方</a>
-              ${loggedIn ? link("/account", "アカウント") : ""}
+              ${
+                viewer
+                  ? html`<a
+                      class="me"
+                      href="/account"
+                      aria-label="アカウント"
+                      ${title === "アカウント" ? html`aria-current="page"` : ""}
+                      ><svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        aria-hidden="true"
+                      >
+                        <circle cx="12" cy="8" r="4" />
+                        <path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" /></svg
+                      ><span>アカウント</span></a
+                    >`
+                  : ""
+              }
             </div>
           </div>
         </header>
