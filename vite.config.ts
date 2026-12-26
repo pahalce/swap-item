@@ -158,6 +158,12 @@ export default defineConfig({
       },
     ],
   },
+  run: {
+    tasks: {
+      "test:cached": "vp test",
+      "knip:cached": "knip",
+    },
+  },
   plugins: lazyPlugins(() => (testsRunInNode ? [] : [cloudflarePlugin()])) ?? [],
   test: {
     include: ["{src,web,lint,scripts}/**/*.test.ts"],
