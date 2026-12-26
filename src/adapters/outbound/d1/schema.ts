@@ -15,8 +15,6 @@ export const items = sqliteTable(
     photo: text(),
     video: text(),
     tags: text({ mode: "json" }).$type<Tags>().notNull(),
-    criteria: text({ mode: "json" }),
-    revision: integer().notNull().default(0),
     exchanged: integer({ mode: "boolean" }).notNull().default(false),
     createdAt: integer("created_at").notNull().default(0),
   },
@@ -42,8 +40,6 @@ export const participants = sqliteTable(
     receive: text()
       .notNull()
       .references(() => items.id),
-    reason: text().notNull().default(""),
-    matchedTags: text("matched_tags", { mode: "json" }),
     interestId: text("interest_id"),
     decision: text({ enum: decision.options }),
   },
