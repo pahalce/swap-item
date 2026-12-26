@@ -1,4 +1,6 @@
 import { html, raw } from "hono/html";
+import { buttonStyle } from "../../../web/ui/button.ts";
+import { titleTop } from "../../../web/ui/frame-style.ts";
 import { layout } from "./layout.ts";
 
 function step(number: number, title: string, body: unknown) {
@@ -31,7 +33,7 @@ function connection(origin: string) {
       />
       <button
         type="button"
-        class="primary"
+        class="${buttonStyle("ink")}"
         data-copy="mcp-url"
         aria-label="MCPサーバーのURLをコピー"
       >
@@ -63,7 +65,7 @@ function connection(origin: string) {
       <ol>
         <li>
           次の文面をコピーして、Museのチャットに送ります。
-          <div class="copy message">
+          <div class="copy">
             <textarea
               id="muse-request"
               aria-label="Museに送る文面"
@@ -74,7 +76,7 @@ function connection(origin: string) {
 ${museRequest(origin)}</textarea>
             <button
               type="button"
-              class="primary"
+              class="${buttonStyle("ink")}"
               data-copy="muse-request"
               aria-label="Museに送る文面をコピー"
             >
@@ -100,7 +102,7 @@ ${museRequest(origin)}</textarea>
 export function guidePage(origin: string, nonce: string, viewer: { unanswered: number } | null) {
   return layout(
     "使い方",
-    html`<div class="heading narrow">
+    html`<div class="heading narrow ${titleTop}">
         <div>
           <h1>持っている物を、欲しい物に。</h1>
           <p>
@@ -118,7 +120,7 @@ export function guidePage(origin: string, nonce: string, viewer: { unanswered: n
                 >で、交換できる品を見られます。
               </p>`
             : html`<p>初めての方も、Googleアカウントだけで始められます。</p>
-                <a class="primary link" href="/login">ログインして始める</a>`,
+                <a class="mt-12 ${buttonStyle("ink")}" href="/login">ログインして始める</a>`,
         )}
         ${step(2, "ChatGPTかMuseをつなぐ", connection(origin))}
         ${step(

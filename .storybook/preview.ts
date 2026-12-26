@@ -1,3 +1,4 @@
+import "../web/styles-with-fonts.ts";
 import type { Preview } from "@storybook/react-vite";
 import { configure } from "storybook/test";
 

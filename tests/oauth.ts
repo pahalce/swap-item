@@ -1,5 +1,5 @@
 import { object, parse, string } from "valibot";
-import app from "../src/index.ts";
+import app from "./app.ts";
 import { cookies, origin } from "./google.ts";
 
 export const chatgpt = "https://chatgpt.com/connector_platform_oauth_redirect";

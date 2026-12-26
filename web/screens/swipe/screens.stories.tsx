@@ -1,0 +1,480 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { SwipeScreen } from "./screen.tsx";
+import type { DealtCard } from "../../contract.ts";
+import { toaster } from "../../ui/toast.tsx";
+import {
+  book,
+  card,
+  cards,
+  deck,
+  expectTop,
+  fakeClient,
+  game,
+  throwCard,
+  topCard,
+  waitOutDoubleTap,
+} from "./story-kit.ts";
+
+const meta = {
+  title: "スワイプ/表示と案内",
+  component: SwipeScreen,
+  beforeEach: () => () => toaster.dismiss(),
+  args: {
+    data: { offers: [book, game], unpublished: 0, unanswered: 0, offerId: book.id, deck },
+    client: fakeClient(),
+    hint: (): boolean => false,
+  },
+} satisfies Meta<typeof SwipeScreen>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const 最初の画面: Story = {
+  name: "開いた時、先頭のカードと渡す品が表示されること",
+  play: async ({ canvas }) => {
+    await expectTop("フィルムカメラ");
+    await expect(canvas.getByRole("combobox")).toHaveAccessibleName("渡す品 小説の文庫本セット");
+    await expect(canvas.getByRole("button", { name: "戻す" })).toBeDisabled();
+  },
+};
+
+export const 詳細: Story = {
+  name: "カードをタップした時、詳細が開くこと",
+  play: async () => {
+    await userEvent.click(topCard());
+
+    const sheet = await screen.findByRole("dialog", { name: "フィルムカメラ" });
+    await expect(sheet).toHaveTextContent("動作を確認しました");
+  },
+};
+
+export const 直接の相手: Story = {
+  name: "相手も自分の品をほしい時、2つの品が入れ替わる画面が出て、交換するか決めに行くか、あとで決めるか選べること",
+  args: { client: fakeClient({ decide: fn(async () => ({ proposalId: "p1" })) }) },
+  play: async () => {
+    await throwCard(160);
+
+    const dialog = await screen.findByRole("dialog", { name: "マッチしました" });
+    await expect(dialog).toHaveTextContent("交換するか決めましょう");
+    await expect(within(dialog).getByRole("link", { name: "交換するか決める" })).toHaveAttribute(
+      "href",
+      "/items/proposals/p1",
+    );
+    await waitOutDoubleTap();
+    await userEvent.click(within(dialog).getByRole("button", { name: "あとで決める" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await expectTop("双眼鏡");
+  },
+};
+
+export const 連打中のマッチ: Story = {
+  name: "「ほしい」を連打していてマッチした時、続きの押下でマッチの画面が閉じないこと",
+  args: { client: fakeClient({ decide: fn(async () => ({ proposalId: "p1" })) }) },
+  play: async () => {
+    await throwCard(160);
+    const later = await screen.findByRole("button", { name: "あとで決める" });
+
+    await userEvent.click(later);
+
+    await waitFor(() => expect(later).toBeVisible());
+    await expect(screen.getByRole("dialog", { name: "マッチしました" })).toBeInTheDocument();
+  },
+};
+
+export const マッチを後で決める: Story = {
+  name: "マッチを後で決めることにした時、メニューの件数と「ほしい品」の両方から戻れること",
+  args: {
+    client: fakeClient({ decide: fn(async () => ({ proposalId: "p1" })) }),
+    data: {
+      offers: [book],
+      unpublished: 0,
+      unanswered: 1,
+      offerId: book.id,
+      deck: { ...deck, cards: cards.slice(1) },
+    },
+  },
+  play: async ({ canvas }) => {
+    await throwCard(160);
+    const later = await screen.findByRole("button", { name: "あとで決める" });
+    await waitOutDoubleTap();
+    await userEvent.click(later);
+
+    await expect(
+      canvas.getByRole("link", { name: /マッチ.*あなたが決めるマッチ2件/u }),
+    ).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "ほしい 1件" }));
+    await expect(
+      await screen.findByRole("link", { name: "双眼鏡とのマッチを見る" }),
+    ).toHaveAttribute("href", "/items/proposals/p1");
+    await expect(screen.queryByRole("button", { name: /から外す/u })).toBeNull();
+  },
+};
+
+export const 戻してもマッチが残る: Story = {
+  name: "マッチした品を戻しても、相手が返事をしていてマッチが残る時、そのことと行き先が分かること",
+  args: {
+    client: fakeClient({
+      decide: fn(async () => ({ proposalId: "p1" })),
+      undo: fn(async () => ({ proposalId: "p1" })),
+    }),
+    data: {
+      offers: [book],
+      unpublished: 0,
+      unanswered: 0,
+      offerId: book.id,
+      deck: { ...deck, cards: cards.slice(1) },
+    },
+  },
+  play: async ({ canvas }) => {
+    await throwCard(160);
+    const later = await screen.findByRole("button", { name: "あとで決める" });
+    await waitOutDoubleTap();
+    await userEvent.click(later);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
+
+    await screen.findByText("「双眼鏡」とのマッチは残っています");
+    await expect(screen.getByRole("button", { name: "見る" })).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("link", { name: /マッチ.*あなたが決めるマッチ1件/u }),
+    ).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "ほしい 1件" })).toBeVisible();
+  },
+};
+
+export const 戻した品を見送り直す: Story = {
+  name: "マッチが残った品を見送り、その見送りも戻した時、残ったマッチが件数から消えないこと",
+  args: {
+    client: fakeClient({
+      decide: fn(async () => ({ proposalId: "p1" })),
+      undo: fn(async ({ decision }) => (decision === "like" ? { proposalId: "p1" } : null)),
+    }),
+  },
+  play: async ({ args, canvas }) => {
+    await throwCard(160);
+    const later = await screen.findByRole("button", { name: "あとで決める" });
+    await waitOutDoubleTap();
+    await userEvent.click(later);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
+    await canvas.findByRole("link", { name: /マッチ.*あなたが決めるマッチ1件/u });
+
+    await userEvent.click(canvas.getByRole("button", { name: "見送る" }));
+    await expectTop("双眼鏡");
+    await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
+
+    await waitFor(() => expect(args.client.undo).toHaveBeenCalledTimes(2));
+    await expect(
+      canvas.getByRole("link", { name: /マッチ.*あなたが決めるマッチ1件/u }),
+    ).toBeVisible();
+  },
+};
+
+export const 外してもマッチが残る: Story = {
+  name: "「ほしい」から外す間に相手とマッチしていた時、残ったマッチが件数に入ること",
+  args: {
+    client: fakeClient({ undo: fn(async () => ({ proposalId: "p1" })) }),
+    data: {
+      offers: [book],
+      unpublished: 0,
+      unanswered: 0,
+      offerId: book.id,
+      deck: { ...deck, likes: [{ ...game, match: null, ended: false }] },
+    },
+  },
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "ほしい 1件" }));
+
+    await userEvent.click(await screen.findByRole("button", { name: /から外す/u }));
+
+    await screen.findByText("「ボードゲーム」とのマッチは残っています");
+    await waitFor(() =>
+      expect(
+        canvas.getByRole("link", { name: /マッチ.*あなたが決めるマッチ1件/u, hidden: true }),
+      ).toBeInTheDocument(),
+    );
+  },
+};
+
+export const ページの見出し: Story = {
+  name: "カードがある時、読み上げで画面の目的が分かる見出しがあること",
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent("スワイプで探す");
+  },
+};
+
+export const フォーカスの行き先: Story = {
+  name: "キーボードで選び終えた時、フォーカスが消えずに案内へ移ること",
+  args: {
+    data: {
+      offers: [book],
+      unpublished: 0,
+      unanswered: 0,
+      offerId: book.id,
+      deck: { ...deck, cards: cards.slice(0, 1) },
+    },
+  },
+  play: async ({ canvas }) => {
+    canvas.getByRole("button", { name: "詳細" }).focus();
+
+    await userEvent.keyboard("{ArrowRight}");
+
+    await waitFor(() =>
+      expect(canvas.getByRole("heading", { name: "全部見ました" })).toHaveFocus(),
+    );
+  },
+};
+
+export const 相手がほしいカード: Story = {
+  name: "相手が自分の品を「ほしい」に入れている時だけ、カードでそのことが分かること",
+  play: async () => {
+    const wantsYours = "相手はあなたの品がほしい";
+    await expect(within(topCard()).getByText(wantsYours)).toBeVisible();
+
+    await throwCard(-160);
+    await throwCard(-160);
+
+    await expectTop("ステンレスケトル");
+    await expect(within(topCard()).queryByText(wantsYours)).toBeNull();
+  },
+};
+
+export const 詳細から決める: Story = {
+  name: "詳細を読んで「ほしい」を押した時、詳細が閉じて「ほしい」に入ること",
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "詳細" }));
+    const sheet = await screen.findByRole("dialog", { name: "フィルムカメラ" });
+    await waitOutDoubleTap();
+
+    await userEvent.click(within(sheet).getByRole("button", { name: "ほしい" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await expectTop("双眼鏡");
+    await expect(canvas.getByRole("button", { name: "ほしい 1件" })).toBeVisible();
+  },
+};
+
+export const 最初のカードまで戻す: Story = {
+  name: "キーボードで戻すボタンを押して最初のカードに戻った時、フォーカスが消えないこと",
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "見送る" }));
+    canvas.getByRole("button", { name: "戻す" }).focus();
+
+    await userEvent.keyboard("{Enter}");
+
+    await expectTop("フィルムカメラ");
+    await waitFor(() => expect(canvas.getByRole("button", { name: "見送る" })).toHaveFocus());
+  },
+};
+
+export const 見送りがない: Story = {
+  name: "見送った品がないまま全部見た時、見直すボタンを出さないこと",
+  args: {
+    data: {
+      offers: [book],
+      unpublished: 0,
+      unanswered: 0,
+      offerId: book.id,
+      deck: { ...deck, cards: cards.slice(0, 1) },
+    },
+  },
+  play: async ({ canvas }) => {
+    await throwCard(160);
+
+    await canvas.findByRole("heading", { name: "全部見ました" });
+    await expect(canvas.queryByRole("button", { name: "見送った品をもう一度見る" })).toBeNull();
+  },
+};
+
+const long = "とても長い名前の品".repeat(13);
+const unbroken = "LongNameWithoutSpaces".repeat(6);
+export const 長い文字と壊れた画像: Story = {
+  name: "名前が上限まで長く画像も読めない時、画面からはみ出さず代わりの絵が出ること",
+  args: {
+    data: {
+      offers: [card("long", unbroken)],
+      unpublished: 0,
+      unanswered: 0,
+      offerId: "long",
+      deck: {
+        ...deck,
+        cards: [{ ...card("bad", `👨‍👩‍👧${long}`, "/missing.jpg"), tags: [unbroken, long] }],
+      },
+    },
+    client: fakeClient({ decide: fn(async () => ({ proposalId: "p1" })) }),
+  },
+  play: async ({ canvas }) => {
+    await waitFor(() =>
+      expect(topCard().querySelector("[data-letter]")).toHaveTextContent(/^👨‍👩‍👧$/u),
+    );
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
+
+    await userEvent.click(canvas.getByRole("button", { name: "ほしい" }));
+
+    const close = await screen.findByRole("button", { name: "あとで決める" });
+    await waitFor(() => expect(close).toBeVisible());
+    const { bottom, right } = close.getBoundingClientRect();
+    await expect(bottom).toBeLessThanOrEqual(innerHeight);
+    await expect(right).toBeLessThanOrEqual(innerWidth);
+  },
+};
+
+const filmed = (item: DealtCard) => ({ ...item, video: `/missing-${item.id}.mp4` });
+const [filmedCamera, filmedKettle] = [
+  filmed(card("camera", "フィルムカメラ", "/seed/camera.jpg")),
+  filmed(card("kettle", "ステンレスケトル", "/seed/kettle.jpg")),
+];
+export const 静止画のある品: Story = {
+  name: "動画に静止画がある時、渡す品と「ほしい」の一覧は動画を使わず静止画を出すこと",
+  args: {
+    data: {
+      offers: [filmed(game)],
+      unpublished: 0,
+      unanswered: 0,
+      offerId: game.id,
+      deck: {
+        ...deck,
+        likes: [{ ...filmedKettle, match: null, ended: false }],
+      },
+    },
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "ほしい 1件" }));
+    const list = await screen.findByRole("dialog", { name: "ほしい品" });
+
+    await expect(list.querySelector("img")).toHaveAttribute("src", "/seed/kettle.jpg");
+    await expect(canvasElement.querySelector("img[src='/seed/burner.jpg']")).toBeVisible();
+    await expect(document.querySelector("video")).toBeNull();
+  },
+};
+
+export const 再生できない動画: Story = {
+  name: "カードの動画を再生できない時、静止画が出ること",
+  args: {
+    data: {
+      offers: [book],
+      unpublished: 0,
+      unanswered: 0,
+      offerId: book.id,
+      deck: { ...deck, cards: [filmedCamera] },
+    },
+  },
+  play: async () => {
+    await waitFor(() =>
+      expect(topCard().querySelector("img")).toHaveAttribute("src", "/seed/camera.jpg"),
+    );
+  },
+};
+
+const unreadable = filmed(card("lamp", "読めないランプ", "/missing-lamp.jpg"));
+export const 動画も静止画も読めない品: Story = {
+  name: "動画も静止画も読めない時、カードと「ほしい」の一覧に頭文字が出ること",
+  args: {
+    data: {
+      offers: [book],
+      unpublished: 0,
+      unanswered: 0,
+      offerId: book.id,
+      deck: {
+        ...deck,
+        cards: [unreadable],
+        likes: [{ ...unreadable, match: null, ended: false }],
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await waitFor(() => expect(topCard().querySelector("[data-letter]")).toHaveTextContent("読"));
+
+    await userEvent.click(canvas.getByRole("button", { name: "ほしい 1件" }));
+    const list = await screen.findByRole("dialog", { name: "ほしい品" });
+
+    await waitFor(() => expect(list.querySelector("[data-letter]")).toHaveTextContent("読"));
+  },
+};
+
+export const 渡す品を変える: Story = {
+  name: "渡す品を変えた時、その品のカードに入れ替わること",
+  args: {
+    client: fakeClient({
+      deck: fn(async () => ({
+        cards: cards.slice(2),
+        hasMore: false,
+        hasPassed: false,
+        likes: cards.slice(0, 1).map((card) => ({ ...card, match: null, ended: false })),
+      })),
+    }),
+  },
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("combobox"));
+    await userEvent.click(await screen.findByRole("option", { name: "ボードゲーム" }));
+
+    await expectTop("ステンレスケトル");
+    await expect(canvas.getByRole("combobox")).toHaveAccessibleName("渡す品 ボードゲーム");
+    await expect(canvas.getByRole("button", { name: "ほしい 1件" })).toBeVisible();
+
+    await userEvent.keyboard("{ArrowRight}");
+    await expectTop("アコースティックギター");
+  },
+};
+
+export const 続きが届く: Story = {
+  name: "カードが残り少ない時、出したカードを重ねずに続きが足されること",
+  args: {
+    data: {
+      offers: [book],
+      unpublished: 0,
+      unanswered: 0,
+      offerId: book.id,
+      deck: { cards: cards.slice(0, 2), hasMore: true, hasPassed: false, likes: [] },
+    },
+    client: fakeClient(),
+  },
+  play: async ({ args }) => {
+    await waitFor(() => expect(args.client.deck).toHaveBeenCalled());
+    await throwCard(-160);
+    await throwCard(-160);
+
+    await expectTop("ステンレスケトル");
+  },
+};
+
+export const 全部見た: Story = {
+  name: "全部見た後に見直しを選んだ時、見送った品がまた出ること",
+  args: {
+    data: {
+      offers: [book],
+      unpublished: 0,
+      unanswered: 0,
+      offerId: book.id,
+      deck: { ...deck, cards: cards.slice(0, 1) },
+    },
+    client: fakeClient(),
+  },
+  play: async ({ args, canvas }) => {
+    await throwCard(-160);
+    await canvas.findByRole("heading", { name: "全部見ました" });
+
+    await userEvent.click(canvas.getByRole("button", { name: "見送った品をもう一度見る" }));
+
+    await expectTop("フィルムカメラ");
+    await expect(args.client.reset).toHaveBeenCalledOnce();
+  },
+};
+
+export const 渡す品がない: Story = {
+  name: "渡せる品がない時、登録の始め方が表示されること",
+  args: { data: { offers: [], unpublished: 0, unanswered: 0, offerId: null, deck: null } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("link", { name: "使い方を見る" })).toBeVisible();
+  },
+};
+
+export const 公開中の品がない: Story = {
+  name: "登録した品がすべて非公開の時、公開のしかたが表示されること",
+  args: { data: { offers: [], unpublished: 1, unanswered: 0, offerId: null, deck: null } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/「登録した品を公開して」と伝える/u)).toBeVisible();
+    await expect(canvas.getByRole("link", { name: "自分の品を見る" })).toBeVisible();
+  },
+};

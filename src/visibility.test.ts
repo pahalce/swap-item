@@ -5,7 +5,7 @@ import { origin } from "../tests/google.ts";
 import { setupMembers } from "../tests/members.ts";
 import { storeItem, storeProposal } from "../tests/stored-item.ts";
 import { api } from "../tests/video.ts";
-import app from "./index.ts";
+import app from "../tests/app.ts";
 
 const d1 = setupTestD1();
 const { env, member } = setupMembers(d1);

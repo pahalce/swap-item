@@ -1,4 +1,7 @@
-import { html } from "hono/html";
+import { staticProblem } from "../../../web/static.tsx";
+import { buttonStyle } from "../../../web/ui/button.ts";
+import { panelStyle } from "../../../web/ui/frame-style.ts";
+import { html, raw } from "hono/html";
 import { layout } from "./layout.ts";
 
 const googleMark = html`<svg viewBox="0 0 48 48" aria-hidden="true">
@@ -50,9 +53,9 @@ export function loginPage(
   const title = returnTo.startsWith("/oauth/") ? `${app ?? "AI"}とつなぐ` : purpose(returnTo);
   return layout(
     title,
-    html`<section class="panel">
+    html`<section class="panel ${panelStyle}">
       <h1>${title}</h1>
-      ${notice ? html`<p class="notice" role="alert">${loginNotices[notice]}</p>` : ""}
+      ${notice ? raw(staticProblem(loginNotices[notice])) : ""}
       <p>
         ${title === "ログイン" ? "" : "続けるにはログインしてください。"}初めての方も、Googleアカウントだけで始められます。
       </p>
@@ -76,7 +79,7 @@ export function accountPage(
   const day = new Intl.DateTimeFormat("ja-JP", { dateStyle: "medium", timeZone: "Asia/Tokyo" });
   return layout(
     "アカウント",
-    html`<section class="panel">
+    html`<section class="panel ${panelStyle}">
       <h1>アカウント</h1>
       <p>ログイン中のGoogleアカウント</p>
       ${email ? html`<p class="identity">${email}</p>` : ""}
@@ -90,18 +93,26 @@ export function accountPage(
                     <div><strong>${name}</strong><small>${day.format(since)}から</small></div>
                     <form method="post" action="/account/disconnect">
                       <input type="hidden" name="connection" value="${id}" />
-                      <button class="quiet" aria-label="${name}との接続を解除">解除</button>
+                      <button
+                        class="${buttonStyle("quiet", "small")}"
+                        aria-label="${name}との接続を解除"
+                      >
+                        解除
+                      </button>
                     </form>
                   </li>`,
               )}
             </ul>`
           : html`<p>まだありません。<a href="/guide">使い方</a>を見てつなげます。</p>`
       }
-      <form method="post" action="/logout"><button class="quiet">ログアウト</button></form>
+      <form method="post" action="/logout">
+        <button class="${buttonStyle("quiet")}">ログアウト</button>
+      </form>
       <p class="note">ログアウトしても、AIとの接続は続きます。</p>
       <p><a href="/guide">使い方</a></p>
     </section>`,
     { unanswered },
+    "account",
   );
 }
 
@@ -118,7 +129,7 @@ export function consentPage({
 }) {
   return layout(
     `${app}とつなぐ`,
-    html`<section class="panel">
+    html`<section class="panel ${panelStyle}">
       <h1>${app}とつなぐ</h1>
       <p>${app}が、次のアカウントのあなたとしてswap-itemを使えるようになります。</p>
       <div class="chosen">
@@ -139,8 +150,8 @@ export function consentPage({
       </p>
       <form method="post" action="/oauth/authorize" class="answers">
         <input type="hidden" name="handle" value="${handle}" />
-        <button class="primary" name="answer" value="allow">許可してつなぐ</button>
-        <button class="quiet" name="answer" value="deny">キャンセル</button>
+        <button class="${buttonStyle("ink")}" name="answer" value="allow">許可してつなぐ</button>
+        <button class="${buttonStyle("quiet")}" name="answer" value="deny">キャンセル</button>
       </form>
     </section>`,
     null,
@@ -150,7 +161,7 @@ export function consentPage({
 export function consentUnavailablePage() {
   return layout(
     "接続できませんでした",
-    html`<section class="panel">
+    html`<section class="panel ${panelStyle}">
       <h1>接続できませんでした</h1>
       <p>
         接続の途中で時間が経ったか、対応していないAIからの接続です。ChatGPTかMuseに戻って、もう一度つないでください。

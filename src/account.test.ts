@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
 import { googleEnv } from "../tests/fake-google.ts";
 import { cookies, origin, setupGoogle } from "../tests/google.ts";
-import app from "./index.ts";
+import app from "../tests/app.ts";
 
 const d1 = setupTestD1();
 const google = setupGoogle();

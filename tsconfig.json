@@ -3,6 +3,7 @@
     "target": "ESNext",
     "lib": ["ESNext"],
     "types": [],
+    "jsx": "react-jsx",
     "module": "Preserve",
     "moduleDetection": "force",
     "allowImportingTsExtensions": true,

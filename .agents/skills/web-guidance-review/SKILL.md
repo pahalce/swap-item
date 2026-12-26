@@ -1,7 +1,6 @@
 ---
 name: web-guidance-review
 description: 画面のHTML、CSS、ブラウザで動くJavaScript、配信ヘッダーを変えた差分をレビューする時に使う。GoogleのModern Web Guidanceに照らし、読み上げ、読み込みの速さ、安全性、ブラウザ対応の問題を探す。
-disable-model-invocation: true
 ---
 
 # Web標準の観点でレビューする

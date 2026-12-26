@@ -1,0 +1,62 @@
+@layer theme, base, ui-sdk, components, utilities;
+@import "tailwindcss" source(none);
+@source "./ui";
+@source "./screens";
+@source "./routes";
+@import "./tokens.css";
+@import "./base.css";
+@import "./transitions.css";
+
+@keyframes stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.5);
+    animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.94);
+    animation-timing-function: var(--ease-out);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes press {
+  40% {
+    transform: scale(0.98);
+  }
+}
+@keyframes told {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@layer base {
+  html:has([data-one-screen]),
+  [data-one-screen] {
+    overscroll-behavior: none;
+  }
+  [data-slot="drawer-viewport"]:has([data-closed]),
+  [data-slot="drawer-viewport"] [data-closed] {
+    pointer-events: none !important;
+  }
+}
+
+@utility name-lines-* {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: --value(integer);
+  -webkit-box-orient: vertical;
+  line-break: strict;
+  overflow-wrap: anywhere;
+  word-break: auto-phrase;
+}

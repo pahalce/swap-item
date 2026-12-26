@@ -7,7 +7,7 @@ import { setupMembers } from "../tests/members.ts";
 import { storeItem } from "../tests/stored-item.ts";
 import type { StoredState } from "../tests/stored-item.ts";
 import { services } from "./composition.ts";
-import app from "./index.ts";
+import app from "../tests/app.ts";
 
 const d1 = setupTestD1();
 const { env, member } = setupMembers(d1);

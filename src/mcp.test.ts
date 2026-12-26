@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { origin } from "../tests/google.ts";
 import { book, rejected, setupMcp } from "../tests/mcp.ts";
-import app from "./index.ts";
+import app from "../tests/app.ts";
 
 const { d1, rpc, call, message, publish, list, register, like, match, vote } = setupMcp();
 

@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "./world.ts";
 
 const candidates = (count: number) => ({ name: `ほしい ${count}件` });
@@ -32,6 +33,7 @@ test("品を次々に投げて相手とつながり、思い直した品は戻�
     await swipe.throwCard(170);
     const match = page.getByRole("dialog", { name: "マッチしました" });
     await expect(match).toBeVisible();
+    await page.waitForTimeout(600);
     await match.getByRole("button", { name: "あとで決める" }).click();
     await expect(match).toBeHidden();
     expect(await world.likes()).toEqual(["カメラ"]);
@@ -65,7 +67,10 @@ test("マッチした時、そのまま交換するか決めに行けること",
   await swipe.open();
 
   await swipe.throwCard(170);
-  await page.getByRole("link", { name: "交換するか決める" }).click();
+  const decide = page.getByRole("link", { name: "交換するか決める" });
+  await expect(decide).toBeVisible();
+  await page.waitForTimeout(600);
+  await decide.click();
 
   await expect(page.getByRole("heading", { name: "この交換でどうですか？" })).toBeVisible();
   await expect(page.getByRole("button", { name: /交換する/u })).toBeVisible();
@@ -97,6 +102,56 @@ test("詳細を読んでから決め、「ほしい」から外せること", as
     await expect.poll(world.likes).toEqual([]);
   });
 });
+
+test("「詳細」を二度押しした時、2回目で「ほしい」が決まらず、詳細が開いたままになること", async ({
+  page,
+  world,
+  swipe,
+}) => {
+  await world.login();
+  await world.item({ title: "文庫本" });
+  await world.item({ title: "ケトル", owner: "b" });
+  await swipe.open();
+  const details = await page.getByRole("button", { name: "詳細" }).boundingBox();
+  const at = [(details?.x ?? 0) + 20, (details?.y ?? 0) + 20] as const;
+
+  await page.mouse.click(...at);
+  await page.waitForTimeout(300);
+  await page.mouse.click(...at);
+
+  await page.waitForTimeout(600);
+  await expect(page.getByRole("dialog", { name: "ケトル" })).toBeVisible();
+  expect(await world.likes()).toEqual([]);
+});
+
+for (const { how, close } of [
+  {
+    how: "閉じるボタンで",
+    close: (page: Page) => page.getByRole("button", { name: "閉じる" }).click(),
+  },
+  { how: "外側を押して", close: (page: Page) => page.mouse.click(8, 8) },
+]) {
+  test(`詳細を${how}閉じた直後にカードの操作を押した時、押したとおりに決まること`, async ({
+    page,
+    world,
+    swipe,
+  }) => {
+    await world.login();
+    await world.item({ title: "文庫本" });
+    await world.item({ title: "ケトル", owner: "b" });
+    await swipe.open();
+    const pass = await page.getByRole("button", { name: "見送る", exact: true }).boundingBox();
+    await page.getByRole("button", { name: "詳細" }).click();
+    await expect(page.getByRole("dialog", { name: "ケトル" })).toBeVisible();
+    await page.waitForTimeout(600);
+
+    await close(page);
+    await page.waitForTimeout(60);
+    await page.mouse.click((pass?.x ?? 0) + 20, (pass?.y ?? 0) + 20);
+
+    await expect.poll(world.passes).toEqual(["ケトル"]);
+  });
+}
 
 test("見送った品だけが残った時、もう一度見られること", async ({ page, world, swipe }) => {
   await world.login();
@@ -149,7 +204,7 @@ test("カードを上下に動かしても、ページが動いたり更新さ�
 
   expect(scrolled).toEqual([0, 0]);
   const { width, content } = await page.evaluate(() => ({
-    width: document.documentElement.clientWidth,
+    width: document.body.getBoundingClientRect().width,
     content: document.documentElement.scrollWidth,
   }));
   expect(content).toBe(width);

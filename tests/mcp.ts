@@ -1,7 +1,7 @@
 import { boolean, nullable, object, optional, parse, safeParse, string, tuple } from "valibot";
 import { beforeEach, expect } from "vite-plus/test";
 
-import app from "../src/index.ts";
+import app from "./app.ts";
 import { setupTestD1 } from "./d1.ts";
 import { origin } from "./google.ts";
 import { setupMembers } from "./members.ts";

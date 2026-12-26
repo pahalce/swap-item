@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, me, test } from "./world.ts";
 import type { World } from "./world.ts";
 
@@ -39,6 +39,7 @@ test("マッチに気づき、品をスライドして渡すと、交換が成�
     await page.getByRole("link", { name: /ケトル/u }).click();
     await expect(page.getByRole("heading", { name: "この交換でどうですか？" })).toBeVisible();
     await expect(page.getByText("決めるとすぐに成立します。").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
   });
 
   await test.step("途中で離すと、何も決まらない", async () => {
@@ -95,6 +96,7 @@ test("返事を送れなかった時、品が手元に戻り、理由が分か�
     { owner: "b", give: kettle, receive: book },
   ]);
   await page.goto(`${world.origin}/items/proposals/${id}`);
+  await page.waitForLoadState("networkidle");
   await page.route("**/answer", (route) => route.abort(), { times: 1 });
 
   await carry(page, 1);
@@ -102,6 +104,65 @@ test("返事を送れなかった時、品が手元に戻り、理由が分か�
 
   await carry(page, 1);
   await expect(page.getByRole("heading", { name: "相手の返事待ちです" })).toBeVisible();
+});
+
+const uncovered = (text: Locator) =>
+  text.evaluate((element) => {
+    const { left, bottom } = element.getBoundingClientRect();
+    return element.contains(document.elementFromPoint(left + 4, bottom - 4));
+  });
+
+test("相手が先に決めていて、名前と説明が長い時、動かさなくても渡す品の名前が読めること", async ({
+  page,
+  world,
+}) => {
+  await world.login();
+  const book = await world.item({
+    title: "とても長い名前の小説の文庫本をまとめたセット".repeat(2),
+  });
+  const kettle = await world.item({
+    title: "とても長い名前のステンレスのケトル".repeat(3),
+    owner: "b",
+  });
+  const id = await world.proposal(
+    [
+      { owner: me, give: book, receive: kettle },
+      { owner: "b", give: kettle, receive: book },
+    ],
+    ["b"],
+  );
+  await page.goto(`${world.origin}/items/proposals/${id}`);
+  await page.waitForLoadState("networkidle");
+  const given = page.getByRole("heading", { name: /文庫本/u });
+
+  expect(await uncovered(given)).toBe(true);
+
+  await page.route("**/answer", (route) => route.abort(), { times: 1 });
+  await carry(page, 1);
+  await expect(page.getByText("送れませんでした。").first()).toBeVisible();
+  expect(await uncovered(given)).toBe(true);
+});
+
+test("低い画面で、相手が先に決めている時も、動かさずに渡す品の名前が読めること", async ({
+  page,
+  world,
+}) => {
+  await page.setViewportSize({ width: 375, height: 553 });
+  await world.login();
+  const book = await world.item({ title: "文庫本" });
+  const kettle = await world.item({ title: "ステンレスのケトル", owner: "b" });
+  const id = await world.proposal(
+    [
+      { owner: me, give: book, receive: kettle },
+      { owner: "b", give: kettle, receive: book },
+    ],
+    ["b"],
+  );
+
+  await page.goto(`${world.origin}/items/proposals/${id}`);
+  await page.waitForLoadState("networkidle");
+
+  expect(await uncovered(page.getByRole("heading", { name: "文庫本" }))).toBe(true);
 });
 
 test("交換をやめた時、終了したマッチとして後からも見られること", async ({ page, world }) => {
@@ -115,14 +176,14 @@ test("交換をやめた時、終了したマッチとして後からも見ら�
 
   await page.goto(`${world.origin}/items/proposals/${id}`);
   await page.getByRole("button", { name: "交換しない" }).click();
-  const dialog = page.getByRole("dialog", { name: "この交換をやめますか？" });
-  await expect(dialog).toContainText("元には戻せません");
+  const dialog = page.getByRole("dialog", { name: "交換しないと決めますか？" });
+  await expect(dialog).toContainText("取り消せません");
   await page.waitForTimeout(600);
   await dialog.getByRole("button", { name: "交換しない" }).click();
-  await expect(page.getByRole("heading", { name: "この交換をやめました" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "交換しないと決めました" })).toBeVisible();
 
   await page.getByRole("main").getByRole("link", { name: "マッチ" }).click();
-  await page.getByText("終了したマッチ（1件）").click();
+  await expect(page.getByText("終了したマッチ（1件）")).toBeVisible();
   await expect(page.getByRole("link", { name: /ケトル/u })).toBeVisible();
 });
 
@@ -142,6 +203,7 @@ async function openMatch(
     approved,
   );
   await page.goto(`${world.origin}/items/proposals/${id}`);
+  await page.waitForLoadState("networkidle");
   return id;
 }
 
@@ -179,6 +241,7 @@ test("返事が届かない間に相手が先に決めた時、返事がまだ�
 test("返事を待つ画面に戻ってきた時、終わったマッチの結果に変わること", async ({ page, world }) => {
   const id = await openMatch(page, world, { approved: [me] });
   await expect(page.getByRole("heading", { name: "相手の返事待ちです" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
   await world.cancel(id);
 
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));

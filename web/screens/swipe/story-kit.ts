@@ -1,0 +1,95 @@
+import { expect, fn, waitFor, within } from "storybook/test";
+import type { SwipeClient } from "./client.ts";
+import type { DealtCard } from "../../contract.ts";
+
+export const card = (id: string, title: string, photo: string | null = null): DealtCard => ({
+  id,
+  title,
+  description: `${title}です。動作を確認しました。`,
+  tags: ["雑貨", "美品"],
+  photo,
+  video: null,
+  wantsYours: false,
+});
+export const book = card("book", "小説の文庫本セット");
+export const game = card("game", "ボードゲーム", "/seed/burner.jpg");
+export const cards = [
+  { ...card("camera", "フィルムカメラ", "/seed/camera.jpg"), wantsYours: true },
+  { ...card("binoculars", "双眼鏡", "/seed/binoculars.jpg"), wantsYours: true },
+  card("kettle", "ステンレスケトル", "/seed/kettle.jpg"),
+  card("guitar", "アコースティックギター", "/seed/guitar.jpg"),
+];
+export const deck = { cards, hasMore: false, hasPassed: false, likes: [] };
+
+export function fakeClient(changes: Partial<SwipeClient> = {}) {
+  return {
+    deck: fn(async () => deck),
+    decide: fn(async () => null),
+    undo: fn(async () => null),
+    reset: fn(async () => undefined),
+    ...changes,
+  };
+}
+
+export const topCard = () => {
+  const el = document.querySelector<HTMLElement>("[data-place=top]");
+  if (!el) {
+    throw new Error("カードがありません");
+  }
+  return el;
+};
+const frame = () => new Promise(requestAnimationFrame);
+export const shiftOf = (el: HTMLElement, x = 0, y = 0) =>
+  new DOMMatrix(getComputedStyle(el).transform).transformPoint(new DOMPoint(x, y)).x - x;
+export const expectTop = (name: string) =>
+  waitFor(() => expect(within(topCard()).getByRole("heading")).toHaveTextContent(name));
+
+const longerThanDoubleTapMs = 550;
+export const waitOutDoubleTap = () =>
+  new Promise((resolve) => {
+    setTimeout(resolve, longerThanDoubleTapMs);
+  });
+const untilNoSpeedIsLeftMs = 150;
+const frameMs = 16;
+export async function hold(x: number, steps = 10) {
+  const el = topCard();
+  const box = el.getBoundingClientRect();
+  const from = { x: box.x + box.width / 2, y: box.y + box.height / 3 };
+  let at = from.x;
+  let time = performance.now();
+  const send = (type: string, target: Element) => {
+    const event = new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 1,
+      pointerType: "touch",
+      isPrimary: true,
+      button: type === "pointermove" ? -1 : 0,
+      buttons: type === "pointerup" ? 0 : 1,
+      clientX: at,
+      clientY: from.y,
+    });
+    Object.defineProperty(event, "timeStamp", { value: time });
+    target.dispatchEvent(event);
+  };
+  const moveTo = async (next: number, count = steps) => {
+    const start = at;
+    for (let step = 1; step <= count; step++) {
+      at = start + ((from.x + next - start) * step) / count;
+      time += frameMs;
+      send("pointermove", el);
+      await frame();
+    }
+  };
+  send("pointerdown", el);
+  await moveTo(x);
+  return {
+    el,
+    moveTo,
+    rest() {
+      time += untilNoSpeedIsLeftMs;
+    },
+    up: () => send("pointerup", el),
+  };
+}
+export const throwCard = async (x: number) => (await hold(x)).up();

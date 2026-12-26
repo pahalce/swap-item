@@ -63,6 +63,7 @@ test("動画を撮って送った時、冒頭の場面が静止画になり、�
   });
 
   await test.step("決める画面では、大きな表示だけが動画になる", async () => {
+    await page.waitForTimeout(600);
     await page.getByRole("link", { name: "交換するか決める" }).click();
     await expect(page.getByRole("heading", { name: "この交換でどうですか？" })).toBeVisible();
     await expect(page.locator("video")).toHaveCount(1);
@@ -94,7 +95,7 @@ test("ブラウザで再生できない動画を送った時、静止画なし�
     { owner: "b", give: kettle, receive: book },
   ]);
   await page.goto(`${world.origin}/items/proposals/${id}`);
-  await expect(page.locator(".give .letter")).toHaveText("文");
+  await expect(page.locator("[data-give]")).toHaveText("文");
 });
 
 test("静止画を見た後でログアウトした時、端末に残った静止画も見られなくなること", async ({

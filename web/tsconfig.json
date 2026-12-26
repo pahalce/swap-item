@@ -5,7 +5,7 @@
     "jsx": "react-jsx",
     "jsxImportSource": "react",
     "exactOptionalPropertyTypes": false,
-    "types": []
+    "types": ["vite-plus/client"]
   },
   "include": [".", "../.storybook"]
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, vi } from "vite-plus/test";
-import app from "../src/index.ts";
+import app from "./app.ts";
 import { fakeGoogle } from "./fake-google.ts";
 
 export const origin = "https://swap.test";

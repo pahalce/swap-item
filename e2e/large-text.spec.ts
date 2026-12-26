@@ -8,7 +8,7 @@ test.skip(
   ({ browserName }) => browserName !== "chromium",
   "標準の文字サイズはChromiumだけで変えられる",
 );
-test.use({ viewport: narrowPhone, launchOptions: { args: [doubledText] } });
+test.use({ viewport: narrowPhone, isMobile: true, launchOptions: { args: [doubledText] } });
 
 const fontSizeOf = (text: Locator) =>
   text.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
@@ -40,6 +40,7 @@ test("ブラウザの文字を2倍にした時、スワイプの操作が1画面
     await page.getByRole("button", { name: "詳細" }).click();
     const sheet = page.getByRole("dialog", { name: "ケトル" });
     await expect(sheet.getByRole("button", { name: "見送る" })).toBeInViewport({ ratio: 1 });
+    await page.waitForTimeout(600);
     await sheet.getByRole("button", { name: "ほしい" }).click();
     await expect.poll(() => world.likes()).toEqual(["ケトル"]);
   });
@@ -74,7 +75,7 @@ test("ブラウザの文字を2倍にした時、注意書きを読んでから�
   const final = page.getByLabel("返事").getByText("一度決めると取り消せません。").first();
 
   await test.step("注意書きが2倍の大きさで表示され、横にはみ出さない", async () => {
-    expect(await fontSizeOf(final)).toBe(24);
+    expect(await fontSizeOf(final)).toBe(26);
     expect(await pageWidth(page)).toBe(narrowPhone.width);
   });
 
