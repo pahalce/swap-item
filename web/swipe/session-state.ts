@@ -9,6 +9,13 @@ export type State = {
   hasMore: boolean;
   hasPassed: boolean;
   likes: ReadonlyArray<LikedCard>;
+  delivered: ReadonlyArray<LikedCard>;
+  lastChoices: Readonly<Record<string, number>>;
+};
+type Settled = {
+  id: string;
+  choice: number;
+  delivered: LikedCard | "none" | "unchanged";
 };
 type Action =
   | { type: "dealt"; offerId: string; deck: Deck }
@@ -16,26 +23,57 @@ type Action =
   | { type: "decided"; key: string; decision: Decision; choice: number }
   | { type: "undone"; key: string; choice: number }
   | { type: "returned"; card: DealtCard; choice: number }
-  | { type: "unliked"; id: string }
-  | { type: "reliked"; card: LikedCard }
-  | { type: "matched"; id: string; proposalId: string };
+  | { type: "unliked"; id: string; choice: number }
+  | ({ type: "settled" } & Settled);
 
 const visibleCards = 3;
 
-export const fresh = (cards: ReadonlyArray<DealtCard>): Array<Entry> =>
+const fresh = (cards: ReadonlyArray<DealtCard>): Array<Entry> =>
   cards.map((card) => ({ key: card.id, card, decision: null, choice: 0 }));
+
+export function openDeck(offerId: string | null, deck: Deck | null): State {
+  const likes = deck?.likes ?? [];
+  return {
+    offerId,
+    entries: fresh(deck?.cards ?? []),
+    index: 0,
+    hasMore: deck?.hasMore ?? false,
+    hasPassed: deck?.hasPassed ?? false,
+    likes,
+    delivered: likes,
+    lastChoices: {},
+  };
+}
+
+function withCard(cards: ReadonlyArray<LikedCard>, card: LikedCard) {
+  const at = cards.findIndex(({ id }) => id === card.id);
+  return at < 0 ? [card, ...cards] : cards.with(at, card);
+}
+const without = (cards: ReadonlyArray<LikedCard>, id: string) =>
+  cards.filter((card) => card.id !== id);
+
+function settle(state: State, { id, choice, delivered: answer }: Settled): State {
+  const delivered =
+    answer === "unchanged"
+      ? state.delivered
+      : answer === "none"
+        ? without(state.delivered, id)
+        : withCard(state.delivered, answer);
+  if (state.lastChoices[id] !== choice) {
+    return { ...state, delivered };
+  }
+  const card = delivered.find((like) => like.id === id);
+  return {
+    ...state,
+    delivered,
+    likes: card ? withCard(state.likes, card) : without(state.likes, id),
+  };
+}
 
 export function reduce(state: State, action: Action): State {
   switch (action.type) {
     case "dealt":
-      return {
-        offerId: action.offerId,
-        entries: fresh(action.deck.cards),
-        index: 0,
-        hasMore: action.deck.hasMore,
-        hasPassed: action.deck.hasPassed,
-        likes: action.deck.likes,
-      };
+      return openDeck(action.offerId, action.deck);
     case "refilled": {
       if (action.offerId !== state.offerId) {
         return state;
@@ -54,7 +92,7 @@ export function reduce(state: State, action: Action): State {
       if (entry?.key !== action.key) {
         return state;
       }
-      const others = state.likes.filter(({ id }) => id !== entry.card.id);
+      const others = without(state.likes, entry.card.id);
       return {
         ...state,
         entries: state.entries.with(state.index, {
@@ -67,6 +105,7 @@ export function reduce(state: State, action: Action): State {
           action.decision === "like"
             ? [{ ...entry.card, proposalId: null, ended: false }, ...others]
             : others,
+        lastChoices: { ...state.lastChoices, [entry.card.id]: action.choice },
       };
     }
     case "undone": {
@@ -80,7 +119,8 @@ export function reduce(state: State, action: Action): State {
           .with(state.index - 1, { ...entry, decision: null, choice: action.choice })
           .filter(({ card }, at) => at < state.index || card.id !== entry.card.id),
         index: state.index - 1,
-        likes: state.likes.filter(({ id }) => id !== entry.card.id),
+        likes: without(state.likes, entry.card.id),
+        lastChoices: { ...state.lastChoices, [entry.card.id]: action.choice },
       };
     }
     case "returned": {
@@ -93,32 +133,18 @@ export function reduce(state: State, action: Action): State {
           decision: null,
           choice: 0,
         }),
-        likes: state.likes.filter(({ id }) => id !== action.card.id),
       };
     }
     case "unliked":
-      return { ...state, likes: state.likes.filter(({ id }) => id !== action.id) };
-    case "matched":
       return {
         ...state,
-        likes: state.likes.map((card) =>
-          card.id === action.id ? { ...card, proposalId: action.proposalId } : card,
-        ),
+        likes: without(state.likes, action.id),
+        lastChoices: { ...state.lastChoices, [action.id]: action.choice },
       };
-    case "reliked":
-      return state.likes.some(({ id }) => id === action.card.id)
-        ? state
-        : { ...state, likes: [action.card, ...state.likes] };
+    case "settled":
+      return settle(state, action);
   }
 }
 
 export const stands = (state: State, key: string, choice: number) =>
   state.entries.some((entry) => entry.key === key && entry.choice === choice);
-
-export const lastChoiceOf = (state: State, id: string) =>
-  Math.max(0, ...state.entries.filter(({ card }) => card.id === id).map(({ choice }) => choice));
-
-export const returnsToLikes = (
-  state: State,
-  { id, decision, choice }: { id: string; decision: Decision; choice: number },
-) => decision === "like" && lastChoiceOf(state, id) === choice;

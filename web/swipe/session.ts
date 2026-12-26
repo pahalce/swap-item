@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState }
 import { nameOf, RequestError } from "./client.ts";
 import type { Card, Client, DealtCard, LikedCard, PageData } from "./client.ts";
 import type { Decision } from "./motion.ts";
-import { fresh, lastChoiceOf, reduce, returnsToLikes, stands } from "./session-state.ts";
+import { openDeck, reduce, stands } from "./session-state.ts";
 
 export type Match = { card: DealtCard; proposalId: string };
 
@@ -15,11 +15,11 @@ export const toaster = createToaster();
 
 const brief = (name: string) => (name.length > 20 ? `${name.slice(0, 20)}…` : name);
 
-const nothingLeftToUndo = (error: unknown) =>
-  error instanceof RequestError && error.failure === "unavailable";
+const failureOf = (error: unknown) => (error instanceof RequestError ? error.failure : "offline");
+const nothingLeftToUndo = (error: unknown) => failureOf(error) === "unavailable";
 
 function explain(error: unknown, card: Card | null) {
-  const failure = error instanceof RequestError ? error.failure : "offline";
+  const failure = failureOf(error);
   if (failure === "signed_out") {
     toaster.error("ログインの有効期限が切れました", {
       id: "signed-out",
@@ -51,6 +51,7 @@ function explain(error: unknown, card: Card | null) {
 
 function remains(card: Card, proposalId: string) {
   toaster(`「${brief(nameOf(card))}」とのマッチは残っています`, {
+    id: `remains-${proposalId}`,
     action: {
       label: "見る",
       onAction: () => location.assign(`/items/proposals/${proposalId}`),
@@ -59,14 +60,7 @@ function remains(card: Card, proposalId: string) {
 }
 
 export function useSwipeSession(data: PageData, client: Client) {
-  const [state, dispatch] = useReducer(reduce, {
-    offerId: data.offerId,
-    entries: fresh(data.deck?.cards ?? []),
-    index: 0,
-    hasMore: data.deck?.hasMore ?? false,
-    hasPassed: data.deck?.hasPassed ?? false,
-    likes: data.deck?.likes ?? [],
-  });
+  const [state, dispatch] = useReducer(reduce, openDeck(data.offerId, data.deck));
   const [matches, setMatches] = useState<ReadonlyArray<Match>>([]);
   const [made, setMade] = useState<ReadonlySet<string>>(new Set());
   const [picked, setPicked] = useState<string | null>(null);
@@ -104,20 +98,25 @@ export function useSwipeSession(data: PageData, client: Client) {
         client.decide({ itemId: offerId, targetId: card.id, decision }),
       ).then(
         async (match) => {
+          const remaining = match && !card.wanted;
+          dispatch({
+            type: "settled",
+            id: card.id,
+            choice,
+            delivered:
+              decision === "like" || remaining
+                ? { ...card, proposalId: match?.proposalId ?? null, ended: false }
+                : "none",
+          });
           if (decision === "pass") {
-            if (match && !card.wanted) {
+            if (remaining) {
               remains(card, match.proposalId);
-              dispatch({
-                type: "reliked",
-                card: { ...card, proposalId: match.proposalId, ended: false },
-              });
             }
             return;
           }
           await flown;
           const listed = latest.current.likes.some(({ id }) => id === card.id);
           if (match && listed && stands(latest.current, key, choice)) {
-            dispatch({ type: "matched", id: card.id, proposalId: match.proposalId });
             setMatches((all) => [...all, { card, proposalId: match.proposalId }]);
             if (!card.wanted) {
               setMade((all) => new Set(all).add(card.id));
@@ -125,12 +124,15 @@ export function useSwipeSession(data: PageData, client: Client) {
           }
         },
         (error: unknown) => {
-          if (!stands(latest.current, key, choice)) {
-            return;
-          }
-          if (explain(error, card) === "unavailable") {
-            dispatch({ type: "unliked", id: card.id });
-          } else {
+          const standing = stands(latest.current, key, choice);
+          const failure = standing ? explain(error, card) : failureOf(error);
+          dispatch({
+            type: "settled",
+            id: card.id,
+            choice,
+            delivered: failure === "unavailable" ? "none" : "unchanged",
+          });
+          if (standing && failure !== "unavailable") {
             dispatch({ type: "returned", card, choice });
           }
         },
@@ -138,6 +140,14 @@ export function useSwipeSession(data: PageData, client: Client) {
     },
     [client, inOrderPerCard],
   );
+
+  const notUndone = useCallback((error: unknown, id: string, choice: number) => {
+    const nothingLeft = nothingLeftToUndo(error);
+    if (!nothingLeft) {
+      explain(error, null);
+    }
+    dispatch({ type: "settled", id, choice, delivered: nothingLeft ? "none" : "unchanged" });
+  }, []);
 
   const undo = useCallback(
     (key: string) => {
@@ -156,29 +166,27 @@ export function useSwipeSession(data: PageData, client: Client) {
         client.undo({ itemId: offerId, targetId: card.id, decision }),
       ).then(
         (match) => {
-          if (!match) {
-            return;
+          const remaining = match && !card.wanted;
+          const delivered = decision === "like" ? "none" : "unchanged";
+          dispatch({
+            type: "settled",
+            id: card.id,
+            choice,
+            delivered: remaining
+              ? { ...card, proposalId: match.proposalId, ended: false }
+              : delivered,
+          });
+          if (match) {
+            remains(card, match.proposalId);
           }
-          remains(card, match.proposalId);
-          if (!card.wanted) {
-            dispatch({
-              type: "reliked",
-              card: { ...card, proposalId: match.proposalId, ended: false },
-            });
+          if (remaining) {
             setMade((all) => new Set(all).add(card.id));
           }
         },
-        (error: unknown) => {
-          if (!nothingLeftToUndo(error)) {
-            explain(error, null);
-            if (returnsToLikes(latest.current, { id: card.id, decision, choice })) {
-              dispatch({ type: "reliked", card: { ...card, proposalId: null, ended: false } });
-            }
-          }
-        },
+        (error: unknown) => notUndone(error, card.id, choice),
       );
     },
-    [client, inOrderPerCard],
+    [client, inOrderPerCard, notUndone],
   );
 
   const unlike = useCallback(
@@ -187,29 +195,27 @@ export function useSwipeSession(data: PageData, client: Client) {
       if (!offerId) {
         return;
       }
-      const choice = lastChoiceOf(latest.current, card.id);
-      dispatch({ type: "unliked", id: card.id });
+      const choice = ++choices.current;
+      dispatch({ type: "unliked", id: card.id, choice });
       setMade((all) => new Set([...all].filter((id) => id !== card.id)));
       inOrderPerCard(card.id, () =>
         client.undo({ itemId: offerId, targetId: card.id, decision: "like" }),
       ).then(
         (match) => {
+          dispatch({
+            type: "settled",
+            id: card.id,
+            choice,
+            delivered: match ? { ...card, proposalId: match.proposalId } : "none",
+          });
           if (match) {
             remains(card, match.proposalId);
-            dispatch({ type: "reliked", card: { ...card, proposalId: match.proposalId } });
           }
         },
-        (error: unknown) => {
-          if (!nothingLeftToUndo(error)) {
-            explain(error, null);
-            if (returnsToLikes(latest.current, { id: card.id, decision: "like", choice })) {
-              dispatch({ type: "reliked", card });
-            }
-          }
-        },
+        (error: unknown) => notUndone(error, card.id, choice),
       );
     },
-    [client, inOrderPerCard],
+    [client, inOrderPerCard, notUndone],
   );
 
   const asked = useRef(0);

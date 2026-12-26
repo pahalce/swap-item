@@ -13,7 +13,7 @@ import type { Command } from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 import type { DealtCard } from "./client.ts";
 import type { Decision } from "./motion.ts";
-import { fresh, lastChoiceOf, reduce, returnsToLikes, stands } from "./session-state.ts";
+import { openDeck, reduce, stands } from "./session-state.ts";
 import type { State } from "./session-state.ts";
 
 type Kind = "選択" | "取り消し";
@@ -24,6 +24,7 @@ type Expected = {
   liked: Set<string>;
   decided: Array<{ id: string; decision: Decision }>;
   sending: Array<{ kind: Kind; id: string; decision: Decision; undone: boolean }>;
+  delivered: Set<string>;
 };
 type Operation = Command<Expected, Screen>;
 
@@ -108,8 +109,8 @@ const unlike = (pick: number): Operation => ({
     if (!card) {
       throw new Error("「ほしい」に外せるカードがありません");
     }
-    const choice = lastChoiceOf(screen.state, card.id);
-    screen.state = reduce(screen.state, { type: "unliked", id: card.id });
+    const choice = ++screen.choices;
+    screen.state = reduce(screen.state, { type: "unliked", id: card.id, choice });
     screen.unanswered.push({ kind: "取り消し", key: card.id, choice, card, decision: "like" });
 
     expected.liked.delete(card.id);
@@ -130,32 +131,34 @@ const answer = (result: "届いた" | "送れなかった", pick: number): Opera
       throw new Error("返事を待つ送信がありません");
     }
     const { kind, key, choice, card, decision } = request;
+    const liked = { ...card, proposalId: null, ended: false };
+    const arrived = {
+      選択: decision === "like" ? liked : ("none" as const),
+      取り消し: decision === "like" ? ("none" as const) : ("unchanged" as const),
+    };
+    screen.state = reduce(screen.state, {
+      type: "settled",
+      id: card.id,
+      choice,
+      delivered: result === "届いた" ? arrived[kind] : "unchanged",
+    });
     if (result === "送れなかった" && kind === "選択" && stands(screen.state, key, choice)) {
       screen.state = reduce(screen.state, { type: "returned", card, choice });
     }
-    if (
-      result === "送れなかった" &&
-      kind === "取り消し" &&
-      returnsToLikes(screen.state, { id: card.id, decision, choice })
-    ) {
-      screen.state = reduce(screen.state, {
-        type: "reliked",
-        card: { ...card, proposalId: null, ended: false },
-      });
-    }
 
-    const changedSince = expected.sending.some(({ id }) => id === sent.id);
+    if (result === "届いた" && sent.kind === "選択" && sent.decision === "like") {
+      expected.delivered.add(sent.id);
+    } else if (result === "届いた" && !(sent.kind === "取り消し" && sent.decision === "pass")) {
+      expected.delivered.delete(sent.id);
+    }
     if (result === "送れなかった" && sent.kind === "選択" && !sent.undone) {
       expected.waiting.add(sent.id);
-      expected.liked.delete(sent.id);
     }
-    if (
-      result === "送れなかった" &&
-      sent.kind === "取り消し" &&
-      sent.decision === "like" &&
-      !changedSince
-    ) {
+    const allAnswered = !expected.sending.some(({ id }) => id === sent.id);
+    if (allAnswered && expected.delivered.has(sent.id)) {
       expected.liked.add(sent.id);
+    } else if (allAnswered) {
+      expected.liked.delete(sent.id);
     }
     expectSameCards(expected, screen);
   },
@@ -200,7 +203,7 @@ const operations = commands(
 );
 
 describe("カードの行き先", () => {
-  it("決める、戻す、外す、それぞれの送信の成否、続きの読み込みがどの順に起きた時も、決めていないカードが1枚ずつ残り、「ほしい」が最後の操作と一致すること", async () => {
+  it("決める、戻す、外す、それぞれの送信の成否、続きの読み込みがどの順に起きた時も、決めていないカードが1枚ずつ残り、「ほしい」が、返事を待つ間は最後の操作と、返事がそろった後はサーバーに届いた内容と一致すること", async () => {
     const sameOperationsEveryRun = { seed: 2026, numRuns: 5000 };
 
     await assert(
@@ -212,16 +215,10 @@ describe("カードの行き先", () => {
             liked: new Set<string>(),
             decided: [],
             sending: [],
+            delivered: new Set<string>(),
           },
           real: {
-            state: {
-              offerId: "渡す品",
-              entries: fresh(cards),
-              index: 0,
-              hasMore: false,
-              hasPassed: false,
-              likes: [],
-            },
+            state: openDeck("渡す品", { cards, hasMore: false, hasPassed: false, likes: [] }),
             choices: 0,
             refills: 0,
             unanswered: [],

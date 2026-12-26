@@ -241,7 +241,10 @@ export const マッチが残ったまま見送ったカード: Story = {
   ...slowRemovalStory,
   name: "「ほしい」を戻した返事を待たずに見送り、マッチが残っていると分かった時、「ほしい」に戻ること",
   args: {
-    ...slowRemovalStory.args,
+    client: fakeClient({
+      decide: fn(async ({ decision }) => (decision === "pass" ? { proposalId: "p1" } : null)),
+      undo: fn(slowRemoval.send),
+    }),
     data: { ...meta.args.data, deck: { ...deck, cards: deck.cards.slice(1) } },
   },
   play: async ({ canvas }) => {
@@ -322,5 +325,48 @@ export const 外せないまま戻したカード: Story = {
     await screen.findByText("通信できませんでした");
     await userEvent.click(canvas.getByRole("button", { name: "ほしい 0件" }));
     await screen.findByText("「ほしい」を選んだ品が、ここに並びます。");
+  },
+};
+
+const unsent = fn(async () => {
+  throw new RequestError("offline");
+});
+export const 届かないまま戻したカード: Story = {
+  name: "「ほしい」と「戻す」がどちらも送れなかった時、「ほしい」に入らないこと",
+  args: { client: fakeClient({ decide: unsent, undo: unsent }) },
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "ほしい" }));
+    await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
+
+    await screen.findByText("通信できませんでした");
+
+    await expectTop("フィルムカメラ");
+    await userEvent.click(canvas.getByRole("button", { name: "ほしい 0件" }));
+    await screen.findByText("「ほしい」を選んだ品が、ここに並びます。");
+  },
+};
+
+const slowChoice = answeredByHand();
+export const 見送りも取り消しも届かないカード: Story = {
+  name: "「ほしい」だけが届き、その後の「戻す」「見送る」がどちらも送れなかった時、「ほしい」に戻ること",
+  args: { client: fakeClient({ decide: fn(slowChoice.send), undo: unsent }) },
+  beforeEach: () => {
+    slowChoice.answers.length = 0;
+  },
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "ほしい" }));
+    await waitFor(() => expect(slowChoice.answers).toHaveLength(1));
+    slowChoice.answers[0]?.arrive();
+    await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
+    await userEvent.click(canvas.getByRole("button", { name: "見送る" }));
+    await waitFor(() => expect(slowChoice.answers).toHaveLength(2));
+
+    slowChoice.answers[1]?.fail();
+
+    await screen.findByText("送れませんでした。このカードはもう一度出てきます");
+    await userEvent.click(canvas.getByRole("button", { name: "ほしい 1件" }));
+    await expect(
+      await screen.findByRole("button", { name: "フィルムカメラを「ほしい」から外す" }),
+    ).toBeVisible();
   },
 };
