@@ -259,6 +259,47 @@ export const マッチが残ったまま見送ったカード: Story = {
   },
 };
 
+export const 返事済みのマッチを見送ったカード: Story = {
+  name: "マッチが残って手元に戻ったカードを見送った時、残っていると伝え、「ほしい」に残ること",
+  args: {
+    data: { ...meta.args.data, deck: { ...deck, cards: deck.cards.slice(1) } },
+    client: fakeClient({
+      decide: fn(async ({ decision }) => (decision === "pass" ? { proposalId: "p1" } : null)),
+      undo: fn(async () => ({ proposalId: "p1" })),
+    }),
+  },
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "ほしい" }));
+    await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
+    await screen.findByText("「双眼鏡」とのマッチは残っています");
+    toaster.dismiss();
+    await waitFor(() =>
+      expect(screen.queryByText("「双眼鏡」とのマッチは残っています")).toBeNull(),
+    );
+
+    await userEvent.click(canvas.getByRole("button", { name: "見送る" }));
+
+    await screen.findByText("「双眼鏡」とのマッチは残っています");
+    await userEvent.click(canvas.getByRole("button", { name: "ほしい 1件" }));
+    await screen.findByRole("link", { name: "双眼鏡とのマッチを見る" });
+  },
+};
+
+export const 条件でマッチした品を見送ったカード: Story = {
+  name: "自分の希望条件でマッチしている品を見送った時、「ほしい」に入らないこと",
+  args: {
+    client: fakeClient({ decide: fn(async () => ({ proposalId: "p1" })) }),
+  },
+  play: async ({ args, canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "見送る" }));
+    await waitFor(() => expect(args.client.decide).toHaveBeenCalledOnce());
+
+    await userEvent.click(canvas.getByRole("button", { name: "ほしい 0件" }));
+
+    await screen.findByText("「ほしい」を選んだ品が、ここに並びます。");
+  },
+};
+
 export const 外せないまま戻したカード: Story = {
   ...slowRemovalStory,
   name: "一覧から外した返事を待たずに戻し、外す送信だけが失敗した時、「ほしい」に残らないこと",

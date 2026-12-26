@@ -52,9 +52,11 @@ export function swipeActions(
       if (decision === "pass") {
         const withdrawEarlierLike = () => repo.remove(owner, pair);
         await withdrawEarlierLike();
-        return (await repo.pass(owner, pair.targetId, now()))
-          ? ok({ match: null })
-          : err("target_unavailable");
+        if (!(await repo.pass(owner, pair.targetId, now()))) {
+          return err("target_unavailable");
+        }
+        const proposalId = await repo.openMatch(owner, pair);
+        return ok({ match: proposalId && { proposalId } });
       }
       if (!(await repo.register(owner, pair, newId()))) {
         const own = await repo.network(owner, pair.itemId);
