@@ -11,7 +11,7 @@ import { Toast, ToastAction, ToastRegion, ToastTitle } from "@ui-sdk/react/toast
 import { useState } from "react";
 import { nameOf } from "./client.ts";
 import type { Card, Client, DealtCard, PageData } from "./client.ts";
-import { Reasons, SwipeDeck } from "./deck.tsx";
+import { SwipeDeck, WantsYours } from "./deck.tsx";
 import { CheckIcon, ChevronIcon, SwapIcon } from "./icons.tsx";
 import { Thumbnail } from "./media.tsx";
 import { toaster, useSwipeSession } from "./session.ts";
@@ -88,7 +88,7 @@ function OfferPicker({
 function SidePanel({ card }: { card: DealtCard }) {
   return (
     <aside data-panel aria-label="この品について">
-      <Reasons card={card} />
+      <WantsYours card={card} />
       <h2>{nameOf(card)}</h2>
       {card.title && card.description ? <p data-about>{card.description}</p> : null}
       <Tags card={card} />
@@ -123,17 +123,17 @@ function SidePanel({ card }: { card: DealtCard }) {
   );
 }
 
-function NoOffer({ drafts }: { drafts: number }) {
+function NoOffer({ unpublished }: { unpublished: number }) {
   return (
     <section data-message>
-      <h1>{drafts ? "あと一歩で始められます" : "まず、渡す品を登録しましょう"}</h1>
+      <h1>{unpublished ? "あと一歩で始められます" : "まず、渡す品を登録しましょう"}</h1>
       <p>
-        {drafts
-          ? "登録済みの品に交換条件がありません。AIに「交換条件を相談したい」と伝えると、スワイプで相手を探せるようになります。"
+        {unpublished
+          ? "登録した品が非公開です。AIに「登録した品を公開して」と伝えると、スワイプで相手を探せるようになります。"
           : "ChatGPTやMuseに「出品したい」と伝えて、届いたリンクで動画を撮るだけです。"}
       </p>
-      <a data-button="primary" href={drafts ? "/items/mine" : "/guide"}>
-        {drafts ? "自分の品を見る" : "使い方を見る"}
+      <a data-button="primary" href={unpublished ? "/items/mine" : "/guide"}>
+        {unpublished ? "自分の品を見る" : "使い方を見る"}
       </a>
     </section>
   );
@@ -243,7 +243,7 @@ export function App({
         </main>
       ) : (
         <main data-single>
-          <NoOffer drafts={data.drafts} />
+          <NoOffer unpublished={data.unpublished} />
         </main>
       )}
       <DetailSheet

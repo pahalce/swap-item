@@ -20,7 +20,7 @@ const meta = {
   component: App,
   beforeEach: () => () => toaster.dismiss(),
   args: {
-    data: { offers: [book, game], drafts: 0, unanswered: 0, offerId: book.id, deck },
+    data: { offers: [book, game], unpublished: 0, unanswered: 0, offerId: book.id, deck },
     client: fakeClient(),
     hint: (): boolean => false,
   },

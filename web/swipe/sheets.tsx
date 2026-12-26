@@ -19,7 +19,7 @@ import type { ReactNode } from "react";
 import { useState, useSyncExternalStore } from "react";
 import { nameOf } from "./client.ts";
 import type { Card, DealtCard, LikedCard } from "./client.ts";
-import { Reasons } from "./deck.tsx";
+import { WantsYours } from "./deck.tsx";
 import { PassIcon, SwapIcon } from "./icons.tsx";
 import { Thumbnail, withIosStillFrame } from "./media.tsx";
 import type { Decision } from "./motion.ts";
@@ -116,7 +116,7 @@ export function DetailSheet({
         {shown ? (
           <div data-scroll data-drawer-no-drag={side === "right" ? "" : undefined}>
             <UncroppedMedia key={shown.id} card={shown} />
-            <Reasons card={shown} />
+            <WantsYours card={shown} />
             <DrawerDescription>
               {(shown.title && shown.description) || "説明はまだありません。"}
             </DrawerDescription>
@@ -175,40 +175,35 @@ export function LikesSheet({
             )}
           </DrawerDescription>
           <ul data-list>
-            {likes.map((card) => {
-              const link = statusOf(card);
-              return (
-                <li key={card.id}>
-                  <span data-thumb>
-                    <Thumbnail item={card} />
-                  </span>
-                  <span data-entry>
-                    <span data-title>{nameOf(card)}</span>
-                    <small data-linked={link && (card.proposalId || !card.ended) ? "" : undefined}>
-                      {link ?? "相手の「ほしい」を待っています"}
-                    </small>
-                  </span>
-                  {card.proposalId ? (
-                    <a
-                      data-button="accent"
-                      href={`/items/proposals/${card.proposalId}`}
-                      aria-label={`${nameOf(card)}とのマッチを見る`}
-                    >
-                      見る
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      data-button="quiet"
-                      aria-label={`${nameOf(card)}を「ほしい」から外す`}
-                      onClick={() => onRemove(card)}
-                    >
-                      外す
-                    </button>
-                  )}
-                </li>
-              );
-            })}
+            {likes.map((card) => (
+              <li key={card.id}>
+                <span data-thumb>
+                  <Thumbnail item={card} />
+                </span>
+                <span data-entry>
+                  <span data-title>{nameOf(card)}</span>
+                  <small data-linked={card.proposalId ? "" : undefined}>{statusOf(card)}</small>
+                </span>
+                {card.proposalId ? (
+                  <a
+                    data-button="accent"
+                    href={`/items/proposals/${card.proposalId}`}
+                    aria-label={`${nameOf(card)}とのマッチを見る`}
+                  >
+                    見る
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    data-button="quiet"
+                    aria-label={`${nameOf(card)}を「ほしい」から外す`}
+                    onClick={() => onRemove(card)}
+                  >
+                    外す
+                  </button>
+                )}
+              </li>
+            ))}
           </ul>
         </div>
       </DrawerContent>

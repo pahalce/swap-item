@@ -1,4 +1,4 @@
-export type StoredState = "listed" | "private" | "draft" | "exchanged";
+export type StoredState = "listed" | "private" | "exchanged";
 
 type StoredItem = {
   owner: string;
@@ -9,7 +9,6 @@ type StoredItem = {
   description?: string | null;
   photo?: string | null;
   video?: string | null;
-  wants?: string;
   createdAt?: number;
 };
 
@@ -24,15 +23,14 @@ export async function storeItem(
     description = null,
     photo = null,
     video = null,
-    wants = "本",
     createdAt = 0,
   }: StoredItem,
 ) {
   const shownInSearch = state === "listed" || state === "exchanged";
   await db
     .prepare(
-      `INSERT INTO items(id,owner,title,description,photo,video,tags,criteria,search_text,exchanged,created_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO items(id,owner,title,description,photo,video,tags,search_text,exchanged,created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`,
     )
     .bind(
       id,
@@ -42,7 +40,6 @@ export async function storeItem(
       photo,
       video,
       JSON.stringify(tags),
-      state === "draft" ? null : JSON.stringify([[wants]]),
       shownInSearch ? [title, description, ...tags].filter(Boolean).join(" ") : null,
       state === "exchanged" ? 1 : 0,
       createdAt,
@@ -66,9 +63,7 @@ export async function storeProposal(
     db.prepare("INSERT INTO proposals(id,status,created_at) VALUES (?,?,0)").bind(id, status),
     ...members.map(({ owner, give, receive }) =>
       db
-        .prepare(
-          "INSERT INTO participants(proposal,owner,give,receive,reason,matched_tags) VALUES (?,?,?,?,'','[\"本\"]')",
-        )
+        .prepare("INSERT INTO participants(proposal,owner,give,receive,reason) VALUES (?,?,?,?,'')")
         .bind(id, owner, give, receive),
     ),
   ]);

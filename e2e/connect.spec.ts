@@ -13,7 +13,7 @@ test("初めての人が、ChatGPTからログインと許可を経てつなぎ�
   await page.getByRole("button", { name: "許可してつなぐ" }).click();
 
   const token = await ai.token();
-  expect(await ai.toolCount(token)).toBe(18);
+  expect(await ai.toolCount(token)).toBe(17);
 
   await page.goto(world.origin + "/account");
   await page.getByRole("button", { name: "ChatGPTとの接続を解除" }).click();

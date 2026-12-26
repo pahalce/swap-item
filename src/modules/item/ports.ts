@@ -1,20 +1,15 @@
 import type { CaptureGate } from "../capture/domain.ts";
 import type { OwnerId } from "../shared/domain.ts";
-import type { ActiveItem, Criteria, Item, ItemId } from "./domain.ts";
+import type { Item, ItemId } from "./domain.ts";
 
 export type ItemRepository = {
   add: (
-    item: ActiveItem & { owner: OwnerId; createdAt: number },
+    item: Item & { owner: OwnerId; createdAt: number },
     consumedGate?: CaptureGate,
   ) => Promise<"added" | "limit_reached" | "gate_closed">;
   inventory: (owner: OwnerId) => Promise<Array<Item>>;
-  setCriteriaAndCancelProposals: (
-    owner: OwnerId,
-    id: ItemId,
-    criteria: Criteria,
-    searchable?: boolean,
-  ) => Promise<boolean>;
-  offeredByOthers: (owner: OwnerId, criteria: Criteria) => Promise<Array<boolean>>;
+  publish: (owner: OwnerId, id: ItemId) => Promise<boolean>;
+  hideWithLikes: (owner: OwnerId, id: ItemId) => Promise<boolean>;
   removeWithProposals: (
     owner: OwnerId,
     id: ItemId,

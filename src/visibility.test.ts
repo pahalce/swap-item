@@ -26,38 +26,41 @@ const found = (result: unknown) =>
 const targets = (result: unknown) =>
   parse(array(object({ targetId: string() })), result).map(({ targetId }) => targetId);
 
-describe("公開設定の維持", () => {
-  it.each([
-    { state: "private", visible: false },
-    { state: "listed", visible: true },
-  ] as const)(
-    "$state の品の交換条件だけを変えた時、公開状態が変わらないこと",
-    async ({ state, visible }) => {
-      const [me, other] = [await connected(), await connected()];
-      const itemId = await storeItem(d1.db, { owner: me.owner, tags: ["本"], state });
+describe("公開の設定", () => {
+  it("品を公開し、また非公開にした時、その間だけ他人の一覧に出ること", async () => {
+    const [me, other] = [await connected(), await connected()];
+    const itemId = await storeItem(d1.db, { owner: me.owner, tags: ["本"], state: "private" });
+    const browse = async () => found(await other.call("browse_items"));
 
-      await me.call("set_conditions", { itemId, alternatives: [["靴"]] });
+    const published = await me.call("set_visibility", { itemId, searchable: true });
+    const whilePublished = await browse();
+    const hidden = await me.call("set_visibility", { itemId, searchable: false });
+    const afterwards = await browse();
 
-      expect(await me.call("list_items")).toMatchObject([{ status: state, criteria: [["靴"]] }]);
-      expect(found(await other.call("browse_items"))).toEqual(visible ? [itemId] : []);
-    },
-  );
+    expect(published).toMatchObject({ id: itemId, status: "listed", nextActions: [] });
+    expect(whilePublished).toEqual([itemId]);
+    expect(hidden).toMatchObject({ id: itemId, status: "private" });
+    expect(afterwards).toEqual([]);
+  });
 
-  it("自分の公開中の品だけが希望に一致する時、一致する品がないと警告すること", async () => {
-    const me = await connected();
-    await storeItem(d1.db, { owner: me.owner, tags: ["靴"] });
-    const itemId = await storeItem(d1.db, { owner: me.owner, tags: ["本"], state: "draft" });
+  it("公開中の品をもう一度公開した時、「ほしい」とマッチが残ること", async () => {
+    const [me, other] = [await connected(), await connected()];
+    const itemId = await storeItem(d1.db, { owner: me.owner, tags: ["本"] });
+    const targetId = await storeItem(d1.db, { owner: other.owner, tags: ["時計"] });
+    await me.call("register_interest", { itemId, targetId });
+    await other.call("register_interest", { itemId: targetId, targetId: itemId });
 
-    const result = await me.call("set_conditions", { itemId, alternatives: [["靴"]] });
+    await me.call("set_visibility", { itemId, searchable: true });
 
-    expect(result).toMatchObject({ warnings: [{ code: "no_matching_listings" }] });
+    expect(await me.call("list_proposals")).toMatchObject([{ status: "pending" }]);
+    expect(targets(await other.call("list_interests"))).toEqual([itemId]);
   });
 });
 
 async function candidate() {
   const me = await connected();
-  const itemId = await storeItem(d1.db, { owner: me.owner, tags: ["本"], wants: "靴" });
-  const targetId = await storeItem(d1.db, { owner: "other", tags: ["時計"], wants: "絵" });
+  const itemId = await storeItem(d1.db, { owner: me.owner, tags: ["本"] });
+  const targetId = await storeItem(d1.db, { owner: "other", tags: ["時計"] });
   await me.call("register_interest", { itemId, targetId });
   return { me, pair: { itemId, targetId } };
 }
@@ -136,9 +139,11 @@ describe("検索と候補の並び", () => {
 
   it("候補が表示件数を超える時、続きがあると伝え、除外した品は返さないこと", async () => {
     const me = await connected();
-    const itemId = await storeItem(d1.db, { owner: me.owner, tags: ["本"], wants: "時計" });
+    const itemId = await storeItem(d1.db, { owner: me.owner, tags: ["本"] });
     for (const title of ["時計1", "時計2"]) {
-      await storeItem(d1.db, { owner: title, title, tags: ["時計"] });
+      const { owner, call } = await connected();
+      const offered = await storeItem(d1.db, { owner, title, tags: ["時計"] });
+      await call("register_interest", { itemId: offered, targetId: itemId });
     }
     const page = object({ candidates: array(object({ id: string() })) });
 
@@ -155,23 +160,6 @@ describe("検索と候補の並び", () => {
     expect(seen).toHaveLength(1);
     expect(ids(parse(page, next).candidates)).toHaveLength(1);
     expect(ids(parse(page, next).candidates)).not.toEqual(seen);
-  });
-
-  it("誰ともつながらない品だけがある時、自分の希望に合う品から順に出ること", async () => {
-    const me = await connected();
-    const itemId = await storeItem(d1.db, { owner: me.owner, tags: ["本"], wants: "時計" });
-    const wanted = await storeItem(d1.db, { owner: "other", tags: ["時計"], wants: "絵" });
-    const newer = await storeItem(d1.db, {
-      owner: "other",
-      tags: ["皿"],
-      wants: "絵",
-      createdAt: 1,
-    });
-
-    const deck = await (await me.open("/items/swipe/deck?item=" + itemId)).json();
-
-    const cards = object({ cards: array(object({ id: string() })) });
-    expect(ids(parse(cards, deck).cards)).toEqual([wanted, newer]);
   });
 
   it("提案が4件ある時、検索のおすすめには新しい3件だけを返し、一覧は新しい順にすること", async () => {

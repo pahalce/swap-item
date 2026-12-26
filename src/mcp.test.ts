@@ -5,7 +5,7 @@ import { origin } from "../tests/google.ts";
 import { book, rejected, setupMcp } from "../tests/mcp.ts";
 import app from "./index.ts";
 
-const { d1, rpc, call, message, publish, list, register, proposal, vote } = setupMcp();
+const { d1, rpc, call, message, publish, list, register, like, match, vote } = setupMcp();
 
 describe("交換基盤", () => {
   it("無効なトークンでMCPを呼んだ時、つなぎ直しが要る理由と手順をJSON-RPCのエラーで返すこと", async () => {
@@ -42,11 +42,10 @@ describe("交換基盤", () => {
   });
 
   it("別の利用者が品物や提案のIDを指定した時、閲覧も変更もできないこと", async () => {
-    const itemId = await list("a", "本", "時計");
-    await list("b", "時計", "本");
-    const id = await proposal("a");
+    const itemId = await list("a", "本");
+    const id = await match("a", itemId, "b", await list("b", "時計"));
 
-    const edit = await call("c", "set_conditions", { itemId, alternatives: [["靴"]] });
+    const edit = await call("c", "set_visibility", { itemId, searchable: false });
     const decision = await vote("c", id);
 
     expect(edit).toEqual(rejected("見つかりません"));
@@ -56,18 +55,17 @@ describe("交換基盤", () => {
     expect(await call("a", "list_proposals")).toMatchObject([{ status: "pending" }]);
   });
 
-  it("MCPのツールを取得した時、HTTP APIと同じ18操作を利用できること", async () => {
+  it("MCPのツールを取得した時、HTTP APIと同じ17操作を利用できること", async () => {
     const names = [
       "search_items",
       "browse_items",
       "find_exchange_candidates",
-      "simulate_matching",
       "register_interest",
       "remove_interest",
       "list_interests",
       "register_item",
       "list_items",
-      "set_conditions",
+      "set_visibility",
       "remove_item",
       "prepare_item",
       "get_capture_video",
@@ -114,32 +112,23 @@ describe("交換基盤", () => {
   );
 });
 
-describe("自由探索と交換可能性", () => {
+describe("自由探索と、自分の品をほしい人", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
   it.each([
     {
       input: { videoAnalysis: book },
-      expected: { status: "draft", searchable: false, nextActions: [{ action: "set_conditions" }] },
+      expected: { status: "private", nextActions: [{ action: "set_visibility" }] },
       found: false,
     },
     {
-      input: {
-        videoAnalysis: book,
-        alternatives: [["時計"]],
-        searchable: false,
-      },
-      expected: { status: "private", searchable: false, nextActions: [{ action: "publish" }] },
-      found: false,
-    },
-    {
-      input: { videoAnalysis: book, alternatives: [["時計"]], searchable: true },
-      expected: { status: "listed", searchable: true, nextActions: [] },
+      input: { videoAnalysis: book, searchable: true },
+      expected: { status: "listed", nextActions: [] },
       found: true,
     },
   ])(
-    "登録時の条件と公開指定に応じて、登録結果に公開状態と次の手順が含まれ他人の一覧に反映されること（$expected.status）",
+    "登録時の公開指定に応じて、登録結果に公開状態と次の手順が含まれ他人の一覧に反映されること（$expected.status）",
     async ({ input, expected, found }) => {
       const user = "a";
 
@@ -154,11 +143,11 @@ describe("自由探索と交換可能性", () => {
 
   it("検索語なしで一覧した時、他人の公開中の品を新着順に返し、閲覧済みの品を除外して続きを取得できること", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: 1000 });
-    const older = await list("b", "双眼鏡", "本");
+    const older = await list("b", "双眼鏡");
     vi.setSystemTime(2000);
-    const newer = await list("c", "フィルムカメラ", "本");
+    const newer = await list("c", "フィルムカメラ");
     vi.useRealTimers();
-    await list("a", "文庫本", "時計");
+    await list("a", "文庫本");
     await register("d", { description: "非公開のケトル", tags: ["ケトル"] });
 
     const first = await call("a", "browse_items", { limit: 1 });
@@ -185,90 +174,54 @@ describe("自由探索と交換可能性", () => {
     });
   });
 
-  it("仮条件を試す時、保存せずに相手も希望している公開品の増減を返すこと", async () => {
-    const itemId = await list("a", "本", "時計");
-    await list("b", "時計", "本");
-    await list("c", "靴", "本");
-    await list("d", "靴", "時計");
-    const input = { itemId, alternatives: [[" 靴 "]] };
-    const before = await call("a", "list_items");
-
-    const mine = await call("a", "simulate_matching", input);
-    const other = await call("b", "simulate_matching", input);
-    const after = await call("a", "list_items");
-
-    expect(mine).toEqual({ current: 1, simulated: 1, added: 1, removed: 1 });
-    expect(other).toEqual(rejected("見つかりません"));
-    expect(after).toEqual(before);
-  });
-
-  it("個別に追加した希望がある品で仮条件を試す時、その希望を維持して件数を返すこと", async () => {
-    const itemId = await list("a", "本", "時計");
-    const targetId = await list("b", "帽子", "本");
-    await list("c", "靴", "本");
-    await call("a", "register_interest", { itemId, targetId });
-
-    const result = await call("a", "simulate_matching", { itemId, alternatives: [["靴"]] });
-
-    expect(result).toEqual({ current: 1, simulated: 2, added: 1, removed: 0 });
-  });
-
-  it("本人の品を指定した時、その品を希望する人の公開品だけを、本人の希望への適合とともに返すこと", async () => {
-    const itemId = await list("a", "文庫本", "時計");
-    const watch = await list("b", "時計", "文庫本");
-    const camera = await list("c", "カメラ", "文庫本");
-    await list("d", "靴", "時計");
-    await register("d", {
-      description: "鞄",
-      tags: ["鞄"],
-      alternatives: [["文庫本"]],
-      searchable: false,
-    });
+  it("自分の品をほしい人がいる時、その人の公開中の品のうち、まだ決めていない品だけを返すこと", async () => {
+    const itemId = await list("a", "文庫本");
+    const [watch, camera, bag] = [
+      await list("b", "時計"),
+      await list("c", "カメラ"),
+      await list("d", "鞄"),
+    ];
+    await list("e", "靴");
+    await like("b", watch, itemId);
+    await like("c", camera, itemId);
+    await like("d", bag, itemId);
+    await like("a", itemId, camera);
+    await call("d", "set_visibility", { itemId: bag, searchable: false });
 
     const result = await call("a", "find_exchange_candidates", { itemId });
 
     expect(result).toEqual({
-      item: { id: itemId, status: "listed", nextActions: [] },
-      candidates: [
-        {
-          id: watch,
-          title: "時計",
-          description: "時計",
-          tags: ["時計"],
-          match: { matchesYourConditions: true, reason: expect.any(String) },
-        },
-        {
-          id: camera,
-          title: "カメラ",
-          description: "カメラ",
-          tags: ["カメラ"],
-          match: { matchesYourConditions: false, reason: expect.any(String) },
-        },
-      ],
+      candidates: [{ id: watch, title: "時計", description: "時計", tags: ["時計"] }],
       hasMore: false,
     });
   });
 
-  it("他人の品を指定した時、交換可能性を返さないこと", async () => {
-    const itemId = await list("b", "時計", "文庫本");
+  it("他人の品を指定した時、だれがほしいかを返さないこと", async () => {
+    const itemId = await list("b", "時計");
 
     const result = await call("a", "find_exchange_candidates", { itemId });
 
     expect(result).toEqual(rejected("見つかりません"));
   });
 
-  it("条件のない下書きで候補を探した時、先に条件を設定するよう案内すること", async () => {
-    const itemId = await register("a", { description: "文庫本", tags: ["文庫本"] });
-    await list("b", "時計", "文庫本");
+  it("自分の品をほしい人がまだいない時、ほしい品を探して「ほしい」に入れるよう案内すること", async () => {
+    const itemId = await list("a", "文庫本");
+    await list("b", "時計");
 
-    const found = await call("a", "find_exchange_candidates", { itemId });
-    const empty = await call("b", "find_exchange_candidates", {
-      itemId: await register("b", { description: "靴", tags: ["靴"] }),
+    const result = await call("a", "find_exchange_candidates", { itemId });
+
+    expect(result).toMatchObject({
+      candidates: [],
+      hint: expect.stringContaining("register_interest"),
     });
+  });
 
-    const guidance = expect.stringMatching(/set_conditions.*register_interest/u);
-    expect(found).toMatchObject({ candidates: [{ match: { reason: guidance } }] });
-    expect(empty).toMatchObject({ candidates: [], hint: guidance });
+  it("非公開の品をほしい人を探した時、先に公開するよう案内すること", async () => {
+    const itemId = await register("a", { description: "文庫本", tags: ["文庫本"] });
+
+    const result = await call("a", "find_exchange_candidates", { itemId });
+
+    expect(result).toEqual(rejected("set_visibility"));
   });
 
   it("上限を超える引数を指定した時、項目名を含むエラーを返すこと", async () => {

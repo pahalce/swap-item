@@ -10,12 +10,11 @@ export const card = (id: string, title: string, photo: string | null = null): De
   photo,
   video: null,
   wantsYours: false,
-  wanted: false,
 });
 export const book = card("book", "小説の文庫本セット");
 export const game = card("game", "ボードゲーム", "/seed/burner.jpg");
 export const cards = [
-  { ...card("camera", "フィルムカメラ", "/seed/camera.jpg"), wantsYours: true, wanted: true },
+  { ...card("camera", "フィルムカメラ", "/seed/camera.jpg"), wantsYours: true },
   { ...card("binoculars", "双眼鏡", "/seed/binoculars.jpg"), wantsYours: true },
   card("kettle", "ステンレスケトル", "/seed/kettle.jpg"),
   card("guitar", "アコースティックギター", "/seed/guitar.jpg"),

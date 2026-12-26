@@ -20,8 +20,8 @@ test("ブラウザの文字を2倍にした時、スワイプの操作が1画面
   swipe,
 }) => {
   await world.login();
-  await world.item({ title: "文庫本" });
-  await world.item({ title: "ケトル", owner: "b", wants: "雑貨" });
+  const book = await world.item({ title: "文庫本" });
+  await world.like(await world.item({ title: "ケトル", owner: "b" }), book);
   await swipe.open();
 
   await test.step("説明が2倍の大きさで表示され、横にはみ出さない", async () => {

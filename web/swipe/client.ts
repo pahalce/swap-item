@@ -10,7 +10,7 @@ const card = object({
   photo: nullable(string()),
   video: nullable(string()),
 });
-const dealt = object({ ...card.entries, wantsYours: boolean(), wanted: boolean() });
+const dealt = object({ ...card.entries, wantsYours: boolean() });
 const liked = object({ ...dealt.entries, proposalId: nullable(string()), ended: boolean() });
 const deck = object({
   cards: array(dealt),
@@ -20,7 +20,7 @@ const deck = object({
 });
 export const pageData = object({
   offers: array(card),
-  drafts: number(),
+  unpublished: number(),
   unanswered: number(),
   offerId: nullable(string()),
   deck: nullable(deck),

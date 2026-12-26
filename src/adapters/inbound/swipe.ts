@@ -1,15 +1,15 @@
 import { html, raw } from "hono/html";
-import type { describeCards } from "../../modules/discovery/domain.ts";
+import type { InferOutput } from "valibot";
+import type { Card, liked } from "../../modules/discovery/domain.ts";
 import { canOffer } from "../../modules/item/domain.ts";
 import type { Item } from "../../modules/item/domain.ts";
 import { brand } from "./layout.ts";
 
-type Card = ReturnType<typeof describeCards>[number];
 type Deck = {
   cards: ReadonlyArray<Card>;
   hasMore: boolean;
   hasPassed: boolean;
-  likes: ReadonlyArray<Card & { proposalId: string | null; ended: boolean }>;
+  likes: ReadonlyArray<InferOutput<typeof liked>>;
 };
 
 const assets = import.meta.env.DEV
@@ -23,16 +23,23 @@ export function describeInventory(items: ReadonlyArray<Item>, selected: string |
     const { id, title, description, tags, photo, video } = item;
     return canOffer(item) ? [{ id, title, description, tags, photo, video }] : [];
   });
-  const drafts = items.filter((item) => item.status === "draft").length;
-  return { offers, drafts, offer: offers.find(({ id }) => id === selected) ?? offers[0] ?? null };
+  const unpublished = items.filter(({ status }) => status === "private").length;
+  const offer = offers.find(({ id }) => id === selected) ?? offers[0] ?? null;
+  return { offers, unpublished, offer };
 }
 
 export function swipePage(
-  { offers, drafts, offer }: ReturnType<typeof describeInventory>,
+  { offers, unpublished, offer }: ReturnType<typeof describeInventory>,
   deck: Deck | null,
   unanswered: number,
 ) {
-  const data = JSON.stringify({ offers, drafts, unanswered, offerId: offer?.id ?? null, deck });
+  const data = JSON.stringify({
+    offers,
+    unpublished,
+    unanswered,
+    offerId: offer?.id ?? null,
+    deck,
+  });
   return html`<!doctype html>
     <html lang="ja">
       <head>

@@ -3,11 +3,11 @@ import { memo } from "react";
 import type { ReactNode } from "react";
 import { nameOf } from "./client.ts";
 import type { DealtCard } from "./client.ts";
-import { CheckIcon, DetailIcon, PassIcon, SwapIcon, UndoIcon } from "./icons.tsx";
+import { DetailIcon, PassIcon, SwapIcon, UndoIcon } from "./icons.tsx";
 import { Media } from "./media.tsx";
 import type { Decision } from "./motion.ts";
 import { swipeDeck } from "./swipe-deck.ts";
-import { linkOf, wishOf } from "./words.ts";
+import { wantsYours } from "./words.ts";
 
 const Parts = createParts(swipeDeck, {
   root: "div",
@@ -23,24 +23,13 @@ export type DeckItem = { key: string; card: DealtCard; decision: Decision | null
 const keptWhileFlying = 6;
 const keptAhead = 4;
 
-export function Reasons({ card }: { card: DealtCard }) {
-  const [link, wish] = [linkOf(card), wishOf(card)];
-  return (
-    <>
-      {link ? (
-        <p data-reason="link">
-          <SwapIcon />
-          {link}
-        </p>
-      ) : null}
-      {wish ? (
-        <p data-reason="wish">
-          <CheckIcon />
-          {wish}
-        </p>
-      ) : null}
-    </>
-  );
+export function WantsYours({ card }: { card: DealtCard }) {
+  return card.wantsYours ? (
+    <p data-wants-yours>
+      <SwapIcon />
+      {wantsYours}
+    </p>
+  ) : null;
 }
 
 const CardFace = memo(function CardFace({
@@ -59,7 +48,7 @@ const CardFace = memo(function CardFace({
           <Media item={item} playing={playing} eager={eager} />
         </div>
         <div data-caption>
-          <Reasons card={item} />
+          <WantsYours card={item} />
           <h2>{nameOf(item)}</h2>
           {item.title && item.description ? <p data-about>{item.description}</p> : null}
         </div>

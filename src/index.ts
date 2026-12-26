@@ -152,7 +152,7 @@ app.get("/items/swipe/deck", async (c) => {
   }
   const input = safeParse(deckInput, { itemId: c.req.query("item") });
   const deck = input.success ? await pages.deck(input.output) : null;
-  return deck?.ok ? c.json(deck.value) : c.json({ error: errorMessages.item_not_found }, 404);
+  return deck?.ok ? c.json(deck.value) : c.json({ error: errorMessages.item_not_offered }, 404);
 });
 
 app.on("POST", ["/items/swipe/decisions", "/items/swipe/undo"], async (c) => {
@@ -170,7 +170,7 @@ app.on("POST", ["/items/swipe/decisions", "/items/swipe/undo"], async (c) => {
   if (result.ok) {
     return c.json(result.value);
   }
-  const ownItemMissing = result.error === "item_not_found";
+  const ownItemMissing = result.error === "item_not_offered";
   return c.json({ error: errorMessages[result.error] }, ownItemMissing ? 404 : 409);
 });
 
@@ -210,8 +210,8 @@ app.on("GET", paths, async (c) => {
     const [offers, items] = await Promise.all([pages.proposals.listProposals(), pages.mine()]);
     const stock = items.some(canOffer)
       ? "ready"
-      : items.some(({ status }) => status === "draft")
-        ? "draft"
+      : items.some(({ status }) => status === "private")
+        ? "unpublished"
         : "none";
     const id = c.req.param("proposal");
     if (!id) {
