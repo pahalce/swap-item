@@ -1,0 +1,37 @@
+name: Warm caches
+
+# PRから使えるキャッシュは、そのPR自身とmainが作ったものだけ。PRで検証済みの内容は
+# mainで検証し直さない（deploy-staging.yml）ため、mainのキャッシュはここで作る。
+on:
+  push:
+    branches:
+      - main
+  # ランナーのイメージの更新に追いつき、7日間使われずに消えるのも防ぐ。
+  schedule:
+    - cron: "17 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: warm-caches
+  cancel-in-progress: true
+
+jobs:
+  warm:
+    name: Dependencies and browsers
+    # キャッシュはランナーのイメージごとに分かれるため、CIと同じランナーで作る。
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up the project
+        uses: ./.github/actions/setup
+
+      - name: Set up browsers
+        uses: ./.github/actions/setup-browsers
+        with:
+          save: true

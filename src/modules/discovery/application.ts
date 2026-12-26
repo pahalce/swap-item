@@ -1,4 +1,5 @@
 import type { InferOutput } from "valibot";
+import { toCriteria } from "../item/domain.ts";
 import { err, ok } from "../shared/domain.ts";
 import type { OwnerId } from "../shared/domain.ts";
 import {
@@ -7,6 +8,7 @@ import {
   describeCards,
   emptySearch,
   exchangeCandidates,
+  simulateMatching,
   searchTerms,
 } from "./domain.ts";
 import type {
@@ -16,6 +18,7 @@ import type {
   InterestInput,
   searchInput,
   swipeInput,
+  simulationInput,
 } from "./domain.ts";
 import type { Propose } from "../matching/domain.ts";
 import type { Recommender } from "../recommendation/domain.ts";
@@ -108,6 +111,16 @@ export function discoveryActions(
       const network = await repo.network(owner, itemId);
       return network
         ? ok(exchangeCandidates(network.mine, network.listings, recommend, options))
+        : err("item_not_found");
+    },
+    async simulateMatching({ itemId, alternatives }: InferOutput<typeof simulationInput>) {
+      const criteria = toCriteria(alternatives);
+      if (!criteria.ok) {
+        return criteria;
+      }
+      const network = await repo.network(owner, itemId);
+      return network
+        ? ok(simulateMatching(network.mine, network.listings, criteria.value))
         : err("item_not_found");
     },
     async registerInterest(pair: InterestInput) {

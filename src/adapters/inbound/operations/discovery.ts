@@ -2,6 +2,7 @@ import { strictObject } from "valibot";
 import {
   browseInput,
   candidatesInput,
+  simulationInput,
   interestInput,
   searchInput,
 } from "../../../modules/discovery/domain.ts";
@@ -53,6 +54,16 @@ export const discoveryOperations = [
       const result = await actions.findExchangeCandidates(input);
       return result.ok ? ok(describeCandidates(result.value)) : result;
     },
+  ),
+  operation(
+    "simulate_matching",
+    {
+      description:
+        "本人の未交換品のタグ条件を仮にalternativesに置き換え、相手も本人の品を希望している公開品のうち、条件に合う件数を比較する。内側のタグはすべて一致、外側はいずれか一致。個別に追加した希望は維持。currentは現在、simulatedは仮条件、addedは新たに合う品、removedは合わなくなる品の件数。成立は保証されない。保存もマッチの作成も行わない。条件変更は本人の同意後にset_conditionsで行う。",
+      inputSchema: simulationInput,
+      annotations: { readOnlyHint: true },
+    },
+    (input, actions) => actions.simulateMatching(input),
   ),
   operation(
     "register_interest",

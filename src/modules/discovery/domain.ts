@@ -23,10 +23,12 @@ import {
   itemView,
   listing,
   normalize,
+  setConditions,
   tags,
   tagsInput,
   text,
 } from "../item/domain.ts";
+import type { Criteria } from "../item/domain.ts";
 import { proposalId } from "../exchange/domain.ts";
 import { match } from "../matching/domain.ts";
 import type { Recommender, Signals } from "../recommendation/domain.ts";
@@ -50,6 +52,10 @@ export const candidatesInput = strictObject({
   itemId: itemIdInput,
   limit: pageSize,
   excludeItemIds,
+});
+export const simulationInput = strictObject({
+  itemId: itemIdInput,
+  alternatives: setConditions.entries.alternatives,
 });
 const summary = {
   title: itemView.entries.title,
@@ -181,6 +187,34 @@ function relate(
   };
 }
 
+const listingsWanting = (mine: Mine, listings: ReadonlyArray<Candidate>) =>
+  listings.flatMap((item) => {
+    const signals = relate(mine, item, item);
+    return item.status === "listed" && signals.theyWant ? [{ item, ...signals }] : [];
+  });
+
+export function simulateMatching(
+  mine: Mine,
+  listings: ReadonlyArray<Candidate>,
+  criteria: Criteria,
+) {
+  const current = {
+    criteria: mine.status === "draft" ? [] : mine.criteria,
+    interests: mine.interests,
+  };
+  const proposed = { ...current, criteria };
+  const compared = listingsWanting(mine, listings).map(({ item }) => ({
+    before: match(current, item) !== null,
+    after: match(proposed, item) !== null,
+  }));
+  return {
+    current: compared.filter(({ before }) => before).length,
+    simulated: compared.filter(({ after }) => after).length,
+    added: compared.filter(({ before, after }) => !before && after).length,
+    removed: compared.filter(({ before, after }) => before && !after).length,
+  };
+}
+
 export function exchangeCandidates(
   mine: Mine,
   listings: ReadonlyArray<Candidate>,
@@ -188,11 +222,7 @@ export function exchangeCandidates(
   { limit, excludeItemIds }: Omit<InferOutput<typeof candidatesInput>, "itemId">,
 ) {
   const excluded = new Set(excludeItemIds);
-  const wanting = listings.flatMap((item) => {
-    const signals = relate(mine, item, item);
-    const shown = item.status === "listed" && !excluded.has(item.id);
-    return shown && signals.theyWant ? [{ item, ...signals }] : [];
-  });
+  const wanting = listingsWanting(mine, listings).filter(({ item }) => !excluded.has(item.id));
   const ranked = recommend(wanting).map(({ item, youWant }) => ({
     id: item.id,
     title: item.title,

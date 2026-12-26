@@ -1,0 +1,69 @@
+name: Set up browsers
+description: テストに使うChromiumとWebKit、必要なライブラリとフォントを用意する（先にsetupを実行する）
+
+inputs:
+  save:
+    description: キャッシュがない時に作って保存するか。保存には時間がかかるため、1つのジョブだけで true にする
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    # ライブラリはランナーのイメージに合わせて入るため、イメージの版が変われば作り直す。
+    - name: Find versions
+      id: versions
+      shell: bash
+      run: |
+        echo "playwright=$(node -p 'require("playwright/package.json").version')" >> "$GITHUB_OUTPUT"
+        echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+
+    - name: Restore browsers
+      id: browsers
+      uses: actions/cache/restore@v5
+      with:
+        path: |
+          ~/.cache/ms-playwright
+          ~/.cache/browser-system.tar
+        key: browsers-${{ runner.arch }}-${{ steps.versions.outputs.image }}-${{ steps.versions.outputs.playwright }}-${{ hashFiles('.github/actions/setup-browsers/action.yml') }}
+
+    # aptは速い時でも20秒かかり、配布元が遅いと何分も止まる。インストールで
+    # 増えたファイルをまとめて保存し、次からは展開だけで済ませる。
+    - name: Install browsers
+      if: steps.browsers.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        dpkg-query --show | sort > "$RUNNER_TEMP/packages-before"
+        touch "$RUNNER_TEMP/before-install"
+        sleep 1
+        playwright install --with-deps --only-shell chromium webkit
+
+    # /usr 全体から新しいファイルを探すと1分以上かかる。増えたパッケージのファイルに、
+    # インストール時に作られるリンクや索引（ld.so.cache など）の置き場所を足す。
+    - name: Collect system libraries
+      if: steps.browsers.outputs.cache-hit != 'true' && inputs.save == 'true'
+      shell: bash
+      run: |
+        {
+          dpkg-query --show | sort | comm -13 "$RUNNER_TEMP/packages-before" - | cut -f1 | xargs dpkg --listfiles
+          sudo find /etc "/usr/lib/$(uname -m)-linux-gnu" /usr/share/fonts /usr/share/glib-2.0 /var/cache/fontconfig \
+            -xdev -cnewer "$RUNNER_TEMP/before-install"
+        } | grep -vE '^/usr/share/(doc|man)/' | sort -u \
+          | while IFS= read -r file; do
+              if [ -L "$file" ] || [ -f "$file" ]; then printf '%s\n' "$file"; fi
+            done > "$RUNNER_TEMP/system-files"
+        sudo tar --create --file "$HOME/.cache/browser-system.tar" --files-from "$RUNNER_TEMP/system-files"
+        sudo chown "$USER" "$HOME/.cache/browser-system.tar"
+
+    - name: Save browsers
+      if: steps.browsers.outputs.cache-hit != 'true' && inputs.save == 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: |
+          ~/.cache/ms-playwright
+          ~/.cache/browser-system.tar
+        key: ${{ steps.browsers.outputs.cache-primary-key }}
+
+    - name: Restore system libraries
+      if: steps.browsers.outputs.cache-hit == 'true'
+      shell: bash
+      run: sudo tar --extract --file "$HOME/.cache/browser-system.tar" --directory /
