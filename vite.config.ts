@@ -11,6 +11,7 @@ const fixedNamesWrittenIntoWorkerPages = {
       ? "app/[name][extname]"
       : "app/[name]-[hash][extname]",
 };
+const workersLeavingRoomForOtherWorktrees = 2;
 const testsRunInNode = Boolean(process.env.VITEST);
 
 export default defineConfig({
@@ -162,6 +163,7 @@ export default defineConfig({
   test: {
     include: ["{src,web,lint,scripts}/**/*.test.ts"],
     isolate: false,
+    maxWorkers: workersLeavingRoomForOtherWorktrees,
     testTimeout: 30_000,
     hookTimeout: 30_000,
     alias: {
