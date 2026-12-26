@@ -28,7 +28,9 @@ const blockSchema = looseObject({
 const eventSchema = looseObject({
   type: string(),
   parent_tool_use_id: nullish(string()),
-  message: optional(looseObject({ content: union([string(), array(blockSchema)]) })),
+  message: optional(
+    union([string(), looseObject({ content: union([string(), array(blockSchema)]) })]),
+  ),
   result: optional(string()),
   subtype: optional(string()),
   total_cost_usd: optional(number()),
@@ -81,7 +83,7 @@ export function readTranscript(jsonLines: string): Transcript {
       transcript.costUsd = event.total_cost_usd ?? 0;
       transcript.turns += event.num_turns ?? 0;
     }
-    const content = event.message?.content;
+    const content = typeof event.message === "object" ? event.message.content : null;
     if (event.parent_tool_use_id || !Array.isArray(content)) {
       continue;
     }

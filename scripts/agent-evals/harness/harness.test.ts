@@ -14,7 +14,7 @@ const spoken = (text: string, parent: string | null) =>
 describe("実行の記録", () => {
   it("ツールの呼び出しと結果が別の行にある時、1つの呼び出しにまとめて順番どおりに返すこと", () => {
     const jsonLines = [
-      line({ type: "system", message: "起動" }).replace('"message":"起動"', '"note":"起動"'),
+      line({ type: "system", subtype: "permission_denied", message: "許可が要ります" }),
       line({
         type: "assistant",
         message: {
