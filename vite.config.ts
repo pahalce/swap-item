@@ -1,27 +1,37 @@
 import cloudflare from "@cloudflare/oxlint-config/vite-plus";
 import { cloudflare as cloudflarePlugin } from "@cloudflare/vite-plugin";
+import tailwindcss from "@tailwindcss/vite";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import react from "@vitejs/plugin-react";
 import { defineConfig, lazyPlugins } from "vite-plus";
 
 const neverAsDataUrl = 0;
-const fixedNamesWrittenIntoWorkerPages = {
-  entryFileNames: "app/[name].js",
-  chunkFileNames: "app/[name]-[hash].js",
+const immutable = "app/hashed/[name]-[hash]";
+const fixedNameWrittenIntoWorkerPages = "app/[name][extname]";
+const fileNames = {
+  entryFileNames: `${immutable}.js`,
+  chunkFileNames: `${immutable}.js`,
   assetFileNames: ({ names }: { names: ReadonlyArray<string> }) =>
-    names.some((name) => name.endsWith(".css"))
-      ? "app/[name][extname]"
-      : "app/[name]-[hash][extname]",
+    names.includes("fonts.css") ? fixedNameWrittenIntoWorkerPages : `${immutable}[extname]`,
 };
 const workersLeavingRoomForOtherWorktrees = 2;
 const testsRunInNode = Boolean(process.env.VITEST);
+
+const frameworkFreeScreens = {
+  group: ["@tanstack/*", "**/routes/**", "**/router*"],
+  message: "Screens must move to another framework unchanged. Use web/ui/navigation.tsx.",
+};
+const wrappedUiSdk = { group: ["@ui-sdk/*"], message: "Wrap the UI SDK in web/ui." };
 
 export default defineConfig({
   staged: {
     "*": "vp check --fix",
   },
   fmt: {
-    ignorePatterns: ["migrations/**"],
+    ignorePatterns: ["migrations/**", "web/routeTree.gen.ts"],
   },
   lint: {
+    ignorePatterns: ["web/routeTree.gen.ts"],
     extends: [cloudflare],
     env: { ...cloudflare.env, worker: true },
     jsPlugins: [
@@ -123,6 +133,7 @@ export default defineConfig({
                 "**/outbound/**",
                 "**/composition.ts",
                 "**/index.ts",
+                "**/app.ts",
                 "drizzle-orm",
                 "drizzle-orm/**",
               ],
@@ -136,7 +147,13 @@ export default defineConfig({
           "no-restricted-imports": [
             "error",
             {
-              patterns: ["**/inbound/**", "**/composition.ts", "**/index.ts", "**/application.ts"],
+              patterns: [
+                "**/inbound/**",
+                "**/composition.ts",
+                "**/index.ts",
+                "**/app.ts",
+                "**/application.ts",
+              ],
             },
           ],
         },
@@ -145,6 +162,19 @@ export default defineConfig({
         files: ["src/**"],
         rules: { "no-console": ["error", { allow: ["error", "warn"] }] },
       },
+      ...[
+        { files: ["web/ui/**"], patterns: [frameworkFreeScreens] },
+        { files: ["web/screens/**"], patterns: [frameworkFreeScreens, wrappedUiSdk] },
+        { files: ["web/routes/**", "web/*.ts", "web/*.tsx"], patterns: [wrappedUiSdk] },
+      ].map(({ files, patterns }) => ({
+        files,
+        rules: {
+          "no-restricted-imports": ["error", { patterns }] satisfies [
+            "error",
+            { patterns: Array<{ group: Array<string>; message: string }> },
+          ],
+        },
+      })),
       {
         files: ["web/**/*.stories.tsx"],
         rules: { "typescript/unbound-method": "off" },
@@ -167,7 +197,17 @@ export default defineConfig({
       "typecheck:cached": ["cf workers types", "tsc", "tsc -p scripts", "tsc -p web", "tsc -p e2e"],
     },
   },
-  plugins: lazyPlugins(() => (testsRunInNode ? [] : [cloudflarePlugin()])) ?? [],
+  plugins:
+    lazyPlugins(() =>
+      testsRunInNode
+        ? []
+        : [
+            cloudflarePlugin({ viteEnvironment: { name: "ssr" } }),
+            tailwindcss(),
+            tanstackStart({ srcDirectory: "web" }),
+            react(),
+          ],
+    ) ?? [],
   test: {
     include: ["{src,web,lint,scripts}/**/*.test.ts"],
     isolate: false,
@@ -187,12 +227,8 @@ export default defineConfig({
       build: {
         assetsInlineLimit: neverAsDataUrl,
         rolldownOptions: {
-          input: {
-            swipe: "web/swipe/main.tsx",
-            match: "web/match/main.ts",
-            fonts: "web/fonts.css",
-          },
-          output: fixedNamesWrittenIntoWorkerPages,
+          input: { fonts: "web/fonts.css" },
+          output: fileNames,
         },
       },
     },

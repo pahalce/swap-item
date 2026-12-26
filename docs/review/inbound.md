@@ -4,6 +4,7 @@ applies_to:
   - "src/adapters/inbound/**"
   - "src/composition.ts"
   - "src/index.ts"
+  - "src/app.ts"
   - "src/edge/**"
 ---
 

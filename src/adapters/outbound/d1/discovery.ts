@@ -103,8 +103,9 @@ export function d1Discovery(db: Database): DiscoveryRepository {
       const { results } = await client
         .prepare(`SELECT ${cardColumns},
          EXISTS (SELECT 1 FROM interests w WHERE w.give=f.target AND w.target=f.give) wantsYours,
-         (SELECT p.id FROM participants m JOIN proposals p ON p.id=m.proposal
-          WHERE m.give=f.give AND m.receive=f.target AND p.status='pending' LIMIT 1) proposalId,
+         (SELECT json_object('proposalId',p.id,'answered',m.decision IS NOT NULL)
+          FROM participants m JOIN proposals p ON p.id=m.proposal
+          WHERE m.give=f.give AND m.receive=f.target AND p.status='pending' LIMIT 1) "match",
          EXISTS (SELECT 1 FROM participants m JOIN proposals p ON p.id=m.proposal
           WHERE m.give=f.give AND m.receive=f.target
           AND (p.status='declined' OR (p.status='cancelled' AND m.interest_id=f.id))) ended

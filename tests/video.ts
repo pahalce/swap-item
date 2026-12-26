@@ -1,7 +1,7 @@
 import "./fixed-length-stream.ts";
 import type { setupTestD1 } from "./d1.ts";
 import { object, parse, string } from "valibot";
-import app from "../src/index.ts";
+import app from "./app.ts";
 import { origin } from "./google.ts";
 import { videoBytes } from "./video-bytes.ts";
 

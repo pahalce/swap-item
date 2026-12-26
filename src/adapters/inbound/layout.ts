@@ -1,3 +1,4 @@
+import { fonts } from "../../../web/fonts.ts";
 import { html, raw } from "hono/html";
 
 const styles = `
@@ -110,8 +111,7 @@ dl div{flex:1;min-width:108px}dt{font-size:.8125rem}dd{margin:0;font-size:1.625r
 @media(max-width:35rem){.grid{grid-template-columns:1fr;gap:16px}}
 `;
 
-const fonts = import.meta.env.DEV ? "/web/fonts.css?direct" : "/app/fonts.css";
-export const brand = html`<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+const brand = html`<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="${fonts}" />`;
 
 type Viewer = { unanswered: number };

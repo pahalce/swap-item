@@ -12,7 +12,7 @@ const patterns = [
   { kind: "SQL", files: ["*.sql"], comment: /--(?!> statement-breakpoint)|\/\*/u },
   {
     kind: "TypeScriptのlint抑制",
-    files: ["*.ts", "*.tsx"],
+    files: ["*.ts", "*.tsx", ":!web/routeTree.gen.ts"],
     comment: /\/[/*]\s*(?:oxlint|eslint)-(?:disable|enable)/u,
   },
 ];

@@ -15,6 +15,7 @@ export default defineConfig(({ mode }) => {
     worker: {
       name: environment.workerName,
       compatibilityDate: "2026-12-08",
+      compatibilityFlags: ["nodejs_compat"],
       entrypoint,
       observability: logsWithoutTokensInUrls,
       triggers: [triggers.scheduled({ schedule: "0 * * * *" })],

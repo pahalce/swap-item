@@ -2,6 +2,7 @@ import { test as base, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
+import { readdirSync } from "node:fs";
 import { createServer } from "node:http";
 import { connect } from "node:net";
 import { migrate } from "drizzle-orm/d1/migrator";
@@ -27,6 +28,17 @@ type ItemSeed = {
 type FilePayload = { name: string; mimeType: string; buffer: Buffer };
 type Filmed = { id: string; still: boolean };
 
+function bundledModules() {
+  const entry = "index.js";
+  const others = readdirSync(`${output}/bundle`, { recursive: true, encoding: "utf8" }).filter(
+    (path) => path.endsWith(".js") && path !== entry,
+  );
+  return [entry, ...others].map((path) => ({
+    type: "ESModule" as const,
+    path: `${output}/bundle/${path}`,
+  }));
+}
+
 async function startWorker() {
   const google = await fakeGoogle();
   const miniflare = new Miniflare(
@@ -34,9 +46,10 @@ async function startWorker() {
       host: "127.0.0.1",
       port: 0,
       https: true,
-      modules: true,
-      scriptPath: `${output}/bundle/index.js`,
+      modulesRoot: `${output}/bundle`,
+      modules: bundledModules(),
       compatibilityDate: "2026-12-08",
+      compatibilityFlags: ["nodejs_compat"],
       d1Databases: { DB: "e2e" },
       r2Buckets: ["PHOTOS"],
       bindings: googleEnv,
@@ -405,6 +418,8 @@ function createHands(page: Page, origin: string, hasTouch: boolean) {
     hold,
     async open(item?: string) {
       await page.goto(`${origin}/items/swipe${item ? `?item=${item}` : ""}`);
+      await expect(page.locator("[data-place=top]")).toBeVisible();
+      await expect(page.locator("[aria-label='ほしい品を選ぶカード']:not([inert])")).toBeVisible();
     },
     async throwCard(x: number, options = {}) {
       const held = await hold(x, options);

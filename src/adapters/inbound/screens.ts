@@ -1,0 +1,55 @@
+import type { Offer as OfferView, ScreenSource, SwipeData } from "../../../web/contract.ts";
+import type { deckInput } from "../../modules/discovery/domain.ts";
+import type { Offer } from "../../modules/exchange/domain.ts";
+import { canOffer } from "../../modules/item/domain.ts";
+import type { Item } from "../../modules/item/domain.ts";
+import type { Result } from "../../modules/shared/domain.ts";
+import type { InferOutput } from "valibot";
+
+type Pages = {
+  mine: () => Promise<ReadonlyArray<Item>>;
+  proposals: {
+    listProposals: () => Promise<ReadonlyArray<Offer>>;
+    unanswered: () => Promise<number>;
+  };
+  deck: (
+    input: InferOutput<typeof deckInput>,
+  ) => Promise<Result<NonNullable<SwipeData["deck"]>, unknown>>;
+};
+
+const withoutMediaOnceClosed = (offer: Offer): OfferView =>
+  offer.status === "pending" || offer.status === "accepted"
+    ? offer
+    : { ...offer, receive: { ...offer.receive, photo: null, video: null } };
+
+export function screenSource(pages: Pages): ScreenSource {
+  return {
+    async matches() {
+      const [offers, items] = await Promise.all([pages.proposals.listProposals(), pages.mine()]);
+      return {
+        offers: offers.map(withoutMediaOnceClosed),
+        stock: items.some(canOffer)
+          ? "ready"
+          : items.some(({ status }) => status === "private")
+            ? "unpublished"
+            : "none",
+      };
+    },
+    async swipe(selected) {
+      const [items, unanswered] = await Promise.all([pages.mine(), pages.proposals.unanswered()]);
+      const offers = items.flatMap((item) => {
+        const { id, title, description, tags, photo, video } = item;
+        return canOffer(item) ? [{ id, title, description, tags, photo, video }] : [];
+      });
+      const offer = offers.find(({ id }) => id === selected) ?? offers[0] ?? null;
+      const deck = offer && (await pages.deck({ itemId: offer.id }));
+      return {
+        offers,
+        unpublished: items.filter(({ status }) => status === "private").length,
+        unanswered,
+        offerId: offer?.id ?? null,
+        deck: deck?.ok ? deck.value : null,
+      };
+    },
+  };
+}

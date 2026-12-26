@@ -14,10 +14,13 @@ const sentToBrowsers = [
   "src/edge/session.ts",
   ":(exclude)src/adapters/inbound/messages.ts",
   ":(exclude)src/adapters/inbound/operation.ts",
+  ":(exclude)src/adapters/inbound/screens.ts",
   ":(exclude)src/adapters/inbound/tools.ts",
   ":(exclude,glob)**/*.test.ts",
   ":(exclude,glob)**/*.stories.tsx",
-  ":(exclude)web/swipe/story-kit.ts",
+  ":(exclude)web/screens/swipe/story-kit.ts",
+  ":(exclude)web/screens/matches/fixture.ts",
+  ":(exclude)web/routeTree.gen.ts",
   ":(exclude)web/tsconfig.json",
 ];
 

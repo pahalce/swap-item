@@ -1,3 +1,4 @@
+import tailwindcss from "@tailwindcss/vite";
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import { playwright } from "vite-plus/test/browser-playwright";
 import { devices } from "playwright";
@@ -23,7 +24,7 @@ const target = (
 };
 
 export default defineConfig({
-  plugins: [storybookTest({ configDir: ".storybook" })],
+  plugins: [tailwindcss(), storybookTest({ configDir: ".storybook" })],
   test: {
     testTimeout: softwareRenderingTimeoutMs,
     browser: {

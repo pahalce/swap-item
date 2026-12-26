@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
 import { origin } from "../tests/google.ts";
 import { setupMembers } from "../tests/members.ts";
-import app from "./index.ts";
+import app from "../tests/app.ts";
 
 const d1 = setupTestD1();
 const { env, member } = setupMembers(d1);

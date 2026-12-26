@@ -6,7 +6,8 @@ import { setupMembers } from "../tests/members.ts";
 import { storeItem } from "../tests/stored-item.ts";
 import type { StoredState } from "../tests/stored-item.ts";
 import { api } from "../tests/video.ts";
-import app from "./index.ts";
+import app from "../tests/app.ts";
+import { swipeData } from "../web/contract.ts";
 
 const d1 = setupTestD1();
 const { env, member: signUp } = setupMembers(d1);
@@ -60,6 +61,10 @@ async function matched() {
   return { me, someone, mine, camera, match };
 }
 
+const policyOf = ({ headers }: Response) => headers.get("Content-Security-Policy");
+const read = async ({ send }: Awaited<ReturnType<typeof member>>, query = "") =>
+  parse(swipeData, await (await send(".json" + query)).json());
+
 describe("スワイプ画面", () => {
   it("ログインしていない時、画面はログインを求め、APIは401を返すこと", async () => {
     const paths = ["", "/deck?item=x"];
@@ -71,14 +76,62 @@ describe("スワイプ画面", () => {
     expect(await page?.text()).toContain("Googleでログイン");
     expect(deck?.status).toBe(401);
   });
-  it("品の説明にHTMLが含まれる時、画面のスクリプトとして解釈されないこと", async () => {
-    const { owner, send } = await member();
-    await add(owner, "</script><script>alert(1)</script>");
+  it("ログインしている時、画面に付けた印のあるスクリプトだけを動かせること", async () => {
+    const { send } = await member();
 
-    const response = await send("");
+    const [first, second] = [await send(""), await send("")];
 
-    expect(await response.text()).not.toContain("<script>alert");
-    expect(response.headers.get("Content-Security-Policy")).toContain("script-src 'self'");
+    const nonce = /nonce="([^"]+)"/u.exec(await first.text())?.[1];
+    expect(policyOf(first)).toContain(`script-src 'self' 'nonce-${nonce}';`);
+    expect(policyOf(second)).not.toBe(policyOf(first));
+  });
+});
+
+describe("スワイプの情報", () => {
+  it("ログインしていない時、401を返すこと", async () => {
+    const response = await app.request("/items/swipe.json", {}, env());
+
+    expect(response.status).toBe(401);
+  });
+  it("渡す品を選んだ時、その品へのカードと、公開していない品の数が届くこと", async () => {
+    const me = await member();
+    const book = await add(me.owner, "本");
+    await add(me.owner, "ゲーム");
+    await add(me.owner, "皿", "private");
+    const camera = await add("other", "カメラ");
+
+    const { offers, offerId, unpublished, deck } = await read(me, "?item=" + book);
+
+    expect(offers).toHaveLength(2);
+    expect({ offerId, unpublished }).toEqual({ offerId: book, unpublished: 1 });
+    expect(deck?.cards).toMatchObject([{ id: camera }]);
+  });
+  it("渡せない品を選んだ時、渡せる品の先頭に替わること", async () => {
+    const me = await member();
+    const hidden = await add(me.owner, "皿", "private");
+    const book = await add(me.owner, "本");
+
+    const { offerId } = await read(me, "?item=" + hidden);
+
+    expect(offerId).toBe(book);
+  });
+  it("渡せる品がない時、カードなしで届くこと", async () => {
+    const { offers, offerId, deck } = await read(await member());
+
+    expect({ offers, offerId, deck }).toEqual({ offers: [], offerId: null, deck: null });
+  });
+  it("マッチを自分が決めた時、「ほしい」の一覧でも決めた後だと分かること", async () => {
+    const { me, mine, match } = await matched();
+    const before = await read(me, "?item=" + mine);
+
+    await api(env(), me.token, "respond_to_proposal", {
+      proposalId: match?.proposalId,
+      decision: "approve",
+    });
+
+    const after = await read(me, "?item=" + mine);
+    expect(before.deck?.likes).toMatchObject([{ match: { answered: false } }]);
+    expect(after.deck?.likes).toMatchObject([{ match: { answered: true } }]);
   });
 });
 
@@ -263,7 +316,7 @@ describe("スワイプの記録", () => {
     const after = await read();
 
     expect(await before.json()).toMatchObject({
-      likes: [{ id: camera, proposalId: null, ended: true }],
+      likes: [{ id: camera, match: null, ended: true }],
     });
     expect(await after.json()).toMatchObject({ cards: [], likes: [] });
   });
@@ -290,7 +343,7 @@ describe("スワイプの記録", () => {
 
     expect(again).toBeNull();
     expect(await (await me.send("/deck?item=" + mine)).json()).toMatchObject({
-      likes: [{ id: camera, proposalId: null, ended: true }],
+      likes: [{ id: camera, match: null, ended: true }],
     });
   });
   it("相手が「ほしい」から外してマッチが終わった時、終わったと出て、相手が入れ直すとまたマッチすること", async () => {
@@ -301,10 +354,10 @@ describe("スワイプの記録", () => {
     const ended = await read();
     const again = await someone.like(camera, mine);
 
-    expect(ended).toMatchObject({ likes: [{ id: camera, proposalId: null, ended: true }] });
+    expect(ended).toMatchObject({ likes: [{ id: camera, match: null, ended: true }] });
     expect(again).toEqual({ proposalId: expect.any(String) });
     expect(again).not.toEqual(match);
-    expect(await read()).toMatchObject({ likes: [{ id: camera, ...again }] });
+    expect(await read()).toMatchObject({ likes: [{ id: camera, match: again }] });
   });
   it("「ほしい」に入れた品が非公開になった時、再び公開されても「ほしい」に戻らないこと", async () => {
     const [me, someone] = [await member(), await member()];
