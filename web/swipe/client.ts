@@ -10,7 +10,6 @@ const card = object({
   photo: nullable(string()),
   video: nullable(string()),
 });
-// What the card means for the item the user offers.
 const dealt = object({ ...card.entries, participants: nullable(number()), wanted: boolean() });
 const deck = object({
   cards: array(dealt),
@@ -20,9 +19,7 @@ const deck = object({
 });
 export const pageData = object({
   offers: array(card),
-  // Items that cannot be offered yet because they have no conditions.
   drafts: number(),
-  // Proposals that wait for this person's answer.
   unanswered: number(),
   offerId: nullable(string()),
   deck: nullable(deck),
@@ -36,7 +33,6 @@ type Choice = { itemId: string; targetId: string; decision: Decision };
 
 export const nameOf = (item: Card) => item.title ?? item.description ?? item.tags.join("・");
 
-// What a failed request means for the person swiping.
 export type Failure = "signed_out" | "no_offer" | "unavailable" | "offline";
 export class RequestError extends Error {
   constructor(readonly failure: Failure) {
@@ -52,7 +48,6 @@ async function request(path: string, body?: object) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-      // A choice made just before leaving the page still arrives.
       keepalive: true,
     }),
   }).catch(() => null);

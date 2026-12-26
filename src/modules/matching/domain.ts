@@ -22,8 +22,6 @@ export const position = object({
 export type Position = InferOutput<typeof position>;
 export type Cycle = ReturnType<typeof describeCycle>;
 
-// Why `offer` satisfies `want`: one alternative whose tags it all has, or the
-// owner picked this very item. Tag conditions win when both apply.
 export function match(
   want: { criteria: ReadonlyArray<Tags>; interests?: Listing["interests"] },
   offer: Pick<Listing, "id" | "tags">,
@@ -38,8 +36,6 @@ export function match(
 
 type Step = { position: Position; cycle: Cycle | null };
 
-// Enumerate by size, then by item IDs. Each attempted extension is a step,
-// including dead ends. Resume by key so removed listings cannot shift offsets.
 export function* searchSteps(
   items: ReadonlyArray<Listing>,
   after: Position | null,

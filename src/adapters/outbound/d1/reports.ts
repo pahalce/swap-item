@@ -3,7 +3,6 @@ import type { OwnerId } from "../../../modules/shared/domain.ts";
 import type { Database } from "./client.ts";
 import { matchingReports } from "./schema.ts";
 
-// Aggregate items and proposals separately: one item can have several pending offers.
 export async function publishReports(db: Database, now: number) {
   await db.$client.batch([
     db.$client.prepare("DELETE FROM matching_reports WHERE owner NOT IN (SELECT owner FROM items)"),

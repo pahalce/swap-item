@@ -33,7 +33,6 @@ export const 指への追従: Story = {
   play: async ({ canvas }) => {
     const held = await hold(130);
 
-    // The finger holds the card a third of the way down.
     await expect(shiftOf(held.el, 0, -held.el.offsetHeight / 6)).toBeCloseTo(130, 0);
     await expect(held.el.closest("[data-armed]")).toHaveAttribute("data-armed", "like");
 
@@ -123,7 +122,6 @@ export const 途中でつかむ: Story = {
     held.rest();
     held.up();
 
-    // No frame passes in between, so the card must still be where the finger left it.
     const again = await hold(20, 1);
 
     await expect(shiftOf(again.el)).toBeGreaterThan(80);

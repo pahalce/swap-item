@@ -289,7 +289,7 @@ if (panel) {
         if (panel.innerHTML !== content) panel.innerHTML = content;
       }
     } catch {
-      // Keep the timestamped report until the next refresh.
+      return;
     }
   }, 60000);
 }

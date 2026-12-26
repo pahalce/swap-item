@@ -6,6 +6,5 @@ export type MatchingRepository = {
   listings: () => Promise<Array<Listing & { pending: number }>>;
   loadPosition: () => Promise<Position | null>;
   savePosition: (position: Position | null) => Promise<void>;
-  // Atomically check availability, revisions, pending limits and uniqueness.
-  propose: (id: ProposalId, createdAt: number, members: Cycle) => Promise<boolean>;
+  proposeIfStillValid: (id: ProposalId, createdAt: number, members: Cycle) => Promise<boolean>;
 };

@@ -1,6 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// Runs against the built Worker: `pnpm build` first.
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,

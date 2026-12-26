@@ -21,12 +21,11 @@ import { nameOf } from "./client.ts";
 import type { Card, DealtCard } from "./client.ts";
 import { Reasons } from "./deck.tsx";
 import { PassIcon, SwapIcon } from "./icons.tsx";
-import { Media } from "./media.tsx";
+import { Media, withIosStillFrame } from "./media.tsx";
 import type { Decision } from "./motion.ts";
 import type { Match } from "./session.ts";
 import { linkOf, outlookOf } from "./words.ts";
 
-// Sheets rise from the thumb on a phone and stand beside the deck on a wide screen.
 const wide = "(min-width: 960px)";
 function useSheetSide() {
   const isWide = useSyncExternalStore(
@@ -40,8 +39,7 @@ function useSheetSide() {
   return isWide ? "right" : "bottom";
 }
 
-// Keeps the last value on screen while its sheet animates out.
-function useLast<T>(value: T | null) {
+function useLastWhileClosing<T>(value: T | null) {
   const [last, setLast] = useState(value);
   if (value && value !== last) {
     setLast(value);
@@ -71,8 +69,7 @@ function SheetHead({ children }: { children?: ReactNode }) {
   );
 }
 
-// The card crops the photo; here it is whole.
-function Whole({ card }: { card: Card }) {
+function UncroppedMedia({ card }: { card: Card }) {
   const [broken, setBroken] = useState(false);
   if (broken) {
     return null;
@@ -82,7 +79,7 @@ function Whole({ card }: { card: Card }) {
       <video
         data-drawer-no-drag
         data-whole
-        src={card.video + "#t=0.001"}
+        src={withIosStillFrame(card.video)}
         controls
         playsInline
         preload="metadata"
@@ -111,7 +108,7 @@ export function DetailSheet({
   onClose: () => void;
   onDecide: (decision: Decision) => void;
 }) {
-  const shown = useLast(card);
+  const shown = useLastWhileClosing(card);
   const side = useSheetSide();
   return (
     <Drawer side={side} open={card !== null} onOpenChange={(open) => !open && onClose()}>
@@ -120,7 +117,7 @@ export function DetailSheet({
         <SheetHead>{shown ? <DrawerTitle>{nameOf(shown)}</DrawerTitle> : null}</SheetHead>
         {shown ? (
           <div data-scroll data-drawer-no-drag={side === "right" ? "" : undefined}>
-            <Whole key={shown.id} card={shown} />
+            <UncroppedMedia key={shown.id} card={shown} />
             <Reasons card={shown} />
             <DrawerDescription>
               {(shown.title && shown.description) || "説明はまだありません。"}
@@ -220,21 +217,18 @@ export function MatchDialog({
   offer: Card | null;
   onClose: () => void;
 }) {
-  const shown = useLast(match);
+  const shown = useLastWhileClosing(match);
   if (!shown || !offer) {
     return null;
   }
   return (
     <Dialog
       open={match !== null}
-      // The next swipe can land here just as this opens.
       closeOnOutsidePress={false}
       onOpenChange={(open) => !open && onClose()}
     >
       <DialogBackdrop />
       <DialogContent initialFocus="content">
-        {/* The two items trade places: mine leaves from my side, theirs arrives from
-            the side their card was thrown to. */}
         <div data-swap>
           <figure data-side-of="theirs">
             <span data-tile="theirs">

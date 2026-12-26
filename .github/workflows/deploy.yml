@@ -1,6 +1,5 @@
 name: Deploy
 
-# deploy-staging.yml と deploy-production.yml から呼ばれる共通のデプロイ手順。
 on:
   workflow_call:
     inputs:
@@ -64,16 +63,12 @@ jobs:
       - name: Check the build
         run: vp exec cf deploy --prebuilt --dry-run
 
-      # 新しいコードより先にスキーマを変えるため、マイグレーションは
-      # 動いている古いコードと互換でなければならない（docs/deployment.md）。
-      - name: Apply D1 migrations
+      - name: Apply D1 migrations while the old code is still running
         run: vp exec cf d1 migrations apply "$DATABASE_ID"
         env:
           DATABASE_ID: ${{ inputs.database-id }}
 
-      # ダッシュボードで設定を変えた後はCIでのデプロイが中断されるため、--forceで
-      # cloudflare.config.ts の内容に揃える。Secretは消えない。
-      - name: Deploy
+      - name: Deploy over any settings changed in the dashboard
         run: >-
           vp exec cf deploy --prebuilt --force
           --tag "$VERSION_TAG"

@@ -4,9 +4,7 @@ import { ok } from "../../../modules/shared/domain.ts";
 import { conditionWarnings, describeItem, draftVisibility } from "../messages.ts";
 import { operation } from "../operation.ts";
 
-// Capture and confirmation ids are 256 bits in hex.
 const secret = pipe(string(), regex(/^[a-f0-9]{64}$/));
-// A capture is addressed by the digest of its link token.
 const captureId = pipe(secret, brand("Digest"));
 
 export const videoInstructions =

@@ -11,8 +11,6 @@ type Deck = {
   likes: ReadonlyArray<Card>;
 };
 
-// The client bundle is built from web/swipe with a fixed name (vite.config.ts). The dev
-// server serves the source and injects its CSS.
 const assets = import.meta.env.DEV
   ? html`<script type="module" src="/@vite/client"></script>
       <script type="module" src="/web/swipe/main.tsx"></script>`
@@ -28,7 +26,6 @@ export function describeInventory(items: ReadonlyArray<Item>, selected: string |
   return { offers, drafts, offer: offers.find(({ id }) => id === selected) ?? offers[0] ?? null };
 }
 
-// The first deck travels with the page, so the first card needs no second request.
 export function swipePage(
   { offers, drafts, offer }: ReturnType<typeof describeInventory>,
   deck: Deck | null,

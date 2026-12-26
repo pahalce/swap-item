@@ -1,5 +1,3 @@
--- Everything of the people who only had a key. They cannot log in any more.
--- The periodic run deletes the files of recordings that no capture refers to.
 INSERT INTO pending_videos(capture,id)
 SELECT lower(hex(randomblob(32))),substr(video,length('/items/videos/')+1) FROM items
 WHERE video LIKE '/items/videos/%' AND owner NOT IN (SELECT owner FROM accounts);

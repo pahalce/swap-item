@@ -2,8 +2,6 @@ import { matchesGlob } from "node:path";
 
 export type Checklist = { path: string; name: string; appliesTo: Array<string> };
 
-// Read `name` and the `applies_to` list from a checklist's front matter.
-// The checklists use this one shape, so a YAML parser is not needed.
 export function parseChecklist(path: string, content: string): Checklist | null {
   const frontMatter = /^---\n([\s\S]*?)\n---/u.exec(content)?.[1];
   if (frontMatter === undefined) {
@@ -17,7 +15,6 @@ export function parseChecklist(path: string, content: string): Checklist | null 
   return appliesTo.length ? { path, name, appliesTo } : null;
 }
 
-// Each checklist paired with the changed files it covers, omitting those that cover none.
 export function selectChecklists(checklists: Array<Checklist>, changed: Array<string>) {
   return checklists.flatMap((checklist) => {
     const files = changed.filter((file) =>

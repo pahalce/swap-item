@@ -17,7 +17,6 @@ test("届いた提案に気づき、動画と理由を見て承認し、交換�
   await page.getByRole("link", { name: /ケトル/u }).click();
   await expect(page.getByRole("heading", { name: "この交換でどうですか？" })).toBeVisible();
 
-  // 押し間違いでは送られない。
   await page.getByRole("button", { name: "承認する" }).click();
   const dialog = page.getByRole("dialog", { name: "この交換を承認しますか？" });
   await expect(dialog).toContainText("取り消せません");

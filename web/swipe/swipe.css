@@ -8,13 +8,11 @@
   --surface: #fff;
   --line: #d9dce3;
   --well: #e2e5eb;
-  /* Vermilion, the ink of a Japanese seal. Only what moves an exchange forward has it. */
   --accent: #c92e0f;
   --accent-soft: #fdebe6;
   --display: "LINE Seed JP", system-ui, "Hiragino Sans", sans-serif;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  /* A spring with response 0.45s and damping 0.78, sampled over 700ms. */
-  --spring: linear(
+  --spring-450ms-damping-78: linear(
     0,
     0.067,
     0.215,
@@ -56,7 +54,6 @@
 html,
 body {
   margin: 0;
-  /* Pulling a card down must not refresh the page. */
   overscroll-behavior: none;
 }
 p,
@@ -138,13 +135,11 @@ svg {
   flex: none;
 }
 
-/* Page */
 [data-app] {
   height: 100dvh;
   min-height: 460px;
   display: grid;
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
-  /* Thrown cards leave the screen without giving it a scrollbar. */
   overflow: clip;
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
     env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
@@ -235,7 +230,6 @@ main[data-single] {
   grid-template-rows: auto;
 }
 
-/* The item I give sits in the gap of the dock, below any card that is dragged over it. */
 [data-offer] {
   align-self: end;
   justify-self: center;
@@ -308,14 +302,12 @@ button[data-offer] {
   background: var(--well);
 }
 
-/* Deck */
 [data-slot="swipe-deck"] {
   position: relative;
   z-index: 1;
   display: grid;
   grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
   min-height: 0;
-  /* Presses in the gap of the dock belong to the item I give. */
   pointer-events: none;
   transition: opacity 200ms var(--ease-out);
 }
@@ -324,7 +316,6 @@ button[data-offer] {
 }
 [data-stage] {
   position: relative;
-  /* Room for the edges of the cards below. */
   margin-bottom: 42px;
 }
 [data-slot="swipe-deck-card"] {
@@ -333,7 +324,6 @@ button[data-offer] {
   border-radius: 30px;
   transform-origin: 50% 50%;
   will-change: transform;
-  /* One finger moves the card, two still zoom the page. */
   touch-action: pinch-zoom;
   user-select: none;
   -webkit-user-select: none;
@@ -346,7 +336,6 @@ button[data-offer] {
 [data-slot="swipe-deck-card"][data-place="top"]:active {
   cursor: grabbing;
 }
-/* The photo is not covered by words: it is what people decide on. */
 [data-face] {
   position: absolute;
   inset: 0;
@@ -410,14 +399,11 @@ button[data-offer] {
   line-height: 1.55;
   color: var(--muted);
 }
-/* These fade on every frame of a drag. On their own layers they do not make the browser
-   paint the photo and the shadow of the card again each time. */
 [data-veil],
 [data-stamp],
 [data-fill] {
   will-change: opacity;
 }
-/* Lower cards fade into the page, which separates their edges from the top card. */
 [data-veil] {
   position: absolute;
   inset: 0;
@@ -438,7 +424,6 @@ button[data-offer] {
   pointer-events: none;
   transition: transform 180ms var(--ease-out);
 }
-/* On the edge that trails the drag, where the finger never covers it. */
 [data-stamp="like"] {
   left: 24px;
   background: var(--accent);
@@ -450,7 +435,6 @@ button[data-offer] {
   transform-origin: 100% 50%;
 }
 
-/* Dock */
 [data-dock] {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 72px 84px 72px minmax(0, 1fr);
@@ -491,14 +475,12 @@ button[data-offer] {
   width: 48px;
   height: 48px;
   font-size: 22px;
-  /* Centered on the large buttons beside it. */
   margin-bottom: 10px;
 }
 [data-dock] button:disabled {
   opacity: 0.4;
   cursor: default;
 }
-/* Fills up as the card nears the decision. */
 [data-fill] {
   position: absolute;
   inset: 0;
@@ -578,7 +560,6 @@ button[data-offer]:active {
   margin-top: 12px;
 }
 
-/* Beside the deck, on wide screens */
 [data-panel] {
   display: none;
 }
@@ -630,7 +611,6 @@ kbd {
   box-shadow: 0 1px 0 1px var(--line);
 }
 
-/* Sheets */
 [data-slot="drawer-backdrop"] {
   background: #14161c73;
 }
@@ -645,7 +625,6 @@ kbd {
   outline: none;
   background: var(--surface);
 }
-/* Covers the gap when the sheet is pulled past its height. */
 [data-slot="drawer-content"]::after {
   content: "";
   position: absolute;
@@ -712,7 +691,6 @@ kbd {
   overflow-y: auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
-  /* Reaches the edges of the sheet, so that focus rings are not cut off. */
   margin-inline: -20px;
   padding: 2px 20px 16px;
 }
@@ -798,7 +776,6 @@ video[data-whole] {
   overflow-wrap: anywhere;
 }
 
-/* Choosing what to give */
 [data-slot="select-content"] {
   display: grid;
   gap: 2px;
@@ -854,7 +831,6 @@ video[data-whole] {
   color: var(--ink);
 }
 
-/* Match: the one moment the whole screen takes the color of an exchange. */
 [data-slot="dialog-backdrop"] {
   background: var(--accent);
   transition: opacity 220ms var(--ease-out);
@@ -881,7 +857,6 @@ video[data-whole] {
   text-align: center;
   color: #fff;
   background: none;
-  /* Tiles fly in from outside the panel. */
   overflow: visible;
   transition: opacity 180ms var(--ease-out);
 }
@@ -914,8 +889,7 @@ video[data-whole] {
   border-radius: 28px;
   font-size: 48px;
   background: var(--well);
-  /* A rare moment: the swap is the message, so it may take longer than other UI. */
-  transition: transform 700ms var(--spring);
+  transition: transform 700ms var(--spring-450ms-damping-78);
 }
 [data-tile="theirs"] {
   transform: rotate(-4deg);
@@ -949,7 +923,6 @@ figcaption small {
 [data-badge] {
   position: absolute;
   z-index: 2;
-  /* The middle of the tiles, not of their captions. */
   top: min(94px, 26vw);
   left: 50%;
   display: grid;
@@ -962,14 +935,13 @@ figcaption small {
   color: var(--accent);
   background: #fff;
   transition:
-    transform 420ms var(--spring) 260ms,
+    transform 420ms var(--spring-450ms-damping-78) 260ms,
     opacity 120ms ease 260ms;
 }
 [data-starting-style] [data-badge] {
   opacity: 0;
   transform: scale(0.8) rotate(-120deg);
 }
-/* The dialog stays until everything in it is still, so leaving early ends the show. */
 [data-ending-style] :is([data-tile], [data-badge]) {
   transition: none;
 }
@@ -994,7 +966,6 @@ figcaption small {
   width: 100%;
 }
 
-/* Messages */
 [data-slot="toast-region"] {
   width: min(100% - 32px, 380px);
   margin-top: calc(60px + env(safe-area-inset-top, 0px));
@@ -1049,7 +1020,6 @@ figcaption small {
   }
 }
 @media (min-width: 960px) {
-  /* The same bar as the other pages (catalog.ts). */
   header {
     justify-content: start;
     min-height: 60px;
@@ -1086,7 +1056,6 @@ figcaption small {
     grid-template: minmax(0, 720px) / minmax(0, 420px) minmax(0, 340px);
     column-gap: 64px;
   }
-  /* The words stay at one height, so the eye does not look for them on every card. */
   main > [data-panel] {
     grid-area: 1 / 2;
     display: block;
@@ -1114,9 +1083,7 @@ figcaption small {
     grid-template-columns: 64px 72px 84px 72px 64px;
     justify-content: center;
   }
-  /* The panel has the words, so the card is all photo. Its heading stays for screen readers. */
   [data-face] {
-    /* Only this edge of the lower cards shows, not strips of their photos. */
     padding-bottom: 22px;
   }
   [data-caption] {
@@ -1131,7 +1098,6 @@ figcaption small {
     margin-top: 4px;
   }
 }
-/* The narrowest phones. */
 @media (max-width: 350px) {
   header {
     padding-inline: 4px 10px;
@@ -1162,7 +1128,6 @@ figcaption small {
     top: 40px;
   }
 }
-/* Short screens, such as a phone on its side. */
 @media (max-height: 620px) {
   [data-caption] {
     padding: 8px 10px 6px;
@@ -1214,12 +1179,10 @@ figcaption small {
     max-height: 40dvh;
   }
 }
-/* The page is taller than the screen here, so moving up and down scrolls it. */
 @media (max-height: 459px) {
   [data-slot="swipe-deck-card"] {
     touch-action: pan-y pinch-zoom;
   }
-  /* The items stand beside the words, which leaves room for both. */
   [data-slot="dialog-content"] {
     grid-template: minmax(0, auto) auto / auto minmax(0, 1fr);
     gap: 16px 40px;

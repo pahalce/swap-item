@@ -9,7 +9,6 @@ describe("循環交換の人数制限", () => {
     { size: 5, count: 1 },
     { size: 6, count: 0 },
   ])("$size 人だけで循環する時、提案が $count 件になること", ({ size, count }) => {
-    // Arrange
     const listings = parse(
       array(listing),
       Array.from({ length: size }, (_, i) => ({
@@ -21,10 +20,8 @@ describe("循環交換の人数制限", () => {
       })),
     );
 
-    // Act
     const proposals = [...searchSteps(listings, null, () => true)].filter((step) => step.cycle);
 
-    // Assert
     expect(proposals).toHaveLength(count);
   });
 });

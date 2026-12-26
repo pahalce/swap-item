@@ -40,18 +40,19 @@ const arrow = html`<svg
   <path d="M3 8h17l-5-5M21 16H4l5 5" />
 </svg>`;
 
-// The other person's media can be opened only while the proposal is open or accepted.
-const canSee = (offer: Offer) => offer.status === "pending" || offer.status === "accepted";
+const showsReceivedMedia = (offer: Offer) =>
+  offer.status === "pending" || offer.status === "accepted";
+
+const safariStillFrame = "#t=0.1";
 
 function thumb(item: Side, visible: boolean) {
-  // Safari draws a frame of a video that is not playing only from a time after 0.
   const media = !visible
     ? ""
     : item.photo
       ? html`<img src="${item.photo}" alt="" loading="lazy" referrerpolicy="no-referrer" />`
       : item.video
         ? html`<video
-            src="${item.video}#t=0.1"
+            src="${item.video + safariStillFrame}"
             muted
             playsinline
             preload="metadata"
@@ -66,7 +67,9 @@ function row(offer: Offer) {
   const state = stateOf(offer);
   return html`<li>
     <a class="offer" href="/items/proposals/${offer.id}">
-      <span class="pair">${thumb(offer.receive, canSee(offer))}${thumb(offer.give, true)}</span>
+      <span class="pair"
+        >${thumb(offer.receive, showsReceivedMedia(offer))}${thumb(offer.give, true)}</span
+      >
       <span class="words">
         ${badge(state)}
         <strong>${nameOf(offer.receive)}</strong>
@@ -160,7 +163,7 @@ function side(label: string, item: Side, visible: boolean) {
           controls
           playsinline
           preload="metadata"
-          src="${item.video}#t=0.1"
+          src="${item.video + safariStillFrame}"
           aria-label="${nameOf(item)}の動画"
         ></video>`
       : item.photo
@@ -196,7 +199,6 @@ const questions: Record<Decision, { button: string; title: string; note: string;
     },
   };
 
-// Answers cannot be changed, so each one is confirmed. A popover needs no script.
 function answer(offer: Offer, value: Decision) {
   const { button, title, note, style } = questions[value];
   return html`<button type="button" class="${style}" popovertarget="${value}">${button}</button>
@@ -231,7 +233,7 @@ export function proposalPage(offer: Offer, unanswered: number) {
       <h1>${state === "unanswered" ? "この交換でどうですか？" : "交換の提案"}</h1>
       ${state === "unanswered" ? "" : outcome(offer)}
       <div class="sides">
-        ${side("受け取る品", offer.receive, canSee(offer))}${arrow}${side("渡す品（あなたの品）", offer.give, true)}
+        ${side("受け取る品", offer.receive, showsReceivedMedia(offer))}${arrow}${side("渡す品（あなたの品）", offer.give, true)}
       </div>
       <dl class="facts">
         <div>

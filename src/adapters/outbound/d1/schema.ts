@@ -42,9 +42,7 @@ export const participants = sqliteTable(
     receive: text()
       .notNull()
       .references(() => items.id),
-    // The sentence shown for proposals created before matched_tags existed.
-    // Newer rows leave it empty and are explained from matched_tags or interest_id.
-    reason: text().notNull(),
+    reasonBeforeMatchedTags: text("reason").notNull(),
     matchedTags: text("matched_tags", { mode: "json" }).$type<Tags>(),
     interestId: text("interest_id"),
     decision: text({ enum: decision.options }),
@@ -78,7 +76,6 @@ export const interests = sqliteTable(
   ],
 );
 
-// Items a user swiped away. They stay out of that user's decks only.
 export const passes = sqliteTable(
   "passes",
   {
@@ -104,16 +101,14 @@ export const matchingReports = sqliteTable("matching_reports", {
   exchanged: integer().notNull(),
 });
 
-// Recordings an owner's AI asked for.
+type NotReviewedYet = Record<string, never>;
 export const itemCaptures = sqliteTable("item_captures", {
   digest: text().primaryKey(),
   owner: text().notNull(),
-  // An empty object until the first review stores a draft.
-  draft: text({ mode: "json" }).$type<Draft | Record<string, never>>().notNull(),
+  draft: text({ mode: "json" }).$type<Draft | NotReviewedYet>().notNull(),
   expiresAt: integer("expires_at").notNull(),
 });
 
-// Keep the cleanup record until the file is deleted, even if the capture is gone.
 export const pendingVideos = sqliteTable("pending_videos", {
   capture: text().primaryKey(),
   id: text().notNull(),
@@ -123,7 +118,6 @@ export const pendingVideos = sqliteTable("pending_videos", {
   read: integer("read", { mode: "boolean" }).notNull().default(false),
 });
 
-// People who signed in with Google. `owner` is the id their items and proposals carry.
 export const accounts = sqliteTable("accounts", {
   subject: text().primaryKey(),
   owner: text().notNull().unique(),
@@ -139,7 +133,6 @@ export const accountSessions = sqliteTable("account_sessions", {
   expiresAt: integer("expires_at").notNull(),
 });
 
-// Sign-ins waiting for the answer from Google.
 export const logins = sqliteTable("logins", {
   state: text().primaryKey(),
   nonce: text().notNull(),
@@ -148,14 +141,12 @@ export const logins = sqliteTable("logins", {
   expiresAt: integer("expires_at").notNull(),
 });
 
-// What the OAuth library stores: registered apps, grants, tokens and consents in progress.
 export const oauthRecords = sqliteTable(
   "oauth_records",
   {
     key: text().primaryKey(),
     value: text().notNull(),
     metadata: text({ mode: "json" }),
-    // Null for a record that does not expire.
     expiresAt: integer("expires_at"),
   },
   (table) => [index("oauth_records_expiry").on(table.expiresAt)],

@@ -145,7 +145,6 @@ const fonts = import.meta.env.DEV ? "/web/fonts.css?direct" : "/app/fonts.css";
 
 type Viewer = { unanswered: number };
 
-// `viewer` is null on pages for people who are not logged in.
 export function layout(title: string, body: unknown, viewer: Viewer | null) {
   const link = (path: string, label: string, page = label, count = 0) =>
     html`<a href="${path}" ${title === page ? html`aria-current="page"` : ""}

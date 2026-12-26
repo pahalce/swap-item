@@ -43,7 +43,7 @@ export function d1Matching(db: Database): MatchingRepository {
         .values({ id: 1, cursor })
         .onConflictDoUpdate({ target: searchProgress.id, set: { cursor } });
     },
-    async propose(id, createdAt, members) {
+    async proposeIfStillValid(id, createdAt, members) {
       const data = JSON.stringify(
         members.map(({ matched, ...member }) => ({
           ...member,
@@ -51,7 +51,6 @@ export function d1Matching(db: Database): MatchingRepository {
           tags: matched.kind === "criteria" ? JSON.stringify(matched.tags) : null,
         })),
       );
-      // Recheck every revision and pending count inside the write transaction.
       const [insert] = await db.$client.batch([
         db.$client
           .prepare(`INSERT INTO proposals(id,created_at)

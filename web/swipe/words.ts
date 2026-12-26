@@ -1,7 +1,5 @@
 import type { DealtCard } from "./client.ts";
 
-// Why this card may lead to an exchange, in one line. Most cards have no reason yet, and
-// then nothing is said.
 export function linkOf({ participants, wanted }: DealtCard) {
   if (participants === 2) {
     return wanted ? "お互いの希望が合っています" : "相手があなたの品を希望しています";
@@ -15,8 +13,6 @@ export function linkOf({ participants, wanted }: DealtCard) {
 export const wishOf = ({ participants, wanted }: DealtCard) =>
   wanted && participants !== 2 ? "あなたの希望に合う品です" : null;
 
-// What choosing it would lead to. The search also follows the conditions of the user's item,
-// so it finds a wanted item whether or not it is chosen here.
 export function outlookOf({ participants, wanted }: DealtCard) {
   if (participants && wanted) {
     return "あなたの交換条件に合うため、候補に入れなくても提案される見込みです。";

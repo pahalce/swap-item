@@ -10,7 +10,6 @@ function step(number: number, title: string, body: unknown) {
 
 const example = (words: string) => html`<blockquote>${words}</blockquote>`;
 
-// Muse has no reliable place in its settings to enter a server, but sets one up when asked.
 const museRequest = (origin: string) => `カスタムコネクターを作って。
 名前: swap-item
 種類: リモートMCPサーバー（Streamable HTTP）

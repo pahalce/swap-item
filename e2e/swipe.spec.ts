@@ -98,7 +98,7 @@ test("途中でログインが切れた時、選択を失わずログインし�
   swipe,
 }) => {
   await world.login();
-  await world.googleAnswers();
+  await world.skipGoogleScreen();
   await world.item({ title: "文庫本" });
   await world.item({ title: "ケトル", owner: "b" });
   await swipe.open();

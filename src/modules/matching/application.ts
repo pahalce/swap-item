@@ -34,7 +34,7 @@ export function createSearch(
             )
             .join("_"),
         );
-        if (await repository.propose(id, now(), cycle)) {
+        if (await repository.proposeIfStillValid(id, now(), cycle)) {
           added++;
           for (const { give } of cycle) {
             pending.set(give, (pending.get(give) ?? 0) + 1);

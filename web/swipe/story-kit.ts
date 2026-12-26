@@ -39,14 +39,13 @@ export const topCard = () => {
   return el;
 };
 const frame = () => new Promise(requestAnimationFrame);
-// Where the point `x`,`y` from the middle of the card is now, compared to a card at rest.
 export const shiftOf = (el: HTMLElement, x = 0, y = 0) =>
   new DOMMatrix(getComputedStyle(el).transform).transformPoint(new DOMPoint(x, y)).x - x;
 export const expectTop = (name: string) =>
   waitFor(() => expect(within(topCard()).getByRole("heading")).toHaveTextContent(name));
 
-// A finger moving one step per 60 Hz frame. Events carry their own time, as real input
-// does, so a slow machine does not turn a flick into a drag.
+const untilNoSpeedIsLeftMs = 150;
+const frameMs = 16;
 export async function hold(x: number, steps = 10) {
   const el = topCard();
   const box = el.getBoundingClientRect();
@@ -72,7 +71,7 @@ export async function hold(x: number, steps = 10) {
     const start = at;
     for (let step = 1; step <= count; step++) {
       at = start + ((from.x + next - start) * step) / count;
-      time += 16;
+      time += frameMs;
       send("pointermove", el);
       await frame();
     }
@@ -82,9 +81,8 @@ export async function hold(x: number, steps = 10) {
   return {
     el,
     moveTo,
-    // Still long enough that no speed is left.
     rest() {
-      time += 150;
+      time += untilNoSpeedIsLeftMs;
     },
     up: () => send("pointerup", el),
   };

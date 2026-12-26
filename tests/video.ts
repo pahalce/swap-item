@@ -3,7 +3,6 @@ import { object, parse, string } from "valibot";
 import app from "../src/index.ts";
 import { origin } from "./google.ts";
 
-// Minimal container markers for the upload and byte-range tests.
 export const videoBytes = new TextEncoder().encode(
   "\u0000\u0000\u0000\u0018ftypisom00000000moovtrakmdiahdlr00000000vide",
 );
@@ -25,7 +24,6 @@ type TestEnv = {
   DB: D1Database;
   PHOTOS: ReturnType<typeof setupTestD1>["photos"];
 };
-// Node's Request streams lose their known length crossing Miniflare's RPC boundary.
 function testBucket(bucket: TestEnv["PHOTOS"]) {
   return {
     get: bucket.get.bind(bucket),

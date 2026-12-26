@@ -4,8 +4,6 @@ import type { Offer } from "../../modules/exchange/domain.ts";
 import { maxActiveItems } from "../../modules/item/domain.ts";
 import type { Item, Tags } from "../../modules/item/domain.ts";
 
-// Everything an agent or its user reads is worded here. The modules return codes
-// and structured facts, so wording can change without touching rules or stored data.
 export const errorMessages = {
   publish_requires_conditions:
     "検索への公開を指定するには交換条件(alternatives)も指定してください。",
@@ -33,8 +31,6 @@ export const errorMessages = {
 } as const;
 export type ErrorCode = keyof typeof errorMessages;
 
-// Explain what the service will do with the item, so an agent can tell its user
-// whether registration is complete and which step is missing.
 function nextActions(status: Item["status"]) {
   if (status === "draft") {
     return [
@@ -83,7 +79,6 @@ export function conditionWarnings(unmatched: ReadonlyArray<Tags>) {
   };
 }
 
-// The same reason, said to the person on the web rather than to their agent.
 export function matchedBecause({ matched }: Offer) {
   return matched.kind === "criteria"
     ? `あなたの希望「${matched.tags.join("・")}」に合っています。`
@@ -123,7 +118,6 @@ export function describeCandidates({
   candidates,
   hasMore,
 }: ReturnType<typeof exchangeCandidates>) {
-  // register_interest is refused while the user's own item has no conditions.
   const add =
     item.status === "draft"
       ? "set_conditionsで本人の品の条件を設定した後、register_interestで交換候補に追加できます。"
@@ -164,7 +158,6 @@ export function draftVisibility(draft: Draft) {
 
 export function withVideoLinks(origin: string, offers: ReadonlyArray<Offer>) {
   return offers.map(describeOffer).map((described) => {
-    // Where the person can watch the video and answer without the agent.
     const offer = {
       ...described,
       proposalUrl: new URL("/items/proposals/" + described.id, origin).href,

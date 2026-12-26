@@ -18,7 +18,7 @@ import type { OwnerId } from "./modules/shared/domain.ts";
 import { accountActions } from "./modules/account/application.ts";
 import { d1Accounts } from "./adapters/outbound/d1/accounts.ts";
 import { d1OauthRecords } from "./adapters/outbound/d1/oauth.ts";
-import { discardMedia } from "./edge/photos.ts";
+import { discardUploadedMedia } from "./edge/photos.ts";
 
 async function hash(text: string) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -31,8 +31,6 @@ function generateKey() {
 
 const newOwner = () => parse(ownerId, crypto.randomUUID());
 
-// This file only wires adapters to use cases and fixes the authenticated owner.
-// Rules, lifetimes and state checks belong to the modules.
 export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">) {
   const db = createDb(binding);
   const capture = captureActions(
@@ -60,13 +58,12 @@ export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">)
     analysisVideo: (token: string) => capture.analysisVideo(token),
     captureUpload: (token: string) => capture.upload(token),
     oauthRecords: d1OauthRecords(db, Date.now),
-    // What an AI may do for the person it is connected to.
     agent(owner: OwnerId) {
       const items = itemActions(
         d1Items(db),
         owner,
         Date.now,
-        photos ? (media) => discardMedia(photos, media) : undefined,
+        photos ? (media) => discardUploadedMedia(photos, media) : undefined,
       );
       return {
         report: () => latestReport(db, owner),

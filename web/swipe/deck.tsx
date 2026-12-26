@@ -20,8 +20,7 @@ const Parts = createParts(swipeDeck, {
 
 export type DeckItem = { key: string; card: DealtCard; decision: Decision | null };
 
-// Decided cards stay a while: a few may still be in the air during fast swiping.
-const keptBehind = 6;
+const keptWhileFlying = 6;
 const keptAhead = 4;
 
 export function Reasons({ card }: { card: DealtCard }) {
@@ -97,7 +96,7 @@ export function SwipeDeck({
   loading: boolean;
   empty: ReactNode;
 }) {
-  const start = Math.max(0, index - keptBehind);
+  const start = Math.max(0, index - keptWhileFlying);
   return (
     <Parts.Root
       entries={entries}
@@ -124,7 +123,6 @@ export function SwipeDeck({
           </Parts.Card>
         ))}
       </div>
-      {/* The middle is left for the item the user gives (app.tsx). */}
       <div data-dock>
         <Parts.Undo data-size="small" aria-keyshortcuts="Backspace">
           <span data-key>

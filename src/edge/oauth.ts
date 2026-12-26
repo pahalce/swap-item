@@ -10,13 +10,14 @@ import type { OwnerId } from "../modules/shared/domain.ts";
 import { appAt } from "./apps.ts";
 import { protect, sameOrigin } from "./guard.ts";
 import { viewer } from "./session.ts";
+import { workerContext } from "./worker-context.ts";
 
 type App = { Bindings: Env };
 
-// One permission covers every tool: an AI that can only do half of an exchange is no use.
-const scope = "swap";
+const scopeForAllTools = "swap";
 const authorizePath = "/oauth/authorize";
 const dayInSeconds = 24 * 60 * 60;
+const idleConnectionLifetime = 90 * dayInSeconds;
 
 const resourceOf = (origin: string) => origin + "/mcp";
 const metadataPath = "/.well-known/oauth-protected-resource";
@@ -31,19 +32,16 @@ function authorizationServer(origin: string) {
     clientRegistrationEndpoint: "/oauth/register",
     resources: [resourceOf(origin)],
     defaultResource: resourceOf(origin),
-    scopesSupported: [scope],
-    // Apps register themselves; addresses of metadata documents are not fetched.
+    scopesSupported: [scopeForAllTools],
     clientIdMetadataDocumentEnabled: false,
     accessTokenTTL: 60 * 60,
-    // Stays connected while it is used at least once in 90 days.
-    refreshTokenTTL: 90 * dayInSeconds,
-    refreshTokenIdleTTL: 90 * dayInSeconds,
+    refreshTokenTTL: idleConnectionLifetime,
+    refreshTokenIdleTTL: idleConnectionLifetime,
     clientRegistrationCallback({ clientMetadata }) {
       const asked = safeParse(registration, clientMetadata);
       if (asked.success && asked.output.redirect_uris.every((uri) => appAt(uri))) {
         return undefined;
       }
-      // Shows which address to add to apps.ts when an AI changes it.
       console.warn("Rejected OAuth client registration", clientMetadata.redirect_uris);
       return {
         code: "invalid_redirect_uri",
@@ -75,7 +73,6 @@ export async function connectedApps(c: Context<App>, owner: OwnerId) {
     .sort((a, b) => b.since.getTime() - a.since.getTime());
 }
 
-// The person a token of this server was issued for.
 export async function tokenOwner(c: Context<App>, token: string): Promise<OwnerId | null> {
   const { origin } = new URL(c.req.url);
   const valid = await authorizationServer(origin).validateToken(
@@ -86,7 +83,6 @@ export async function tokenOwner(c: Context<App>, token: string): Promise<OwnerI
   return valid ? parse(ownerId, valid.userId) : null;
 }
 
-// Where a client that has no token yet learns how to get one (RFC 9728).
 export function challenge(c: Context<App>) {
   return `resource_metadata="${new URL(c.req.url).origin}${metadataPath}/mcp"`;
 }
@@ -100,7 +96,7 @@ oauth.on("GET", [metadataPath, metadataPath + "/mcp"], (c) => {
     resource: resourceOf(origin),
     resource_name: "swap-item",
     authorization_servers: [origin],
-    scopes_supported: [scope],
+    scopes_supported: [scopeForAllTools],
     bearer_methods_supported: ["header"],
   });
 });
@@ -116,9 +112,9 @@ function refuse(c: Context<App>, error: unknown) {
   return c.html(consentUnavailablePage(), 400);
 }
 
-// The form's answer redirects to the AI. Browsers apply `form-action` to that redirect too.
 function protectConsent(c: Context<App>) {
-  protect(c, "", true, false, "");
+  const noFormActionSoTheAnswerCanRedirectToTheApp = "";
+  protect(c, "", true, false, noFormActionSoTheAnswerCanRedirectToTheApp);
 }
 
 oauth.get(authorizePath, async (c) => {
@@ -162,7 +158,9 @@ oauth.post(authorizePath, async (c) => {
       const denied = await api.denyConsent(c.req.raw, consent);
       return redirect(denied.redirectTo, denied.headers);
     }
-    const { request, headers } = await api.approveConsent(c.req.raw, consent, { scope: [scope] });
+    const { request, headers } = await api.approveConsent(c.req.raw, consent, {
+      scope: [scopeForAllTools],
+    });
     const { redirectTo } = await api.completeAuthorization({
       request,
       userId: owner,
@@ -189,7 +187,6 @@ function serve(c: Context<App>) {
   return authorizationServer(new URL(c.req.url).origin).fetch(
     c.req.raw,
     withRecords(c),
-    // eslint-disable-next-line review/no-type-assertion, typescript/no-unsafe-type-assertion -- the Worker's own context; Hono declares an older shape of it
-    c.executionCtx as ExecutionContext,
+    workerContext(c),
   );
 }

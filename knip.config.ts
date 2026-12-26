@@ -1,8 +1,25 @@
 import type { KnipConfig } from "knip";
 
+const defaultIssueTypes = [
+  "files",
+  "dependencies",
+  "devDependencies",
+  "optionalPeerDependencies",
+  "unlisted",
+  "binaries",
+  "unresolved",
+  "exports",
+  "types",
+  "subpaths",
+  "enumMembers",
+  "namespaceMembers",
+  "duplicates",
+  "catalog",
+  "catalogReferences",
+] as const;
+const importedOnlyByCss = ["@fontsource/line-seed-jp"];
+
 const config = {
-  // The worker entry is reached through cloudflare.config.ts; `!` keeps it in
-  // production analysis.
   entry: [
     "cloudflare.config.ts!",
     "src/index.ts!",
@@ -11,29 +28,8 @@ const config = {
     "vitest.browser.config.ts",
     ".storybook/*.ts",
   ],
-  // Knip replaces its default issue set when `include` is present, so keep the
-  // defaults explicit when adding cycle detection.
-  include: [
-    "files",
-    "dependencies",
-    "devDependencies",
-    "optionalPeerDependencies",
-    "unlisted",
-    "binaries",
-    "unresolved",
-    "exports",
-    "types",
-    "subpaths",
-    "enumMembers",
-    "namespaceMembers",
-    "duplicates",
-    "catalog",
-    "catalogReferences",
-    "cycles",
-  ],
-  // Imported by web/fonts.css, which Knip does not read.
-  ignoreDependencies: ["@fontsource/line-seed-jp"],
-  // Test helpers only matter outside production analysis.
+  include: [...defaultIssueTypes, "cycles"],
+  ignoreDependencies: importedOnlyByCss,
   project: [
     "**/*.{js,cjs,mjs,ts,cts,mts,tsx}!",
     "!tests/**!",

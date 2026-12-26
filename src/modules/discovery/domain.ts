@@ -29,6 +29,7 @@ import {
 } from "../item/domain.ts";
 import type { Criteria, ItemId } from "../item/domain.ts";
 import { match, maxSize } from "../matching/domain.ts";
+import { stopWords } from "./stop-words.ts";
 
 const pageSize = optional(pipe(number(), integer(), minValue(1), maxValue(20)));
 export const searchInput = strictObject({
@@ -65,8 +66,6 @@ export const resultItem = object({ id: itemId, ...summary });
 export const interest = object({ itemId, targetId: itemId, ...summary });
 export type InterestInput = InferOutput<typeof interestInput>;
 
-// Swiping: `like` adds the target as an exchange candidate for the user's item,
-// `pass` keeps it out of every deck of this user until they ask to see it again.
 export const deckInput = strictObject({ itemId: itemIdInput });
 export const swipeInput = strictObject({
   itemId: itemIdInput,
@@ -77,34 +76,6 @@ export const card = object({ ...itemView.entries, tags });
 export type Card = InferOutput<typeof card>;
 
 const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
-// Words dropped from a query before matching: search data, not text shown to anyone.
-/* oxlint-disable review/no-user-text */
-const stopWords = new Set([
-  "を",
-  "に",
-  "で",
-  "と",
-  "な",
-  "が",
-  "の",
-  "は",
-  "も",
-  "向け",
-  "使える",
-  "探し",
-  "探す",
-  "欲しい",
-  "たい",
-  "です",
-  "ます",
-  "もの",
-  "ください",
-  "て",
-  "いる",
-  "用",
-  "する",
-]);
-/* oxlint-enable review/no-user-text */
 export function searchTerms({
   query,
   keywords,
@@ -126,8 +97,6 @@ export function searchTerms({
   };
 }
 
-// An empty result is ambiguous to the searcher: nothing is published at all, or
-// the wording does not match. Name which, and what about the query may be the cause.
 export function emptySearch(query: ReturnType<typeof searchTerms>, listingsExist: boolean) {
   if (!listingsExist) {
     return { cause: "no_listings" } as const;
@@ -149,7 +118,6 @@ const node = {
   tags: listing.entries.tags,
   interests: listing.entries.interests,
 };
-// The user's own unexchanged item. A draft has no conditions of its own yet.
 export const mine = variant("status", [
   object({ ...node, status: literal("draft") }),
   object({ ...node, status: picklist(["private", "listed"]), criteria: listing.entries.criteria }),
@@ -165,12 +133,7 @@ export type Candidate = InferOutput<typeof candidate>;
 
 const deckSize = 20;
 
-// Walk the "wants" graph backwards from the user's item. Reaching listing X in
-// k steps means a chain of k-1 other owners ends with someone who wants the
-// user's item, so receiving X would close a cycle of k participants. Each item
-// keeps its first (shortest) chain, so a found cycle is real but not every
-// cycle is found. Conditions of other users are never returned.
-function participantsByItem(mine: Mine, listings: ReadonlyArray<Candidate>, largest: number) {
+function fewestParticipantsByItem(mine: Mine, listings: ReadonlyArray<Candidate>, largest: number) {
   const reached = new Map<ItemId, number>();
   let frontier: Array<{ item: Pick<Candidate, "id" | "tags">; owners: Array<Candidate["owner"]> }> =
     [{ item: mine, owners: [mine.owner] }];
@@ -195,7 +158,11 @@ function reachableItems(
   listings: ReadonlyArray<Candidate>,
   includeMultiParty?: boolean,
 ) {
-  const reached = participantsByItem(mine, listings, includeMultiParty === false ? 2 : maxSize);
+  const reached = fewestParticipantsByItem(
+    mine,
+    listings,
+    includeMultiParty === false ? 2 : maxSize,
+  );
   return listings.flatMap((item) => {
     const participants = reached.get(item.id);
     return participants && item.status === "listed" ? [{ item, participants }] : [];
@@ -275,14 +242,12 @@ export function exchangeCandidates(
   };
 }
 
-// What each card means for the user's item: how many people an exchange would take if
-// one is already within reach, and whether the item is what the user asked for.
 export function describeCards(
   mine: Mine,
   listings: ReadonlyArray<Candidate>,
   cards: ReadonlyArray<Card>,
 ) {
-  const reached = participantsByItem(mine, listings, maxSize);
+  const reached = fewestParticipantsByItem(mine, listings, maxSize);
   const criteria = mine.status === "draft" ? [] : mine.criteria;
   return cards.map((item) => ({
     ...item,
@@ -293,8 +258,6 @@ export function describeCards(
 
 const rank = (item: { participants: number | null }) => item.participants ?? maxSize + 1;
 
-// Show the items that could close an exchange first, fewest participants first, then
-// those the user asked for. `cards` keep their given order otherwise.
 export function dealDeck(
   mine: Mine,
   listings: ReadonlyArray<Candidate>,
@@ -306,9 +269,7 @@ export function dealDeck(
   return { cards: ordered.slice(0, deckSize), hasMore: ordered.length > deckSize };
 }
 
-// Once the user wants the target, an exchange is possible if the target's owner
-// is already connected to the user's item. Null means nobody is, for now.
 export function matchOf(mine: Mine, listings: ReadonlyArray<Candidate>, target: ItemId) {
-  const participants = participantsByItem(mine, listings, maxSize).get(target);
+  const participants = fewestParticipantsByItem(mine, listings, maxSize).get(target);
   return participants ? { participants } : null;
 }

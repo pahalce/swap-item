@@ -19,18 +19,15 @@ type ItemSeed = {
   owner?: string;
   photo?: string | null;
   tags?: Array<string>;
-  // What its owner wants in return. Without it the item is a draft.
   wants?: string | null;
 };
 
-// The Worker as it is deployed, with its own database per Playwright worker.
 async function startWorker() {
   const google = await fakeGoogle();
   const miniflare = new Miniflare(
     convertV4MiniflareOptions({
       host: "127.0.0.1",
       port: 0,
-      // Cookies with the __Host- prefix need https, as when deployed.
       https: true,
       modules: true,
       scriptPath: `${output}/bundle/index.js`,
@@ -50,9 +47,7 @@ async function startWorker() {
   return { miniflare, db, google, origin: (await miniflare.ready).origin };
 }
 
-// Other sites, such as ChatGPT's, are not there for the browser: the Worker answers for them,
-// so a test never leaves this machine and still follows a real redirect to another origin.
-async function startWeb(origin: string) {
+async function startProxyAnsweringAllSites(origin: string) {
   const proxy = createServer();
   proxy.on("connect", (_, browser) => {
     const worker = connect(Number(new URL(origin).port), "127.0.0.1", () => {
@@ -91,7 +86,6 @@ function createWorld({ db, origin, google }: Server, page: Page) {
         .run();
       return id;
     },
-    // Someone who has already signed in with Google.
     async login() {
       const session = randomBytes(32).toString("hex");
       await db.batch([
@@ -107,9 +101,7 @@ function createWorld({ db, origin, google }: Server, page: Page) {
     async endSessions() {
       await db.prepare("DELETE FROM account_sessions").run();
     },
-    // Google's own screen is not ours to test: choosing an account answers right away.
-    // Playwright cannot catch a redirect's target, so the redirect to Google itself is caught.
-    async googleAnswers(answer: "approve" | "cancel" = "approve") {
+    async skipGoogleScreen(answer: "approve" | "cancel" = "approve") {
       await page.route(origin + "/login/google*", async (route) => {
         const response = await route.fetch({ maxRedirects: 0 });
         const url = response.headers().location ?? "";
@@ -124,7 +116,6 @@ function createWorld({ db, origin, google }: Server, page: Page) {
         });
       });
     },
-    // An AI that asks to connect. The browser goes back to its address, which `startWeb` answers.
     async ai(redirectUri: string) {
       const verifier = randomBytes(32).toString("hex");
       const registered = await page.request.post(origin + "/oauth/register", {
@@ -158,7 +149,6 @@ function createWorld({ db, origin, google }: Server, page: Page) {
           });
           return parse(object({ access_token: string() }), await response.json()).access_token;
         },
-        // 0 when the connection is refused.
         async toolCount(token: string) {
           const response = await page.request.post(origin + "/mcp", {
             headers: {
@@ -167,7 +157,8 @@ function createWorld({ db, origin, google }: Server, page: Page) {
             },
             data: { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
           });
-          if (response.status() === 401) {
+          const connectionRefused = response.status() === 401;
+          if (connectionRefused) {
             return 0;
           }
           const tools = object({ result: object({ tools: array(unknown()) }) });
@@ -175,7 +166,6 @@ function createWorld({ db, origin, google }: Server, page: Page) {
         },
       };
     },
-    // What the periodic search makes when `wants` of these items line up in a ring.
     async proposal(
       rings: Array<{ owner: string; give: string; receive: string }>,
       approved: Array<string> = [],
@@ -213,7 +203,7 @@ export const test = base.extend<
 >({
   web: [
     async ({ server }, use) => {
-      const proxy = await startWeb(server.origin);
+      const proxy = await startProxyAnsweringAllSites(server.origin);
       const address = proxy.address();
       await use(typeof address === "object" && address ? `http://127.0.0.1:${address.port}` : "");
       proxy.close();
@@ -224,7 +214,6 @@ export const test = base.extend<
     await use({ server: web, bypass: "127.0.0.1" });
   },
   server: [
-    // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures from this pattern.
     async ({}, use) => {
       const server = await startWorker();
       await use(server);
@@ -256,10 +245,10 @@ export { expect };
 
 type Point = { x: number; y: number };
 
+const untilNoSpeedIsLeftMs = 150;
+
 function createHands(page: Page, origin: string, hasTouch: boolean) {
   const top = page.locator("[data-place=top]");
-  // Playwright has a real touch input only for Chromium; elsewhere the same finger is
-  // described to the page as pointer events, which is all the deck listens to.
   async function pointer() {
     if (!hasTouch) {
       return {
@@ -282,7 +271,7 @@ function createHands(page: Page, origin: string, hasTouch: boolean) {
       };
     }
     let last: Point = { x: 0, y: 0 };
-    const send = (type: string, at: Point) => {
+    const sendTouchAsPointerEvent = (type: string, at: Point) => {
       last = at;
       return page.evaluate(
         ({ type, x, y }) => {
@@ -307,13 +296,12 @@ function createHands(page: Page, origin: string, hasTouch: boolean) {
       );
     };
     return {
-      down: (at: Point) => send("pointerdown", at),
-      move: (at: Point) => send("pointermove", at),
-      up: () => send("pointerup", last),
+      down: (at: Point) => sendTouchAsPointerEvent("pointerdown", at),
+      move: (at: Point) => sendTouchAsPointerEvent("pointermove", at),
+      up: () => sendTouchAsPointerEvent("pointerup", last),
     };
   }
 
-  // Holds the top card and moves it by `x` in small steps, like a finger does.
   async function hold(x: number, { y = 0, steps = 12, grip = 0.3 } = {}) {
     const box = await top.boundingBox();
     if (!box) {
@@ -331,9 +319,8 @@ function createHands(page: Page, origin: string, hasTouch: boolean) {
         await hand.move({ x: from.x + next, y: from.y + y });
         await page.waitForTimeout(16);
       },
-      // A still finger has no speed left to throw with.
       async rest() {
-        await page.waitForTimeout(150);
+        await page.waitForTimeout(untilNoSpeedIsLeftMs);
       },
       up: hand.up,
     };

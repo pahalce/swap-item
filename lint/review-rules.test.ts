@@ -122,3 +122,30 @@ tester.run("型アサーション", rules["no-type-assertion"], {
     },
   ],
 });
+
+tester.run("コメント", rules["no-comments"], {
+  valid: [
+    { name: "コードだけの時、指摘しないこと", code: "export const maxActiveItems = 20;" },
+    {
+      name: "URLやMIMEタイプを含む文字列の時、指摘しないこと",
+      code: 'export const page = `<a href="https://example.com"><input accept="video/*"></a>`;',
+    },
+  ],
+  invalid: [
+    {
+      name: "行コメントの時、指摘すること",
+      code: "// 上限\nexport const maxActiveItems = 20;",
+      errors: [{ messageId: "comment" }],
+    },
+    {
+      name: "ブロックコメントの時、指摘すること",
+      code: "/** 上限 */\nexport const maxActiveItems = 20;",
+      errors: [{ messageId: "comment" }],
+    },
+    {
+      name: "テンプレート文字列に埋め込んだHTMLにコメントがある時、指摘すること",
+      code: "export const page = `<main><!-- 見出し --></main>`;",
+      errors: [{ messageId: "comment" }],
+    },
+  ],
+});
