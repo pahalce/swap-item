@@ -8,6 +8,12 @@
             "command": "node \"$CLAUDE_PROJECT_DIR/scripts/mutation-hook.ts\"",
             "timeout": 300,
             "statusMessage": "mutation testを実行中"
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/web-guidance-hook.ts\"",
+            "timeout": 30,
+            "statusMessage": "画面の変更を確認中"
           }
         ]
       }
