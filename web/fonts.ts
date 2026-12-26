@@ -1,5 +1,8 @@
-const fixedAddress = (name: string) =>
-  import.meta.env.DEV ? `/web/${name}.css?direct` : `/app/${name}.css`;
+import builtFonts from "./fonts.css?url";
+import builtPageStyles from "./pages.css?url";
 
-export const fonts = fixedAddress("fonts");
-export const pageStyles = fixedAddress("pages");
+const unbuiltInDev = (name: string, built: string) =>
+  import.meta.env.DEV ? `/web/${name}.css?direct` : built;
+
+export const fonts = unbuiltInDev("fonts", builtFonts);
+export const pageStyles = unbuiltInDev("pages", builtPageStyles);

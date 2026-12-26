@@ -53,3 +53,27 @@ for (const { condition, copies, message } of [
     await expect(page.getByRole("status").filter({ hasText: message })).toBeVisible();
   });
 }
+
+test("画面を開き直す時、見た目の指定をサーバーに問い合わせずに使えること", async ({
+  page,
+  world,
+}) => {
+  await page.goto(world.origin + "/guide");
+  const links = await page
+    .locator("link[rel=stylesheet]")
+    .evaluateAll((found) => found.map((link) => link.getAttribute("href") ?? ""));
+
+  const served = await Promise.all(
+    links.map(async (link) => {
+      const response = await page.request.get(world.origin + link);
+      return [response.status(), response.headers()["cache-control"]];
+    }),
+  );
+
+  const keptForGood = [200, "public, max-age=31536000, immutable"];
+  expect(links).toEqual([
+    expect.stringMatching(/^\/app\/hashed\/pages-/),
+    expect.stringMatching(/^\/app\/hashed\/fonts-/),
+  ]);
+  expect(served).toEqual([keptForGood, keptForGood]);
+});
