@@ -143,3 +143,28 @@ export const pendingVideos = sqliteTable("pending_videos", {
   approval: text(),
   read: integer("read", { mode: "boolean" }).notNull().default(false),
 });
+
+// People who signed in with Google. `owner` is the id their items and proposals carry.
+export const accounts = sqliteTable("accounts", {
+  subject: text().primaryKey(),
+  owner: text().notNull().unique(),
+  email: text(),
+  createdAt: integer("created_at").notNull(),
+});
+
+export const accountSessions = sqliteTable("account_sessions", {
+  digest: text().primaryKey(),
+  owner: text()
+    .notNull()
+    .references(() => accounts.owner, { onDelete: "cascade" }),
+  expiresAt: integer("expires_at").notNull(),
+});
+
+// Sign-ins waiting for the answer from Google.
+export const logins = sqliteTable("logins", {
+  state: text().primaryKey(),
+  nonce: text().notNull(),
+  verifier: text().notNull(),
+  returnTo: text("return_to").notNull(),
+  expiresAt: integer("expires_at").notNull(),
+});

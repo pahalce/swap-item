@@ -2,11 +2,13 @@ import { test as base, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { migrate } from "drizzle-orm/d1/migrator";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { Miniflare, Response, convertV4MiniflareOptions } from "miniflare";
+import { fakeGoogle, googleEnv } from "../tests/fake-google.ts";
 import { createDb } from "../src/adapters/outbound/d1/client.ts";
 
 const output = ".cloudflare/output/v1/workers/default";
 const me = "owner-me";
+const email = "taro@example.com";
 
 type ItemSeed = {
   title: string;
@@ -19,6 +21,7 @@ type ItemSeed = {
 
 // The Worker as it is deployed, with its own database per Playwright worker.
 async function startWorker() {
+  const google = await fakeGoogle();
   const miniflare = new Miniflare(
     convertV4MiniflareOptions({
       host: "127.0.0.1",
@@ -28,16 +31,21 @@ async function startWorker() {
       compatibilityDate: "2026-12-08",
       d1Databases: { DB: "e2e" },
       r2Buckets: ["PHOTOS"],
+      bindings: googleEnv,
+      async outboundService(request) {
+        const { status, json } = await google.fetch(request.url, await request.text());
+        return Response.json(json, { status });
+      },
       assets: { directory: `${output}/assets`, routerConfig: { has_user_worker: true } },
     }),
   );
   const db = await miniflare.getD1Database("DB");
   await migrate(createDb(db), { migrationsFolder: "./migrations" });
-  return { miniflare, db, origin: (await miniflare.ready).origin };
+  return { miniflare, db, google, origin: (await miniflare.ready).origin };
 }
 type Server = Awaited<ReturnType<typeof startWorker>>;
 
-function createWorld({ db, origin }: Server, page: Page) {
+function createWorld({ db, origin, google }: Server, page: Page) {
   return {
     origin,
     async item({ title, owner = me, photo = null, tags = ["雑貨"], wants = "本" }: ItemSeed) {
@@ -60,17 +68,36 @@ function createWorld({ db, origin }: Server, page: Page) {
         .run();
       return id;
     },
+    // Someone who has already signed in with Google.
     async login() {
-      const key = randomBytes(32).toString("hex");
-      await db
-        .prepare("INSERT INTO invitations(digest,owner) VALUES (?,?)")
-        .bind(createHash("sha256").update(key).digest("hex"), me)
-        .run();
-      await page.request.post(origin + "/items", { headers: { origin }, form: { key } });
-      return key;
+      const session = randomBytes(32).toString("hex");
+      await db.batch([
+        db.prepare("INSERT INTO accounts VALUES ('me',?,?,0)").bind(me, email),
+        db
+          .prepare("INSERT INTO account_sessions VALUES (?,?,?)")
+          .bind(createHash("sha256").update(session).digest("hex"), me, Date.now() + 3_600_000),
+      ]);
+      await page.context().addCookies([{ name: "session", value: session, url: origin }]);
     },
     async endSessions() {
-      await db.prepare("DELETE FROM item_sessions").run();
+      await db.prepare("DELETE FROM account_sessions").run();
+    },
+    // Google's own screen is not ours to test: choosing an account answers right away.
+    // Playwright cannot catch a redirect's target, so the redirect to Google itself is caught.
+    async googleAnswers(answer: "approve" | "cancel" = "approve") {
+      await page.route(origin + "/login/google*", async (route) => {
+        const response = await route.fetch({ maxRedirects: 0 });
+        const url = response.headers().location ?? "";
+        const state = new URL(url).searchParams.get("state") ?? "";
+        const location =
+          answer === "approve"
+            ? google.approve(url, { sub: "me", email })
+            : `${origin}/login/callback?${new URLSearchParams({ error: "access_denied", state }).toString()}`;
+        await route.fulfill({
+          contentType: "text/html",
+          body: `<meta http-equiv="refresh" content="0;url=${location.replaceAll("&", "&amp;")}">`,
+        });
+      });
     },
     async likes() {
       const { results } = await db
@@ -102,7 +129,7 @@ export const test = base.extend<
   ],
   world: async ({ server, page }, use) => {
     await server.db.batch(
-      ["passes", "interests", "item_sessions", "invitations", "items"].map((table) =>
+      ["passes", "interests", "account_sessions", "accounts", "logins", "items"].map((table) =>
         server.db.prepare(`DELETE FROM ${table}`),
       ),
     );

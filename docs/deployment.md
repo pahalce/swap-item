@@ -50,3 +50,15 @@ gh release create v0.1.0 --target main --generate-notes
 ## 商品動画・写真用のR2
 
 初回デプロイ前に、staging は `swap-item-stg-photos`、production は `swap-item-photos` を非公開バケットとして用意する。Worker の `PHOTOS` バインディングは環境ごとの Worker 名から決まる。公開アクセスは有効にしない。ローカル開発ではエミュレーターを使用する。動画の保存と読み出しにはR2の利用料が発生し得る。
+
+## Googleログインの設定
+
+WebのログインにはGoogleのOAuthクライアントを使う。設定がない環境では「Googleでログイン」のボタンが出ない。
+
+1. [Google Cloud コンソール](https://console.cloud.google.com/auth/clients)でプロジェクトを作り、「ブランディング」にアプリ名とサポート用メールアドレスを登録する。スコープは`openid`と`email`だけで、Googleの審査は要らない。「対象」は「外部」にし、公開ステータスを「本番環境」にする（「テスト」のままでは、登録したテストユーザーしかログインできない）。
+2. 種類が「ウェブ アプリケーション」のクライアントをstagingと本番で別々に作り、承認済みのリダイレクトURIを1つずつ登録する。
+   - staging: `https://swap-item-stg.peaceee-programming.workers.dev/login/callback`
+   - production: `https://swap-item.peaceee-programming.workers.dev/login/callback`
+   - ローカルで試す場合: `http://localhost:5173/login/callback`（stagingのクライアントに追加してよい）
+3. Cloudflareダッシュボードの Workers → 対象のWorker → Settings → Variables and Secrets で、`GOOGLE_CLIENT_ID`と`GOOGLE_CLIENT_SECRET`を種類「Secret」で登録する。デプロイし直しても値は残る。
+4. ローカルでは`.dev.vars`（gitの対象外）に`GOOGLE_CLIENT_ID=…`と`GOOGLE_CLIENT_SECRET=…`を書く。

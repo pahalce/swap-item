@@ -1,0 +1,100 @@
+import { html } from "hono/html";
+import { layout } from "./layout.ts";
+
+// Google's sign-in button: its mark, colors and wording follow their branding guidelines.
+const googleMark = html`<svg viewBox="0 0 48 48" aria-hidden="true">
+  <path
+    fill="#EA4335"
+    d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+  />
+  <path
+    fill="#4285F4"
+    d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+  />
+  <path
+    fill="#FBBC05"
+    d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+  />
+  <path
+    fill="#34A853"
+    d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+  />
+</svg>`;
+
+const loginNotices = {
+  cancelled: "Googleでのログインを中止しました。続ける場合は、もう一度お試しください。",
+  expired: "ログインの途中で時間が経ったか、別の画面で開かれました。もう一度お試しください。",
+  failed: "Googleでログインできませんでした。時間をおいて、もう一度お試しください。",
+  key: "鍵を確認できませんでした。接続情報をもう一度入力してください。",
+} as const;
+export type LoginNotice = keyof typeof loginNotices;
+
+// What the person was about to open, so the page says why it asks to sign in.
+function purpose(returnTo: string) {
+  if (returnTo.startsWith("/items/watch/")) {
+    return "交換相手の動画を見る";
+  }
+  if (returnTo.startsWith("/items/swipe")) {
+    return "スワイプで探す";
+  }
+  if (returnTo.startsWith("/items/mine")) {
+    return "自分の商品を見る";
+  }
+  return returnTo.startsWith("/items") ? "みんなの商品を見る" : "ログイン";
+}
+
+export function loginPage(
+  returnTo: string,
+  { google, notice }: { google: boolean; notice?: LoginNotice | undefined },
+) {
+  const title = purpose(returnTo);
+  // Keys open the item pages only.
+  const keyPath = returnTo.startsWith("/items") ? returnTo : "/items";
+  const keyForm = html`<form method="post" action="${keyPath}">
+    <label for="key">ChatGPT用の接続URL または Muse用の鍵</label>
+    <input type="password" id="key" name="key" required autocomplete="off" />
+    <button class="primary">鍵でログイン</button>
+  </form>`;
+  return layout(
+    title,
+    html`<section class="panel">
+      <h1>${title}</h1>
+      ${notice ? html`<p class="notice" role="alert">${loginNotices[notice]}</p>` : ""}
+      ${
+        google
+          ? html`<p>
+                ${title === "ログイン" ? "" : "続けるにはログインしてください。"}初めての方も、Googleアカウントだけで始められます。
+              </p>
+              <a class="google" href="/login/google?${new URLSearchParams({ return: returnTo })}"
+                >${googleMark}Googleでログイン</a
+              >
+              <p class="note">受け取るのはメールアドレスだけで、ほかの利用者には表示しません。</p>
+              <details ${notice === "key" ? "open" : ""}>
+                <summary>発行済みの鍵でログイン</summary>
+                ${keyForm}
+              </details>`
+          : html`<p>登録時に発行された鍵でログインしてください。</p>
+              ${keyForm}`
+      }
+      <p>初めての方は<a href="/guide">使い方ガイド</a>へ</p>
+    </section>`,
+    false,
+  );
+}
+
+export function accountPage(email: string | null) {
+  return layout(
+    "アカウント",
+    html`<section class="panel">
+      <h1>アカウント</h1>
+      ${
+        email
+          ? html`<p>ログイン中のGoogleアカウント</p>
+              <p class="identity">${email}</p>`
+          : html`<p>発行済みの鍵でログインしています。</p>`
+      }
+      <form method="post" action="/logout"><button class="quiet">ログアウト</button></form>
+      <p><a href="/guide">使い方ガイド</a></p>
+    </section>`,
+  );
+}

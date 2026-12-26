@@ -23,6 +23,9 @@ import { exchangeActions } from "./modules/exchange/application.ts";
 import { proposalId } from "./modules/exchange/domain.ts";
 import { createSearch } from "./modules/matching/application.ts";
 import { digest, ownerId } from "./modules/shared/domain.ts";
+import type { OwnerId } from "./modules/shared/domain.ts";
+import { accountActions } from "./modules/account/application.ts";
+import { d1Accounts } from "./adapters/outbound/d1/accounts.ts";
 import { discardMedia } from "./edge/photos.ts";
 
 async function hash(text: string) {
@@ -33,6 +36,8 @@ async function hash(text: string) {
 function generateKey() {
   return crypto.getRandomValues(new Uint8Array(32)).toHex();
 }
+
+const newOwner = () => parse(ownerId, crypto.randomUUID());
 
 export const sessionSeconds = 30 * 60;
 
@@ -49,6 +54,7 @@ export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">)
   );
   return {
     healthy: () => healthy(db),
+    account: accountActions(d1Accounts(db), hash, generateKey, newOwner, Date.now),
     async login(key: string) {
       const token = generateKey();
       const now = Date.now();
@@ -63,11 +69,8 @@ export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">)
     async logout(token: string) {
       await endSession(db, await hash(token));
     },
-    async itemPages(token: string) {
-      const owner = await sessionOwner(db, await hash(token), Date.now());
-      if (!owner) {
-        return null;
-      }
+    keySessionOwner: async (token: string) => sessionOwner(db, await hash(token), Date.now()),
+    itemPages(owner: OwnerId) {
       return {
         canViewVideo: (id: string) => canViewMedia(db, owner, id, videoPath(id)),
         canViewPhoto: (id: string, photo: string) => canViewMedia(db, owner, id, photo),
@@ -102,13 +105,7 @@ export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">)
         ...exchangeActions(d1Proposals(db), owner),
       };
     },
-    onboarding: onboardingActions(
-      d1Onboarding(db),
-      hash,
-      generateKey,
-      () => parse(ownerId, crypto.randomUUID()),
-      Date.now,
-    ),
+    onboarding: onboardingActions(d1Onboarding(db), hash, generateKey, newOwner, Date.now),
     async findExchanges() {
       await createSearch(
         d1Matching(db),

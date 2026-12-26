@@ -1,9 +1,8 @@
 name: CI
 
 on:
+  # 積み重ねたPR（mainではないブランチへのPR）でも検証する。
   pull_request:
-    branches:
-      - main
   # デプロイ前の検証として deploy-staging.yml と deploy-production.yml からも呼ばれる。
   workflow_call:
 
