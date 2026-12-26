@@ -6,6 +6,8 @@
 
 PRを開くか更新すると、GitHub Actionsが指摘をPRにコメントする。手元では、Claude Codeで `/checklist-review` を実行する。手順の本体は [checklist-review スキル](../../.agents/skills/checklist-review/SKILL.md) にある。
 
+画面やヘッダーを変えた時は、手元で `/web-guidance-review` も実行する。読み上げ、読み込みの速さ、安全性、ブラウザ対応を見る。PRの自動レビューには含まれない。
+
 ## 自動レビューの準備
 
 GitHub Actionsのレビューは、リポジトリのシークレットに `CLAUDE_CODE_OAUTH_TOKEN`（`claude setup-token` で発行）か `ANTHROPIC_API_KEY` のどちらかがある時だけ動く。Claude GitHub Appがリポジトリに入っている必要がある。
