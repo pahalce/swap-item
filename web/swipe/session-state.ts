@@ -14,7 +14,7 @@ type Action =
   | { type: "dealt"; offerId: string; deck: Deck }
   | { type: "refilled"; offerId: string; deck: Deck }
   | { type: "decided"; key: string; decision: Decision; choice: number }
-  | { type: "undone"; key: string }
+  | { type: "undone"; key: string; choice: number }
   | { type: "returned"; card: DealtCard; choice: number }
   | { type: "unliked"; id: string }
   | { type: "reliked"; card: LikedCard }
@@ -77,7 +77,7 @@ export function reduce(state: State, action: Action): State {
       return {
         ...state,
         entries: state.entries
-          .with(state.index - 1, { ...entry, decision: null, choice: 0 })
+          .with(state.index - 1, { ...entry, decision: null, choice: action.choice })
           .filter(({ card }, at) => at < state.index || card.id !== entry.card.id),
         index: state.index - 1,
         likes: state.likes.filter(({ id }) => id !== entry.card.id),
@@ -114,3 +114,11 @@ export function reduce(state: State, action: Action): State {
 
 export const stands = (state: State, key: string, choice: number) =>
   state.entries.some((entry) => entry.key === key && entry.choice === choice);
+
+export const lastChoiceOf = (state: State, id: string) =>
+  Math.max(0, ...state.entries.filter(({ card }) => card.id === id).map(({ choice }) => choice));
+
+export const returnsToLikes = (
+  state: State,
+  { id, decision, choice }: { id: string; decision: Decision; choice: number },
+) => decision === "like" && lastChoiceOf(state, id) === choice;

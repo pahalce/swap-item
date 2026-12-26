@@ -6,22 +6,24 @@ import {
   integer,
   modelRun,
   nat,
+  oneof,
   property,
 } from "fast-check";
 import type { Command } from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 import type { DealtCard } from "./client.ts";
 import type { Decision } from "./motion.ts";
-import { fresh, reduce, stands } from "./session-state.ts";
+import { fresh, lastChoiceOf, reduce, returnsToLikes, stands } from "./session-state.ts";
 import type { State } from "./session-state.ts";
 
-type Request = { key: string; choice: number; card: DealtCard };
+type Kind = "選択" | "取り消し";
+type Request = { kind: Kind; key: string; choice: number; card: DealtCard; decision: Decision };
 type Screen = { state: State; choices: number; refills: number; unanswered: Array<Request> };
 type Expected = {
   waiting: Set<string>;
   liked: Set<string>;
-  decided: Array<string>;
-  sending: Array<{ id: string; undone: boolean }>;
+  decided: Array<{ id: string; decision: Decision }>;
+  sending: Array<{ kind: Kind; id: string; decision: Decision; undone: boolean }>;
 };
 type Operation = Command<Expected, Screen>;
 
@@ -58,15 +60,15 @@ const decide = (decision: Decision): Operation => ({
     const { key, card } = top;
     const choice = ++screen.choices;
     screen.state = reduce(screen.state, { type: "decided", key, decision, choice });
-    screen.unanswered.push({ key, choice, card });
+    screen.unanswered.push({ kind: "選択", key, choice, card, decision });
 
     expected.waiting.delete(card.id);
     expected.liked.delete(card.id);
     if (decision === "like") {
       expected.liked.add(card.id);
     }
-    expected.decided.push(card.id);
-    expected.sending.push({ id: card.id, undone: false });
+    expected.decided.push({ id: card.id, decision });
+    expected.sending.push({ kind: "選択", id: card.id, decision, undone: false });
     expectSameCards(expected, screen);
   },
   toString: () => (decision === "like" ? "ほしい" : "見送る"),
@@ -75,10 +77,17 @@ const decide = (decision: Decision): Operation => ({
 const undo: Operation = {
   check: ({ decided }) => decided.length > 0,
   run(expected, screen) {
-    const key = screen.state.entries[screen.state.index - 1]?.key ?? "";
-    screen.state = reduce(screen.state, { type: "undone", key });
+    const last = screen.state.entries[screen.state.index - 1];
+    const undone = expected.decided.pop();
+    if (!last?.decision || !undone) {
+      throw new Error("戻せるカードがありません");
+    }
+    const { key, card, decision } = last;
+    const choice = ++screen.choices;
+    screen.state = reduce(screen.state, { type: "undone", key, choice });
+    screen.unanswered.push({ kind: "取り消し", key, choice, card, decision });
 
-    const id = expected.decided.pop() ?? "";
+    const { id } = undone;
     expected.waiting.add(id);
     expected.liked.delete(id);
     expected.sending
@@ -86,10 +95,29 @@ const undo: Operation = {
       .forEach((request) => {
         request.undone = true;
       });
+    expected.sending.push({ kind: "取り消し", ...undone, undone: false });
     expectSameCards(expected, screen);
   },
   toString: () => "戻す",
 };
+
+const unlike = (pick: number): Operation => ({
+  check: ({ liked }) => liked.size > 0,
+  run(expected, screen) {
+    const card = screen.state.likes[pick % screen.state.likes.length];
+    if (!card) {
+      throw new Error("「ほしい」に外せるカードがありません");
+    }
+    const choice = lastChoiceOf(screen.state, card.id);
+    screen.state = reduce(screen.state, { type: "unliked", id: card.id });
+    screen.unanswered.push({ kind: "取り消し", key: card.id, choice, card, decision: "like" });
+
+    expected.liked.delete(card.id);
+    expected.sending.push({ kind: "取り消し", id: card.id, decision: "like", undone: false });
+    expectSameCards(expected, screen);
+  },
+  toString: () => `「ほしい」の${pick}番目を外す`,
+});
 
 const answer = (result: "届いた" | "送れなかった", pick: number): Operation => ({
   check: ({ sending }) => sending.length > 0,
@@ -101,14 +129,33 @@ const answer = (result: "届いた" | "送れなかった", pick: number): Opera
     if (!sent || !request) {
       throw new Error("返事を待つ送信がありません");
     }
-    const { key, choice, card } = request;
-    if (result === "送れなかった" && stands(screen.state, key, choice)) {
+    const { kind, key, choice, card, decision } = request;
+    if (result === "送れなかった" && kind === "選択" && stands(screen.state, key, choice)) {
       screen.state = reduce(screen.state, { type: "returned", card, choice });
     }
+    if (
+      result === "送れなかった" &&
+      kind === "取り消し" &&
+      returnsToLikes(screen.state, { id: card.id, decision, choice })
+    ) {
+      screen.state = reduce(screen.state, {
+        type: "reliked",
+        card: { ...card, proposalId: null, ended: false },
+      });
+    }
 
-    if (result === "送れなかった" && !sent.undone) {
+    const changedSince = expected.sending.some(({ id }) => id === sent.id);
+    if (result === "送れなかった" && sent.kind === "選択" && !sent.undone) {
       expected.waiting.add(sent.id);
       expected.liked.delete(sent.id);
+    }
+    if (
+      result === "送れなかった" &&
+      sent.kind === "取り消し" &&
+      sent.decision === "like" &&
+      !changedSince
+    ) {
+      expected.liked.add(sent.id);
     }
     expectSameCards(expected, screen);
   },
@@ -140,12 +187,20 @@ const failuresPileUp = [
   pick.map((at) => answer("送れなかった", at)),
 ];
 const operations = commands(
-  [...failuresPileUp, constant(undo), constantFrom(answer("届いた", 0), refill)],
+  [
+    ...failuresPileUp,
+    constant(undo),
+    oneof(
+      pick.map((at) => answer("届いた", at)),
+      constant(refill),
+      pick.map(unlike),
+    ),
+  ],
   { maxCommands: 30, size: "max" },
 );
 
 describe("カードの行き先", () => {
-  it("決める、戻す、送信の成否、続きの読み込みがどの順に起きた時も、決めていないカードが1枚ずつ残ること", async () => {
+  it("決める、戻す、外す、それぞれの送信の成否、続きの読み込みがどの順に起きた時も、決めていないカードが1枚ずつ残り、「ほしい」が最後の操作と一致すること", async () => {
     const sameOperationsEveryRun = { seed: 2026, numRuns: 5000 };
 
     await assert(

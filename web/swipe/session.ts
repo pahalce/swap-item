@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState }
 import { nameOf, RequestError } from "./client.ts";
 import type { Card, Client, DealtCard, LikedCard, PageData } from "./client.ts";
 import type { Decision } from "./motion.ts";
-import { fresh, reduce, stands } from "./session-state.ts";
+import { fresh, lastChoiceOf, reduce, returnsToLikes, stands } from "./session-state.ts";
 
 export type Match = { card: DealtCard; proposalId: string };
 
@@ -137,7 +137,8 @@ export function useSwipeSession(data: PageData, client: Client) {
         return;
       }
       const { card, decision } = entry;
-      dispatch({ type: "undone", key });
+      const choice = ++choices.current;
+      dispatch({ type: "undone", key, choice });
       setMatches((all) => all.filter((match) => match.card.id !== card.id));
       setMade((all) => new Set([...all].filter((id) => id !== card.id)));
       announce(`${nameOf(card)}に戻しました`);
@@ -160,8 +161,7 @@ export function useSwipeSession(data: PageData, client: Client) {
         (error: unknown) => {
           if (!nothingLeftToUndo(error)) {
             explain(error, null);
-            const stillLikedOnServer = decision === "like";
-            if (stillLikedOnServer) {
+            if (returnsToLikes(latest.current, { id: card.id, decision, choice })) {
               dispatch({ type: "reliked", card: { ...card, proposalId: null, ended: false } });
             }
           }
@@ -177,6 +177,7 @@ export function useSwipeSession(data: PageData, client: Client) {
       if (!offerId) {
         return;
       }
+      const choice = lastChoiceOf(latest.current, card.id);
       dispatch({ type: "unliked", id: card.id });
       setMade((all) => new Set([...all].filter((id) => id !== card.id)));
       inOrderPerCard(card.id, () =>
@@ -191,7 +192,9 @@ export function useSwipeSession(data: PageData, client: Client) {
         (error: unknown) => {
           if (!nothingLeftToUndo(error)) {
             explain(error, null);
-            dispatch({ type: "reliked", card });
+            if (returnsToLikes(latest.current, { id: card.id, decision: "like", choice })) {
+              dispatch({ type: "reliked", card });
+            }
           }
         },
       );
