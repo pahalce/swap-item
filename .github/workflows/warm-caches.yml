@@ -4,6 +4,13 @@ on:
   push:
     branches:
       - main
+    paths:
+      - .node-version
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .github/actions/**
+      - .github/workflows/warm-caches.yml
   schedule:
     - cron: "17 18 * * *"
   workflow_dispatch:
