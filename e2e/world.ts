@@ -188,6 +188,15 @@ function createWorld({ db, origin, google }: Server, page: Page) {
       ]);
       return id;
     },
+    async cancel(proposal: string) {
+      await db.prepare("UPDATE proposals SET status='cancelled' WHERE id=?").bind(proposal).run();
+    },
+    async approve(proposal: string, owner: string) {
+      await db
+        .prepare("UPDATE participants SET decision='approve' WHERE proposal=? AND owner=?")
+        .bind(proposal, owner)
+        .run();
+    },
     async likes() {
       const { results } = await db
         .prepare("SELECT t.title FROM interests i JOIN items t ON t.id=i.target ORDER BY t.title")
@@ -203,8 +212,10 @@ function createWorld({ db, origin, google }: Server, page: Page) {
   };
 }
 
+export type World = ReturnType<typeof createWorld>;
+
 export const test = base.extend<
-  { world: ReturnType<typeof createWorld>; swipe: ReturnType<typeof createHands> },
+  { world: World; swipe: ReturnType<typeof createHands> },
   { server: Server; web: string }
 >({
   web: [

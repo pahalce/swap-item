@@ -57,7 +57,7 @@ describe("公開設定の維持", () => {
 async function candidate() {
   const me = await connected();
   const itemId = await storeItem(d1.db, { owner: me.owner, tags: ["本"], wants: "靴" });
-  const targetId = await storeItem(d1.db, { owner: "other", tags: ["時計"] });
+  const targetId = await storeItem(d1.db, { owner: "other", tags: ["時計"], wants: "絵" });
   await me.call("register_interest", { itemId, targetId });
   return { me, pair: { itemId, targetId } };
 }
@@ -194,6 +194,28 @@ describe("検索と候補の並び", () => {
     expect(received(parse(object({ recommendations: offers }), search).recommendations)).toEqual(
       newestFirst.slice(0, 3),
     );
+  });
+
+  it("終わった提案だけがある時、報告の未回答と返事待ちが0件になること", async () => {
+    const me = await connected();
+    const give = await storeItem(d1.db, { owner: me.owner, tags: ["本"] });
+    const receive = await storeItem(d1.db, { owner: "other", tags: ["時計"] });
+    const id = await storeProposal(d1.db, {
+      status: "cancelled",
+      members: [{ owner: me.owner, give, receive }],
+    });
+    const read = () => me.call("matching_report");
+
+    const unanswered = await read();
+    await d1.db
+      .prepare("UPDATE participants SET decision='approve' WHERE proposal=?")
+      .bind(id)
+      .run();
+    const answered = await read();
+
+    for (const result of [unanswered, answered]) {
+      expect(result).toMatchObject({ report: { unanswered: 0, waiting: 0 } });
+    }
   });
 
   it("交換済みの品がある時、報告にその件数が出ること", async () => {

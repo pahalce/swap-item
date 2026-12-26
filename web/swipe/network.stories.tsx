@@ -42,6 +42,42 @@ export const 送信の順番: Story = {
   },
 };
 
+const afterThrowAnimationMs = 500;
+const slowMatch = Promise.withResolvers<{ proposalId: string }>();
+export const 戻した後のマッチ: Story = {
+  name: "選択を戻した後でマッチの応答が届いた時、マッチの画面を出さないこと",
+  args: { client: fakeClient({ decide: fn(() => slowMatch.promise) }) },
+  play: async ({ args, canvas }) => {
+    await throwCard(160);
+    await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
+    await expectTop("フィルムカメラ");
+
+    slowMatch.resolve({ proposalId: "p1" });
+    await waitFor(() => expect(args.client.undo).toHaveBeenCalledOnce());
+    await new Promise((resolve) => {
+      setTimeout(resolve, afterThrowAnimationMs);
+    });
+
+    await expect(screen.queryByRole("dialog")).toBeNull();
+  },
+};
+
+export const 外してもマッチが残る: Story = {
+  name: "「ほしい」から外してもマッチが残る時、そのことを伝えて一覧に戻すこと",
+  args: { client: fakeClient({ undo: fn(async () => ({ proposalId: "p1" })) }) },
+  play: async ({ canvas }) => {
+    await throwCard(160);
+    await userEvent.click(await canvas.findByRole("button", { name: "ほしい 1件" }));
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "フィルムカメラを「ほしい」から外す" }),
+    );
+
+    await screen.findByText("「フィルムカメラ」とのマッチは残っています");
+    await screen.findByRole("link", { name: "フィルムカメラとのマッチを見る" });
+  },
+};
+
 export const 戻せなかった: Story = {
   name: "「ほしい」の取り消しを送れなかった時、「ほしい」に残ること",
   args: { client: fakeClient({ undo: refuse("offline") }) },
