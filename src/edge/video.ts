@@ -1,5 +1,6 @@
-export const videoPath = (id: string) => "/items/videos/" + id;
-export const videoKey = (id: string) => "videos/" + id;
+import { photoKey, videoKey } from "./media-keys.ts";
+import { isJpeg, stillLength, stillType, takeLeadingBytes } from "./still.ts";
+
 export const videoLimit = 80_000_000;
 
 const formats = new Set(["video/mp4", "video/quicktime", "video/webm"]);
@@ -32,13 +33,17 @@ async function isVideo(bucket: R2Bucket, key: string, size: number, mime: string
   return track.test(prefix) || (await metadataAfterMedia());
 }
 
+const unreadableStill = () =>
+  Response.json({ error: "動画の静止画を読み取れませんでした。" }, { status: 400 });
+
 export async function uploadVideo(
   bucket: R2Bucket,
   req: Request,
-  attach: (id: string) => Promise<boolean>,
+  attach: (video: { id: string; still: boolean }) => Promise<boolean>,
 ) {
   const length = req.headers.get("content-length");
-  const size = Number(length);
+  const stillSize = stillLength(req.headers);
+  const size = Number(length) - (stillSize ?? 0);
   const mime = req.headers.get("content-type")?.split(";")[0]?.toLowerCase();
   if (!mime || !formats.has(mime) || !req.body) {
     return Response.json({ error: "MP4・MOV・WebMの動画を選んでください。" }, { status: 415 });
@@ -52,9 +57,17 @@ export async function uploadVideo(
   if (!Number.isSafeInteger(size) || size < 1 || size > videoLimit) {
     return Response.json({ error: "80 MB以下の動画を選んでください。" }, { status: 413 });
   }
+  if (stillSize === null) {
+    return unreadableStill();
+  }
+  const still = stillSize ? await takeLeadingBytes(req.body, stillSize) : null;
+  if (still && !isJpeg(still)) {
+    return unreadableStill();
+  }
   const id = crypto.randomUUID();
   const key = videoKey(id);
-  const stored = await bucket.put(key, req.body, { httpMetadata: { contentType: mime } });
+  const video = still ? req.body.pipeThrough(new FixedLengthStream(size)) : req.body;
+  const stored = await bucket.put(key, video, { httpMetadata: { contentType: mime } });
   let saved = false;
   try {
     if (stored.size !== size || !(await isVideo(bucket, key, size, mime))) {
@@ -63,20 +76,23 @@ export async function uploadVideo(
         { status: 400 },
       );
     }
-    if (!(await attach(id))) {
+    if (still) {
+      await bucket.put(photoKey(id), still, { httpMetadata: { contentType: stillType } });
+    }
+    if (!(await attach({ id, still: still !== null }))) {
       return Response.json({ error: "撮影済みか期限切れです。" }, { status: 409 });
     }
     saved = true;
     return Response.json({ status: "awaiting_analysis" }, { status: 201 });
   } finally {
     if (!saved) {
-      await bucket.delete(key);
+      await discardVideos(bucket, [id]);
     }
   }
 }
 
 export async function discardVideos(bucket: Pick<R2Bucket, "delete">, ids: Array<string>) {
-  await bucket.delete(ids.map(videoKey));
+  await bucket.delete(ids.flatMap((id) => [videoKey(id), photoKey(id)]));
 }
 
 export async function streamVideo(bucket: R2Bucket, id: string, range: string | undefined) {

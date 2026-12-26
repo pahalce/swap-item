@@ -123,6 +123,30 @@ describe("マッチの画面", () => {
     expect(own).toContain("この交換をやめました");
   });
 
+  it.each([
+    { name: "静止画がある", photo: "'/items/photos/' || id", videos: 1 },
+    { name: "静止画がない", photo: "NULL", videos: 4 },
+  ])("$name品を決める時、動画を$videos本だけ使うこと", async ({ photo, videos }) => {
+    const { taro, path } = await matched();
+    await d1.db.prepare(`UPDATE items SET photo=${photo}`).run();
+
+    const page = await taro.page(path);
+
+    expect(page.match(/<video/gu)).toHaveLength(videos);
+  });
+
+  it("静止画がある時、マッチの一覧と返事の後の小さな枠は動画を使わないこと", async () => {
+    const { taro, id, path } = await matched();
+    await d1.db.prepare("UPDATE items SET photo='/items/photos/' || id").run();
+
+    const list = await taro.page();
+    await taro.answer(id, "approve");
+    const waiting = await taro.page(path);
+
+    expect(list).not.toContain("<video");
+    expect(waiting.match(/<video/gu)).toHaveLength(1);
+  });
+
   it("進んでいるマッチの写真はすぐに読み込み、終了して畳まれた後は開くまで読み込まないこと", async () => {
     const { taro, hanako, id } = await matched();
     await d1.db.prepare("UPDATE items SET photo='/seed/camera.jpg', video=NULL").run();

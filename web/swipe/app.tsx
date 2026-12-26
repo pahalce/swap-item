@@ -13,7 +13,7 @@ import { nameOf } from "./client.ts";
 import type { Card, Client, DealtCard, PageData } from "./client.ts";
 import { Reasons, SwipeDeck } from "./deck.tsx";
 import { CheckIcon, ChevronIcon, SwapIcon } from "./icons.tsx";
-import { Media } from "./media.tsx";
+import { Thumbnail } from "./media.tsx";
 import { toaster, useSwipeSession } from "./session.ts";
 import { DetailSheet, LikesSheet, MatchDialog, Tags } from "./sheets.tsx";
 import { outlookOf } from "./words.ts";
@@ -41,7 +41,7 @@ function OfferPicker({
   const tile = (
     <>
       <span data-tile="offer">
-        <Media item={offer} />
+        <Thumbnail item={offer} />
       </span>
       渡す品
     </>
@@ -72,7 +72,7 @@ function OfferPicker({
         {offers.map((item) => (
           <SelectItem key={item.id} value={item.id}>
             <span data-thumb>
-              <Media item={item} />
+              <Thumbnail item={item} />
             </span>
             <span>{nameOf(item)}</span>
             <SelectItemIndicator>

@@ -52,6 +52,18 @@ function cover(media: Element) {
   letter.textContent = media.getAttribute("data-letter");
   media.replaceWith(letter);
 }
+function showStill(video: HTMLVideoElement) {
+  if (!video.poster) {
+    cover(video);
+    return;
+  }
+  const still = new Image();
+  still.alt = video.ariaLabel ?? "";
+  still.dataset.letter = video.dataset.letter;
+  still.addEventListener("error", () => cover(still));
+  still.src = video.poster;
+  video.replaceWith(still);
+}
 function coverBroken() {
   for (const image of document.querySelectorAll<HTMLImageElement>("img[data-letter]")) {
     if (image.complete && !image.naturalWidth) {
@@ -62,9 +74,9 @@ function coverBroken() {
   }
   for (const video of document.querySelectorAll<HTMLVideoElement>("video[data-letter]")) {
     if (video.error) {
-      cover(video);
+      showStill(video);
     } else {
-      video.addEventListener("error", () => cover(video));
+      video.addEventListener("error", () => showStill(video));
     }
   }
 }

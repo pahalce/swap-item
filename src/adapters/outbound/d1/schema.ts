@@ -101,6 +101,7 @@ export const pendingVideos = sqliteTable("pending_videos", {
   validUntil: integer("valid_until"),
   approval: text(),
   read: integer("read", { mode: "boolean" }).notNull().default(false),
+  still: integer({ mode: "boolean" }).notNull().default(false),
 });
 
 export const accounts = sqliteTable("accounts", {

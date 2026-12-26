@@ -110,7 +110,7 @@ export function searchText(description: string | null, values: Tags, title: stri
 
 export function draftItem(
   { videoAnalysis, preference, alternatives, searchable }: InferOutput<typeof registerItem>,
-  source: { id: ItemId; video: string },
+  source: { id: ItemId; video: string; photo: string | null },
 ): Result<ActiveItem, "invalid_tags" | "invalid_criteria"> {
   const normalized = toTags(videoAnalysis.tags);
   if (!normalized.ok) {
@@ -121,7 +121,7 @@ export function draftItem(
     title: videoAnalysis.title.trim(),
     description: videoAnalysis.description.trim(),
     preference: preference?.trim() ?? null,
-    photo: null,
+    photo: source.photo,
     video: source.video,
     tags: normalized.value,
   };

@@ -8,9 +8,9 @@ const approval = parse(digest, "最新の同意");
 const stages = {
   期限切れ: null,
   撮影前: parse(capture, { stage: "awaiting_video" }),
-  撮影済み: parse(capture, { stage: "uploaded", videoId: "動画" }),
-  確認済み: parse(capture, { stage: "viewed", videoId: "動画" }),
-  登録案あり: parse(capture, { stage: "reviewed", videoId: "動画", draft, approval }),
+  撮影済み: parse(capture, { stage: "uploaded", videoId: "動画", still: true }),
+  確認済み: parse(capture, { stage: "viewed", videoId: "動画", still: true }),
+  登録案あり: parse(capture, { stage: "reviewed", videoId: "動画", still: true, draft, approval }),
 };
 
 describe("動画の受け付け", () => {
@@ -108,7 +108,7 @@ describe("同意した登録案の確定", () => {
 
     const result = approvedDraft(current, approval);
 
-    expect(result).toEqual({ ok: true, value: { videoId: "動画", draft } });
+    expect(result).toEqual({ ok: true, value: { videoId: "動画", still: true, draft } });
   });
 
   it.each([

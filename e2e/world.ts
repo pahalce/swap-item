@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { connect } from "node:net";
 import { migrate } from "drizzle-orm/d1/migrator";
 import { Miniflare, Response, convertV4MiniflareOptions } from "miniflare";
-import { array, object, parse, string, unknown } from "valibot";
+import { array, number, object, parse, string, unknown } from "valibot";
 import { fakeGoogle, googleEnv } from "../tests/fake-google.ts";
 import { storeItem } from "../tests/stored-item.ts";
 import { createDb } from "../src/adapters/outbound/d1/client.ts";
@@ -21,7 +21,10 @@ type ItemSeed = {
   photo?: string | null;
   tags?: Array<string>;
   wants?: string | null;
+  filmed?: Filmed | null;
 };
+type FilePayload = { name: string; mimeType: string; buffer: Buffer };
+type Filmed = { id: string; still: boolean };
 
 async function startWorker() {
   const google = await fakeGoogle();
@@ -65,11 +68,45 @@ async function startProxyAnsweringAllSites(origin: string) {
 type Server = Awaited<ReturnType<typeof startWorker>>;
 
 function createWorld({ db, origin, google }: Server, page: Page) {
+  const captureLink = async () => {
+    const token = randomBytes(32).toString("hex");
+    await db
+      .prepare("INSERT INTO item_captures(digest,owner,draft,expires_at) VALUES (?,?,'{}',?)")
+      .bind(createHash("sha256").update(token).digest("hex"), me, Date.now() + 600_000)
+      .run();
+    return `${origin}/capture/${token}`;
+  };
   return {
     origin,
-    async item({ title, owner = me, photo = null, tags = ["雑貨"], wants = "本" }: ItemSeed) {
+    captureLink,
+    async film(video: FilePayload): Promise<Filmed> {
+      const link = await captureLink();
+      const camera = await page.context().newPage();
+      await camera.goto(link);
+      await expect(camera.getByRole("button", { name: "端末のカメラで撮る" })).toBeVisible();
+      await camera.locator("#file").setInputFiles(video);
+      await camera.getByRole("button", { name: "送る" }).click();
+      await expect(camera.getByRole("heading", { name: "撮影できました" })).toBeVisible();
+      await camera.close();
+      const token = link.slice(link.lastIndexOf("/") + 1);
+      const uploaded = await db
+        .prepare("SELECT id,still FROM pending_videos WHERE capture=?")
+        .bind(createHash("sha256").update(token).digest("hex"))
+        .first();
+      const { id, still } = parse(object({ id: string(), still: number() }), uploaded);
+      return { id, still: still === 1 };
+    },
+    async item({
+      title,
+      owner = me,
+      filmed = null,
+      photo = filmed?.still ? `/items/photos/${filmed.id}` : null,
+      tags = ["雑貨"],
+      wants = "本",
+    }: ItemSeed) {
       const row = await db.prepare("SELECT count(*) AS n FROM items").first<number>("n");
       return storeItem(db, {
+        ...(filmed && { id: filmed.id, video: `/items/videos/${filmed.id}` }),
         owner,
         title,
         description: `${title}の説明`,
@@ -79,14 +116,6 @@ function createWorld({ db, origin, google }: Server, page: Page) {
         ...(wants && { wants }),
         createdAt: row ?? 0,
       });
-    },
-    async captureLink() {
-      const token = randomBytes(32).toString("hex");
-      await db
-        .prepare("INSERT INTO item_captures(digest,owner,draft,expires_at) VALUES (?,?,'{}',?)")
-        .bind(createHash("sha256").update(token).digest("hex"), me, Date.now() + 600_000)
-        .run();
-      return `${origin}/capture/${token}`;
     },
     async uploadedVideos() {
       const { results } = await db.prepare("SELECT id FROM pending_videos").all<{ id: string }>();

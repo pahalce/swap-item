@@ -2,6 +2,7 @@ import "./swipe.css";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { App } from "./app.tsx";
+import type { DealtCard } from "./client.ts";
 import { toaster } from "./session.ts";
 import {
   book,
@@ -242,6 +243,79 @@ export const 長い文字と壊れた画像: Story = {
     const { bottom, right } = close.getBoundingClientRect();
     await expect(bottom).toBeLessThanOrEqual(innerHeight);
     await expect(right).toBeLessThanOrEqual(innerWidth);
+  },
+};
+
+const filmed = (item: DealtCard) => ({ ...item, video: `/missing-${item.id}.mp4` });
+const [filmedCamera, filmedKettle] = [
+  filmed(card("camera", "フィルムカメラ", "/seed/camera.jpg")),
+  filmed(card("kettle", "ステンレスケトル", "/seed/kettle.jpg")),
+];
+export const 静止画のある品: Story = {
+  name: "動画に静止画がある時、渡す品と「ほしい」の一覧は動画を使わず静止画を出すこと",
+  args: {
+    data: {
+      offers: [filmed(game)],
+      drafts: 0,
+      unanswered: 0,
+      offerId: game.id,
+      deck: { ...deck, likes: [{ ...filmedKettle, proposalId: null, ended: false }] },
+    },
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "ほしい 1件" }));
+    const list = await screen.findByRole("dialog", { name: "ほしい品" });
+
+    await expect(list.querySelector("img")).toHaveAttribute("src", "/seed/kettle.jpg");
+    await expect(canvasElement.querySelector("[data-offer] img")).toHaveAttribute(
+      "src",
+      "/seed/burner.jpg",
+    );
+    await expect(document.querySelector("video")).toBeNull();
+  },
+};
+
+export const 再生できない動画: Story = {
+  name: "カードの動画を再生できない時、静止画が出ること",
+  args: {
+    data: {
+      offers: [book],
+      drafts: 0,
+      unanswered: 0,
+      offerId: book.id,
+      deck: { ...deck, cards: [filmedCamera] },
+    },
+  },
+  play: async () => {
+    await waitFor(() =>
+      expect(topCard().querySelector("img")).toHaveAttribute("src", "/seed/camera.jpg"),
+    );
+  },
+};
+
+const unreadable = filmed(card("lamp", "読めないランプ", "/missing-lamp.jpg"));
+export const 動画も静止画も読めない品: Story = {
+  name: "動画も静止画も読めない時、カードと「ほしい」の一覧に頭文字が出ること",
+  args: {
+    data: {
+      offers: [book],
+      drafts: 0,
+      unanswered: 0,
+      offerId: book.id,
+      deck: {
+        ...deck,
+        cards: [unreadable],
+        likes: [{ ...unreadable, proposalId: null, ended: false }],
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await waitFor(() => expect(topCard().querySelector("[data-empty]")).toHaveTextContent("読"));
+
+    await userEvent.click(canvas.getByRole("button", { name: "ほしい 1件" }));
+    const list = await screen.findByRole("dialog", { name: "ほしい品" });
+
+    await waitFor(() => expect(list.querySelector("[data-empty]")).toHaveTextContent("読"));
   },
 };
 

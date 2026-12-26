@@ -1,0 +1,1 @@
+ALTER TABLE `pending_videos` ADD `still` integer DEFAULT false NOT NULL;
