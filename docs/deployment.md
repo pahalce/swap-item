@@ -7,7 +7,7 @@
 | staging    | `swap-item-stg` | `swap-item-stg-db` | `main`へのpush（マージ） | `.github/workflows/deploy-staging.yml`    |
 | production | `swap-item`     | `swap-item-db`     | `v*`タグのpush           | `.github/workflows/deploy-production.yml` |
 
-どちらも、CIと同じ検証 → リモートD1へのマイグレーション → デプロイ → `/health`のスモークテストの順に進む。stagingでは、マージ後と同じ内容（Gitのtree）をPRのCIがStoriesも含めて検証済みなら、検証を省く。productionでは必ず検証する。共通の手順は`.github/workflows/deploy.yml`にある。環境の切り替えは`cloudflare.config.ts`の`mode`で行う。
+どちらも、CIと同じ検証 → リモートD1へのマイグレーション → デプロイ → `/health`のスモークテストの順に進む。共通の手順は`.github/workflows/deploy.yml`にある。環境の切り替えは`cloudflare.config.ts`の`mode`で行う。
 
 - staging: <https://swap-item-stg.peaceee-programming.workers.dev/health>
 - production: <https://swap-item.peaceee-programming.workers.dev/health>

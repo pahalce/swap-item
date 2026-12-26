@@ -47,8 +47,4 @@
 | ビルドしたWorkerとD1を通したシナリオ | `pnpm test:e2e`     | Chrome、Safari、iPhone、Android |
 | 目で見て触る                         | `pnpm storybook`    | 任意                            |
 
-CIではStoriesのファイルごとにジョブを分ける。全体の時間は一番遅いファイルで決まるため、所要時間が偏らないように置く。Storiesは `src/` を読み込まない前提で、サーバーや文書だけのPRでは実行しない（`scripts/stories-affected.sh`）。`web/` から外を読み込む時は、このスクリプトも直す。
-
-GPUのないCIでは描画する画素数がそのまま時間になるため、iPhoneのStoriesは等倍で描画する。実機と同じ3倍の描画はe2eで確認する。
-
 初回は `pnpm exec playwright install chromium webkit` が必要。SafariとiPhoneはPlaywrightのWebKitで代用している。実機のSafariではないため、触覚、慣性、低電力モードでの動画再生、ツールバーの伸縮は実機で確認する。
