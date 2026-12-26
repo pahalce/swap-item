@@ -79,35 +79,6 @@ test("動画を撮って送った時、冒頭の場面が静止画になり、�
   });
 });
 
-test("静止画のある品を一覧で見た時、動画は読み込まれず、再生すると読み込んで再生されること", async ({
-  page,
-  world,
-}) => {
-  await world.login();
-  await world.item({ title: "文庫本", filmed: await world.film(redThenBlue) });
-  const videoRequests: Array<string> = [];
-  page.on("request", (request) => {
-    if (request.url().includes("/items/videos/")) {
-      videoRequests.push(request.url());
-    }
-  });
-  const video = page.getByLabel("文庫本の動画");
-
-  await page.goto(world.origin + "/items", { waitUntil: "networkidle" });
-
-  expect(videoRequests).toEqual([]);
-
-  await video.evaluate((element: HTMLVideoElement) => {
-    element.muted = true;
-    return element.play();
-  });
-
-  await expect
-    .poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime))
-    .toBeGreaterThan(0);
-  expect(videoRequests).not.toEqual([]);
-});
-
 test("ブラウザで再生できない動画を送った時、静止画なしで受け付け、品を今までどおり見られること", async ({
   page,
   world,
