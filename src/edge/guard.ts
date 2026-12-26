@@ -17,6 +17,8 @@ export function protect(
   c.header("Cache-Control", "no-store");
   c.header("Referrer-Policy", referrerPolicyKeepingOriginOnFormPosts);
   c.header("X-Robots-Tag", "noindex");
+  c.header("X-Content-Type-Options", "nosniff");
+  c.header("Permissions-Policy", "camera=(), geolocation=(), microphone=()");
   const scripts = bundle ? "'self'" : `'${nonce ? "nonce-" + nonce : "none"}'`;
   c.header(
     "Content-Security-Policy",

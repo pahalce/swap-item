@@ -67,13 +67,14 @@ const firstLetter = (item: Side) =>
 const letter = (item: Side) =>
   html`<span class="letter" aria-hidden="true">${firstLetter(item)}</span>`;
 
-function picture(item: Side, visible: boolean) {
+type Loading = "eager" | "lazy";
+function picture(item: Side, visible: boolean, loading: Loading = "eager") {
   if (visible && item.photo) {
     return html`<img
       src="${item.photo}"
       data-letter="${firstLetter(item)}"
       alt=""
-      loading="lazy"
+      loading="${loading}"
       referrerpolicy="no-referrer"
     />`;
   }
@@ -94,10 +95,15 @@ function picture(item: Side, visible: boolean) {
 const travels = (role: "receive" | "give", { id }: Offer) =>
   html`style="view-transition-name:${role}-${id};view-transition-class:item"`;
 
-const tile = (role: "receive" | "give", offer: Offer, extra: unknown = "") =>
+const tile = (
+  role: "receive" | "give",
+  offer: Offer,
+  extra: unknown = "",
+  loading: Loading = "eager",
+) =>
   html`<span class="tile ${role}"
     ><span class="picture" ${travels(role, offer)}
-      >${picture(offer[role], role === "give" || showsReceivedMedia(offer))}</span
+      >${picture(offer[role], role === "give" || showsReceivedMedia(offer), loading)}</span
     >${extra}</span
   >`;
 
@@ -125,7 +131,7 @@ function remark(offer: Offer, offers: ReadonlyArray<Offer>) {
   return settledBy(offer, offers) ? "ほかの交換が成立しました" : "この交換は選べなくなりました";
 }
 
-function row(offer: Offer, offers: ReadonlyArray<Offer>) {
+function row(offer: Offer, offers: ReadonlyArray<Offer>, loading: Loading) {
   const state = stateOf(offer);
   const note = remark(offer, offers);
   const theirs = state === "unanswered" && othersDecided(offer) ? seal("済", "small") : "";
@@ -133,7 +139,7 @@ function row(offer: Offer, offers: ReadonlyArray<Offer>) {
   return html`<li>
     <a class="row" href="/items/proposals/${offer.id}">
       <span class="pair" aria-hidden="true"
-        >${tile("receive", offer, theirs)}${tile("give", offer, mine)}${state === "accepted" ? seal("成立", "middle") : html`<span class="between">${swapIcon}</span>`}</span
+        >${tile("receive", offer, theirs, loading)}${tile("give", offer, mine, loading)}${state === "accepted" ? seal("成立", "middle") : html`<span class="between">${swapIcon}</span>`}</span
       >
       <span class="words">
         ${note && html`<em>${note}</em>`}<strong>${nameOf(offer.receive)}</strong>
@@ -149,6 +155,8 @@ const groups: ReadonlyArray<{ state: State; title: string }> = [
   { state: "waiting", title: "相手の返事待ち" },
   { state: "accepted", title: "成立した交換" },
 ];
+
+const rowsOnFirstScreen = 4;
 
 type Stock = "ready" | "draft" | "none";
 const beginnings: Record<Stock, { text: string; href: string; label: string }> = {
@@ -176,6 +184,7 @@ export function proposalsPage(offers: ReadonlyArray<Offer>, unanswered: number, 
     const members = inState(offers, state);
     return members.length ? [{ state, title, members }] : [];
   });
+  const onFirstScreen = new Set(open.flatMap(({ members }) => members).slice(0, rowsOnFirstScreen));
   const pending = offers.filter(({ status }) => status === "pending");
   const contested = new Set(pending.map(({ give }) => give.id)).size < pending.length;
   return page(
@@ -190,7 +199,7 @@ export function proposalsPage(offers: ReadonlyArray<Offer>, unanswered: number, 
                 html`<section class="group ${state}">
                   <h2>${title}</h2>
                   <ul>
-                    ${members.map((offer) => row(offer, offers))}
+                    ${members.map((offer) => row(offer, offers, onFirstScreen.has(offer) ? "eager" : "lazy"))}
                   </ul>
                 </section>`,
             )
@@ -212,7 +221,7 @@ export function proposalsPage(offers: ReadonlyArray<Offer>, unanswered: number, 
           ? html`<details class="closed">
               <summary>終了したマッチ（${closed.length}件）</summary>
               <ul>
-                ${closed.map((offer) => row(offer, offers))}
+                ${closed.map((offer) => row(offer, offers, "lazy"))}
               </ul>
             </details>`
           : ""

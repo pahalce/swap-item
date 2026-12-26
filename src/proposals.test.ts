@@ -123,6 +123,20 @@ describe("マッチの画面", () => {
     expect(own).toContain("この交換をやめました");
   });
 
+  it("進んでいるマッチの写真はすぐに読み込み、終了して畳まれた後は開くまで読み込まないこと", async () => {
+    const { taro, hanako, id } = await matched();
+    await d1.db.prepare("UPDATE items SET photo='/seed/camera.jpg', video=NULL").run();
+
+    const open = await taro.page();
+    await hanako.answer(id, "decline");
+    const closed = await taro.page();
+
+    expect(open).toContain('loading="eager"');
+    expect(open).not.toContain('loading="lazy"');
+    expect(closed).toContain('loading="lazy"');
+    expect(closed).not.toContain('loading="eager"');
+  });
+
   it("回答した後に別の返事を送った時、最初の返事が変わらないこと", async () => {
     const { taro, id, path } = await matched();
     await taro.answer(id, "approve");

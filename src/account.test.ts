@@ -187,6 +187,16 @@ describe("ログイン画面", () => {
   );
 });
 
+describe("カメラとマイクの利用", () => {
+  it("撮影以外のページを開いた時、どちらも使えないこと", async () => {
+    const response = await open("/items");
+
+    expect(response.headers.get("Permissions-Policy")).toBe(
+      "camera=(), geolocation=(), microphone=()",
+    );
+  });
+});
+
 describe("使い方", () => {
   it("トップを開いた時、使い方へ移り、つなぐURLとログインのボタンが出ること", async () => {
     const top = await open("/");
@@ -216,6 +226,14 @@ describe("ログアウト", () => {
 
     expect(response.headers.get("Location")).toBe("/login");
     expect(await (await open("/account", cookie)).text()).toContain("Googleでログイン");
+  });
+
+  it("ログアウトした時、端末に残ったページを消すようブラウザに伝えること", async () => {
+    const cookie = await google.signIn(env());
+
+    const response = await logout(cookie);
+
+    expect(response.headers.get("Clear-Site-Data")).toBe('"cache"');
   });
 
   it("ログインから30日が過ぎた時、再びログインを求められること", async () => {

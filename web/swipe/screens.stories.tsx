@@ -123,6 +123,13 @@ export const 戻してもマッチが残る: Story = {
   },
 };
 
+export const ページの見出し: Story = {
+  name: "カードがある時、読み上げで画面の目的が分かる見出しがあること",
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent("スワイプで探す");
+  },
+};
+
 export const フォーカスの行き先: Story = {
   name: "キーボードで選び終えた時、フォーカスが消えずに案内へ移ること",
   args: {

@@ -2,6 +2,7 @@ import { html, raw } from "hono/html";
 import type { describeCards } from "../../modules/discovery/domain.ts";
 import { canOffer } from "../../modules/item/domain.ts";
 import type { Item } from "../../modules/item/domain.ts";
+import { brand } from "./layout.ts";
 
 type Card = ReturnType<typeof describeCards>[number];
 type Deck = {
@@ -42,7 +43,7 @@ export function swipePage(
         />
         <meta name="theme-color" content="#eceef2" />
         <title>スワイプで探す | swap-item</title>
-        ${assets}
+        ${brand}${assets}
       </head>
       <body>
         <div id="app"></div>

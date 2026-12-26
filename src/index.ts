@@ -65,6 +65,7 @@ app.on(["GET", "POST"], "/capture/:token", async (c) => {
   const nonce = crypto.randomUUID();
   protect(c, nonce, true);
   c.header("Referrer-Policy", "strict-origin");
+  c.header("Permissions-Policy", "camera=(self), geolocation=(), microphone=(self)");
   if (c.req.method === "POST" && !sameOrigin(c)) {
     return c.body(null, 403);
   }
