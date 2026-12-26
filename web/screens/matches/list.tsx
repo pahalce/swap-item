@@ -147,7 +147,7 @@ export function MatchList({
     />
   );
   return (
-    <div className="mx-auto mt-36 max-w-640 max-tablet:mt-22">
+    <div className="mt-36 max-tablet:mt-22">
       <h1 tabIndex={-1} className="mb-20 text-hero max-tablet:text-page">
         マッチ
       </h1>
@@ -162,7 +162,7 @@ export function MatchList({
             <h2 className={`mb-10 text-base ${state === "unanswered" ? "" : "text-sub"}`}>
               {title}
             </h2>
-            <ul className="grid gap-10">{members.map(row)}</ul>
+            <ul className="grid gap-10 wide:grid-cols-2">{members.map(row)}</ul>
           </section>
         ))
       ) : (
@@ -177,7 +177,7 @@ export function MatchList({
             <NextIcon className="transition-transform duration-160 group-open/closed:rotate-90" />
             終了したマッチ（{closed.length}件）
           </summary>
-          <ul className="grid gap-10">{closed.map(row)}</ul>
+          <ul className="grid gap-10 wide:grid-cols-2">{closed.map(row)}</ul>
         </details>
       ) : null}
     </div>

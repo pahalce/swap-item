@@ -150,7 +150,7 @@ export function MatchDetail({
     return <MissingMatch />;
   }
   return (
-    <div className={state === "unanswered" ? "" : "tablet:mx-auto tablet:max-w-520"}>
+    <div className={`mx-auto ${state === "unanswered" ? "max-w-924" : "tablet:max-w-520"}`}>
       <p className="mt-6 mb-8 max-tablet:mt-0 max-tablet:mb-2">
         <Link
           href="/items/proposals"

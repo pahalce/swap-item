@@ -102,6 +102,7 @@ export function accountPage(
       <p><a href="/guide">使い方</a></p>
     </section>`,
     { unanswered },
+    { section: "account" },
   );
 }
 

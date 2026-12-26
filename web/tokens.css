@@ -1,0 +1,116 @@
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+@custom-variant mouse (@media (hover: hover) and (pointer: fine));
+@custom-variant slidable (@media (pointer: coarse) and (scripting: enabled));
+@custom-variant scripted (@media (scripting: enabled));
+@custom-variant unscripted (@media (scripting: none));
+@custom-variant narrow (@media (max-width: 21.875rem));
+@custom-variant tiny (@media (max-width: 19.9375rem));
+@custom-variant short (@media (max-height: 38.75rem));
+@custom-variant low (@media (max-height: 40rem));
+@custom-variant flat (@media (max-height: 459px));
+@custom-variant pressed (&:active:not(:disabled, [aria-disabled="true"], [data-disabled]));
+
+@theme {
+  --*: initial;
+
+  --spacing: 1px;
+  --default-transition-duration: 140ms;
+  --default-transition-timing-function: var(--ease-out);
+  --breakpoint-tablet: 45.6875rem;
+  --breakpoint-wide: 60rem;
+
+  --color-ink: #14161c;
+  --color-ink-soft: #2b2e37;
+  --color-sub: #5b616e;
+  --color-faint: #8a91a0;
+  --color-line: #d9dce3;
+  --color-well: #e2e5eb;
+  --color-paper: #eceef2;
+  --color-card: #fff;
+  --color-hush: #14161c0d;
+  --color-hush-strong: #14161c12;
+  --color-hush-hover: #14161c1c;
+  --color-shade: #14161c73;
+  --color-trade: #c92e0f;
+  --color-trade-deep: #b02808;
+
+  --font-body: system-ui, "Hiragino Sans", sans-serif;
+  --font-display: "LINE Seed JP", system-ui, "Hiragino Sans", sans-serif;
+  --font-weight-bold: 700;
+
+  --text-dock: 0.6875rem;
+  --text-dock--line-height: 1rem;
+  --text-label: 0.75rem;
+  --text-label--line-height: 1.5;
+  --text-note: 0.8125rem;
+  --text-note--line-height: 1.55;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.6;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.65;
+  --text-name: 1.0625rem;
+  --text-name--line-height: 1.45;
+  --text-subtitle: 1.1875rem;
+  --text-subtitle--line-height: 1.4;
+  --text-title: 1.3125rem;
+  --text-title--line-height: 1.4;
+  --text-page: 1.5rem;
+  --text-page--line-height: 1.35;
+  --text-hero: 1.875rem;
+  --text-hero--line-height: 1.3;
+  --tracking-tight: -0.01em;
+
+  --radius-chip: 9px;
+  --radius-small: 13px;
+  --radius-tile: 16px;
+  --radius-photo: 22px;
+  --radius-track: 24px;
+  --radius-card: 30px;
+  --radius-full: 999px;
+
+  --shadow-key: 0 6px 14px -8px #14161c59;
+  --shadow-photo: 0 6px 16px -10px #14161c73;
+  --shadow-card: 0 0 0 1px #14161c0a, 0 16px 32px -18px #14161c4d;
+  --shadow-float: 0 18px 44px -16px #14161c59;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: linear(
+    0,
+    0.067,
+    0.215,
+    0.389,
+    0.555,
+    0.697,
+    0.809,
+    0.891,
+    0.948,
+    0.984,
+    1.006,
+    1.016,
+    1.02,
+    1.019,
+    1.017,
+    1.013,
+    1.01,
+    1.007,
+    1.004,
+    1.003,
+    1.001,
+    1.001,
+    1
+  );
+
+  --animate-stamp: stamp 240ms 400ms both;
+  --animate-stamp-last: stamp 280ms 680ms both;
+  --animate-press: press 260ms var(--ease-out) 834ms;
+  --animate-told: told 220ms var(--ease-out) 834ms both;
+  --animate-appear: appear 200ms ease both;
+  --animate-appear-late: appear 140ms ease 320ms both;
+}

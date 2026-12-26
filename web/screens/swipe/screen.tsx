@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import type { DealtCard, Item, SwipeData } from "../../contract.ts";
 import { buttonStyle } from "../../ui/button.ts";
-import { Header, Shortcuts } from "../../ui/frame.tsx";
+import { Header, Shortcuts } from "../../ui/header.tsx";
 import { Clauses } from "../../ui/clauses.tsx";
 import { useHydrated } from "../../ui/hydrated.ts";
 import { ChevronIcon } from "../../ui/icons.tsx";

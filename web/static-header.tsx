@@ -1,0 +1,12 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { Header, Shortcuts } from "./ui/header.tsx";
+import type { Section } from "./ui/header.tsx";
+
+export type { Section };
+
+export const staticHeader = (section: Section, viewer: { unanswered: number } | null) =>
+  renderToStaticMarkup(
+    <Header section={section} unanswered={viewer?.unanswered ?? 0} signedIn={viewer !== null}>
+      <Shortcuts section={section} signedIn={viewer !== null} />
+    </Header>,
+  );

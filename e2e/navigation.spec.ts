@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, me, test } from "./world.ts";
 import type { World } from "./world.ts";
 
@@ -64,6 +64,7 @@ test("次の画面の応答が遅い時、押したことが分かり、届い�
 
   await nav(page, "スワイプ").click();
   await expect(page.getByText("読み込んでいます")).toBeVisible();
+  await expect(nav(page, "マッチ")).toContainText("1");
   await expect(page).toHaveTitle(/swap-item/u);
   await expect(nav(page, "スワイプ")).toHaveAttribute("aria-current", "page");
   answered.resolve(undefined);
@@ -150,6 +151,9 @@ test("返事をした直後に一覧へ戻る時、返事をする前の状態�
   await expect(page.locator("html")).not.toHaveAttribute("data-went-back");
 });
 
+const pressDuringTransition = (link: Locator) =>
+  expect(() => link.click({ force: true, timeout: 500 })).toPass();
+
 test("画面が切り替わる途中で次々に移動した時、最後に選んだ画面が使える状態で出ること", async ({
   page,
   world,
@@ -162,9 +166,9 @@ test("画面が切り替わる途中で次々に移動した時、最後に選�
     await page.waitForTimeout(40);
     await page.goBack();
     await page.waitForTimeout(40);
-    await nav(page, "スワイプ").click({ force: true });
+    await pressDuringTransition(nav(page, "スワイプ"));
     await page.waitForTimeout(40);
-    await nav(page, "マッチ").click({ force: true });
+    await pressDuringTransition(nav(page, "マッチ"));
     await page.waitForTimeout(40);
   }
 

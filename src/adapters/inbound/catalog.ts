@@ -269,11 +269,12 @@ export function inventoryPage(
           >
         </p>
       </div>
-      <div class="grid">${items.map(card)}</div>
+      <div class="cards">${items.map(card)}</div>
       <script nonce="${nonce}">
         ${raw(inventoryScript)};
       </script>`,
     { unanswered },
+    { section: "mine" },
   );
 }
 
@@ -314,13 +315,14 @@ export function catalogPage(
         </form>
       </div>
       ${query ? html`<p>「${query}」の検索結果　<a href="/items">検索を解除</a></p>` : ""}
-      ${rows.length ? html`<div class="grid">${rows.slice(0, limit).map(card)}</div>` : html`<p>${query ? "合う品が見つかりませんでした。" : "いま見られる品はありません。"}</p>`}
+      ${rows.length ? html`<div class="cards">${rows.slice(0, limit).map(card)}</div>` : html`<p>${query ? "合う品が見つかりませんでした。" : "いま見られる品はありません。"}</p>`}
       <footer>
         <span
           >${offset ? html`<a href="${url(Math.max(0, offset - limit))}">← 前のページ</a>` : ""}</span
         >${rows.length > limit ? html`<a href="${url(offset + limit)}">次のページ →</a>` : ""}
       </footer>`,
     { unanswered },
+    { section: "search" },
   );
 }
 

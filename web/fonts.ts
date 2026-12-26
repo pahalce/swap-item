@@ -1,1 +1,5 @@
-export const fonts = import.meta.env.DEV ? "/web/fonts.css?direct" : "/app/fonts.css";
+const fixedAddress = (name: string) =>
+  import.meta.env.DEV ? `/web/${name}.css?direct` : `/app/${name}.css`;
+
+export const fonts = fixedAddress("fonts");
+export const headerStyles = fixedAddress("header");

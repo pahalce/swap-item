@@ -1,11 +1,12 @@
 import { buttonStyle } from "./button.ts";
 import { Page } from "./frame.tsx";
+import { unansweredSoFar } from "./header.tsx";
 import { useNavigation } from "./navigation.tsx";
 
 export function CannotLoad({ section }: { section: "swipe" | "matches" }) {
   const { reload } = useNavigation();
   return (
-    <Page section={section} unanswered={0}>
+    <Page section={section} unanswered={unansweredSoFar()}>
       <section className="grid justify-items-center gap-6 px-12 pt-[18vh] text-center">
         <h1 className="text-page">読み込めませんでした</h1>
         <p className="text-body text-balance text-sub">通信を確かめて、もう一度お試しください。</p>
