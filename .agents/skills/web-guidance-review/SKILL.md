@@ -1,6 +1,7 @@
 ---
 name: web-guidance-review
 description: 画面のHTML、CSS、ブラウザで動くJavaScript、配信ヘッダーを変えた差分をレビューする時に使う。GoogleのModern Web Guidanceに照らし、読み上げ、読み込みの速さ、安全性、ブラウザ対応の問題を探す。
+disable-model-invocation: true
 ---
 
 # Web標準の観点でレビューする
@@ -58,4 +59,4 @@ DISABLE_TELEMETRY=1 pnpm dlx modern-web-guidance@1.0.5 retrieve "<ID>"
 
 最後に、読んだガイド、動かした画面とブラウザ、前からある問題、決めてほしいこと、確かめていないことを書く。指摘がなければ、そう書く。
 
-コードは変更しない。直すよう頼まれた時だけ直す。
+コードは変更しない。利用者か、作業終了時の自動の依頼が求めた時だけ直す。

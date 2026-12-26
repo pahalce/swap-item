@@ -6,7 +6,10 @@
 
 PRを開くか更新すると、GitHub Actionsが指摘をPRにコメントする。手元では、Claude Codeで `/checklist-review` を実行する。手順の本体は [checklist-review スキル](../../.agents/skills/checklist-review/SKILL.md) にある。
 
-画面やヘッダーを変えた時は、手元で `/web-guidance-review` も実行する。読み上げ、読み込みの速さ、安全性、ブラウザ対応を見る。PRの自動レビューには含まれない。
+読み上げ、読み込みの速さ、安全性、ブラウザ対応は [web-guidance-review スキル](../../.agents/skills/web-guidance-review/SKILL.md) で見る。Claude Codeでは、画面やヘッダーを10行以上変えて作業を終えようとすると、終了を一度止めてレビューを頼む。それより小さい変更とほかの環境では、`/web-guidance-review` を手で実行する。PRの自動レビューには含まれない。
+
+- AIの判断では実行し忘れるため、skillの自動選択を切り、作業の終了時に頼む。
+- 10行は、文言や値だけの直しで毎回止まらないための目安。小さな変更は、10行に達するまで数え続ける。
 
 ## 自動レビューの準備
 
