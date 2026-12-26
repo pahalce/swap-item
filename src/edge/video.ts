@@ -150,6 +150,10 @@ export async function streamVideo(bucket: R2Bucket, id: string, header: string |
     return new Response(null, { status: 404 });
   }
   const { start, length } = servedBytes(range, object.size);
+  if (range && length <= 0) {
+    await object.body.cancel();
+    return rangeNotSatisfiable(object.size);
+  }
   const headers = new Headers({
     "Content-Type": object.httpMetadata?.contentType ?? "application/octet-stream",
     "Content-Length": String(length),

@@ -184,6 +184,23 @@ describe("動画の部分再生", () => {
     },
   );
 
+  it("末尾より先を求めてR2がエラーにせず全体を返した時も、416と全体の長さを返すこと", async () => {
+    const { owner, cookie } = await member();
+    const id = crypto.randomUUID();
+    const path = "/items/videos/" + id;
+    await storeItem(d1.db, { id, owner, tags: ["本"], video: path });
+    await d1.photos.put("videos/" + id, "0123456789");
+    const ignoringRange = { get: (key: string) => d1.photos.get(key) };
+
+    const response = await app.request(
+      origin + path,
+      { headers: { cookie, Range: "bytes=10-" } },
+      { ...env(), PHOTOS: ignoringRange },
+    );
+
+    expect(response.status).toBe(416);
+    expect(response.headers.get("Content-Range")).toBe("bytes */10");
+  });
   it("範囲内の読み取りにR2が失敗した時、416にせず500を返すこと", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { owner, cookie } = await member();
