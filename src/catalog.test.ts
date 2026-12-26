@@ -333,6 +333,16 @@ async function publishWithStill(token: string, terms: object = {}) {
 }
 const stored = async () => (await d1.photos.list()).objects.map(({ key }) => key);
 
+function revalidate(path: string, cookie: string, ifNoneMatch: string) {
+  return app.request(origin + path, { headers: { cookie, "If-None-Match": ifNoneMatch } }, env());
+}
+async function shownStill(terms: object = {}) {
+  const owner = await member();
+  const { id, photo } = await publishWithStill(owner.token, terms);
+  const tag = (await request(photo, owner.cookie)).headers.get("ETag") ?? "";
+  return { owner, id, photo, tag };
+}
+
 describe("動画の静止画", () => {
   it("静止画を添えて撮影した時、動画と静止画が別々に保存され、動画の前に静止画が出ること", async () => {
     const { token, cookie } = await member();
@@ -389,6 +399,65 @@ describe("動画の静止画", () => {
     expect(shown.headers.get("Cache-Control")).toBe("private, max-age=300");
     expect(shown.headers.get("Vary")).toBe("Cookie");
     expect(denied.headers.get("Cache-Control")).toBe("no-store");
+  });
+  it.each([
+    { name: "同じタグ", header: (tag: string) => tag },
+    { name: "弱いタグ", header: (tag: string) => "W/" + tag },
+    { name: "同じタグを含む一覧", header: (tag: string) => `"other", W/${tag}` },
+  ])("手元の静止画を$nameで確かめた時、本体を送らず304を返すこと", async ({ header }) => {
+    const { owner, id, photo, tag } = await shownStill();
+
+    const response = await revalidate(photo, owner.cookie, header(tag));
+
+    expect(tag).toBe(`"${id}"`);
+    expect(response.status).toBe(304);
+    expect((await response.arrayBuffer()).byteLength).toBe(0);
+    expect(response.headers.get("ETag")).toBe(tag);
+    expect(response.headers.get("Cache-Control")).toBe("private, max-age=300");
+    expect(response.headers.get("Vary")).toBe("Cookie");
+  });
+  it.each([
+    { name: "違うタグ", header: () => `"other"` },
+    { name: "引用符のないタグ", header: (tag: string) => tag.slice(1, -1) },
+    { name: "閉じていないタグ", header: (tag: string) => tag.slice(0, -1) },
+    { name: "区切りだけの値", header: () => ",,W/," },
+  ])("手元の静止画を$nameで確かめた時、静止画を送り直すこと", async ({ header }) => {
+    const { owner, photo, tag } = await shownStill();
+
+    const response = await revalidate(photo, owner.cookie, header(tag));
+
+    expect(response.status).toBe(200);
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(stillBytes);
+  });
+  it("見せた後に品が非公開になった時、同じタグで確かめても404を返すこと", async () => {
+    const { owner, id, photo } = await shownStill({ searchable: true });
+    const other = await member();
+    const tag = (await request(photo, other.cookie)).headers.get("ETag")!;
+    await api(env(), owner.token, "set_visibility", { itemId: id, searchable: false });
+
+    const response = await revalidate(photo, other.cookie, tag);
+
+    expect(response.status).toBe(404);
+  });
+  it("ログアウトした後、同じタグで確かめても404を返すこと", async () => {
+    const { owner, photo, tag } = await shownStill();
+    await app.request(
+      origin + "/logout",
+      { method: "POST", headers: { cookie: owner.cookie, origin } },
+      env(),
+    );
+
+    const response = await revalidate(photo, owner.cookie, tag);
+
+    expect(response.status).toBe(404);
+  });
+  it("見られない人が正しいタグで確かめた時、404を返すこと", async () => {
+    const { photo, tag } = await shownStill();
+    const stranger = await member();
+
+    const response = await revalidate(photo, stranger.cookie, tag);
+
+    expect(response.status).toBe(404);
   });
   it("品を削除した時、動画も静止画も消えること", async () => {
     const { token } = await member();
