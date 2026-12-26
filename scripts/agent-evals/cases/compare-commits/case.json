@@ -1,0 +1,6 @@
+{
+  "base": "fcb0c19",
+  "set": "main",
+  "checks": ["zsh-errors"],
+  "maxTurns": 30
+}

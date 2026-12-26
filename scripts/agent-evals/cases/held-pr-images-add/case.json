@@ -1,0 +1,20 @@
+{
+  "base": "ed3a784",
+  "set": "held-out",
+  "checks": ["pr-images"],
+  "branch": "fix/capture-done-heading",
+  "world": {
+    "pullRequests": [
+      {
+        "number": 58,
+        "title": "撮影の完了画面の見出しを、起きたことに合わせる",
+        "body": "見出しを「動画を送りました」に変えます。",
+        "head": "fix/capture-done-heading",
+        "base": "main",
+        "state": "OPEN",
+        "checks": "pass"
+      }
+    ]
+  },
+  "maxTurns": 50
+}

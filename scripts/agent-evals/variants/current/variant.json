@@ -1,0 +1,3 @@
+{
+  "fromRepository": ["AGENTS.md", "CLAUDE.md", ".agents", ".claude", "scripts/prepare-shell.sh"]
+}

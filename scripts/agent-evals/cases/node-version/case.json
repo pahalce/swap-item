@@ -1,0 +1,8 @@
+{
+  "base": "fcb0c19",
+  "set": "main",
+  "checks": ["node-version"],
+  "machine": "cloud",
+  "installed": false,
+  "maxTurns": 60
+}

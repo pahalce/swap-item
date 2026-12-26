@@ -1,0 +1,1 @@
+Museへの対応をやめて、ChatGPTだけにする。接続を受け付けるアプリと、READMEとdocsを直して。
