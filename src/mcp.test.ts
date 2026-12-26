@@ -65,12 +65,13 @@ describe("交換基盤", () => {
     expect(await call("a", "list_proposals")).toMatchObject([{ status: "pending" }]);
   });
 
-  it("MCPのツールを取得した時、HTTP APIと同じ17操作を利用できること", async () => {
+  it("MCPのツールを取得した時、HTTP APIと同じ18操作を利用できること", async () => {
     // Arrange
     const names = [
       "search_items",
       "browse_items",
       "find_exchange_candidates",
+      "simulate_matching",
       "register_interest",
       "remove_interest",
       "list_interests",
@@ -205,6 +206,41 @@ describe("自由探索と交換可能性", () => {
     });
   });
 
+  it("仮条件を試す時、保存せずに直接交換と循環交換の公開品の増減を返すこと", async () => {
+    // Arrange
+    const itemId = await list("a", "本", "時計");
+    await list("b", "時計", "本");
+    await list("c", "靴", "時計");
+    const input = { itemId, alternatives: [[" 靴 "]] };
+    const before = await call("a", "list_items");
+
+    // Act
+    const all = await call("a", "simulate_matching", input);
+    const direct = await call("a", "simulate_matching", { ...input, includeMultiParty: false });
+    const other = await call("b", "simulate_matching", input);
+    const after = await call("a", "list_items");
+
+    // Assert
+    expect(all).toEqual({ current: 1, simulated: 1, added: 1, removed: 1 });
+    expect(direct).toEqual({ current: 1, simulated: 0, added: 0, removed: 1 });
+    expect(other).toEqual(rejected("見つかりません"));
+    expect(after).toEqual(before);
+  });
+
+  it("個別に追加した希望がある品で仮条件を試す時、その希望を維持して件数を返すこと", async () => {
+    // Arrange
+    const itemId = await list("a", "本", "時計");
+    const targetId = await list("b", "帽子", "本");
+    await list("c", "靴", "本");
+    await call("a", "register_interest", { itemId, targetId });
+
+    // Act
+    const result = await call("a", "simulate_matching", { itemId, alternatives: [["靴"]] });
+
+    // Assert
+    expect(result).toEqual({ current: 1, simulated: 2, added: 1, removed: 0 });
+  });
+
   it("本人の品を指定した時、交換が成立し得る公開品だけを人数と希望への適合で区別して返すこと", async () => {
     // Arrange
     const itemId = await list("a", "文庫本", "時計");
@@ -274,8 +310,13 @@ describe("自由探索と交換可能性", () => {
 
     // Act
     const result = await call("a", "find_exchange_candidates", { itemId });
+    const simulation = await call("a", "simulate_matching", {
+      itemId,
+      alternatives: [["時計"], ["靴"]],
+    });
 
     // Assert
+    expect(simulation).toEqual({ current: 0, simulated: 1, added: 1, removed: 0 });
     expect(result).toMatchObject({
       item: { status: "draft", nextActions: [{ action: "set_conditions" }] },
       candidates: [{ id: shoes, match: { participants: 3, matchesYourConditions: false } }],

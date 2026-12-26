@@ -1,4 +1,5 @@
 import type { InferOutput } from "valibot";
+import { toCriteria } from "../item/domain.ts";
 import { err, ok } from "../shared/domain.ts";
 import type { OwnerId } from "../shared/domain.ts";
 import {
@@ -8,6 +9,7 @@ import {
   emptySearch,
   exchangeCandidates,
   matchOf,
+  simulateMatching,
   searchTerms,
 } from "./domain.ts";
 import type {
@@ -17,6 +19,7 @@ import type {
   InterestInput,
   searchInput,
   swipeInput,
+  simulationInput,
 } from "./domain.ts";
 import type { DiscoveryRepository } from "./ports.ts";
 
@@ -97,6 +100,20 @@ export function discoveryActions(repo: DiscoveryRepository, owner: OwnerId, newI
       const network = await repo.network(owner, itemId);
       return network
         ? ok(exchangeCandidates(network.mine, network.listings, options))
+        : err("item_not_found");
+    },
+    async simulateMatching({
+      itemId,
+      alternatives,
+      includeMultiParty,
+    }: InferOutput<typeof simulationInput>) {
+      const criteria = toCriteria(alternatives);
+      if (!criteria.ok) {
+        return criteria;
+      }
+      const network = await repo.network(owner, itemId);
+      return network
+        ? ok(simulateMatching(network.mine, network.listings, criteria.value, includeMultiParty))
         : err("item_not_found");
     },
     async registerInterest(pair: InterestInput) {

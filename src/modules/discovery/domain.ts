@@ -22,11 +22,12 @@ import {
   itemView,
   listing,
   normalize,
+  setConditions,
   tags,
   tagsInput,
   text,
 } from "../item/domain.ts";
-import type { ItemId } from "../item/domain.ts";
+import type { Criteria, ItemId } from "../item/domain.ts";
 import { match, maxSize } from "../matching/domain.ts";
 
 const pageSize = optional(pipe(number(), integer(), minValue(1), maxValue(20)));
@@ -49,6 +50,11 @@ export const candidatesInput = strictObject({
   includeMultiParty: optional(boolean()),
   limit: pageSize,
   excludeItemIds,
+});
+export const simulationInput = strictObject({
+  itemId: itemIdInput,
+  alternatives: setConditions.entries.alternatives,
+  includeMultiParty: candidatesInput.entries.includeMultiParty,
 });
 const summary = {
   title: itemView.entries.title,
@@ -184,36 +190,77 @@ function participantsByItem(mine: Mine, listings: ReadonlyArray<Candidate>, larg
   return reached;
 }
 
+function reachableItems(
+  mine: Mine,
+  listings: ReadonlyArray<Candidate>,
+  includeMultiParty?: boolean,
+) {
+  const reached = participantsByItem(mine, listings, includeMultiParty === false ? 2 : maxSize);
+  return listings.flatMap((item) => {
+    const participants = reached.get(item.id);
+    return participants && item.status === "listed" ? [{ item, participants }] : [];
+  });
+}
+
+function preferences(mine: Mine) {
+  return {
+    criteria: mine.status === "draft" ? [] : mine.criteria,
+    interests: mine.interests,
+  };
+}
+
+export function simulateMatching(
+  mine: Mine,
+  listings: ReadonlyArray<Candidate>,
+  criteria: Criteria,
+  includeMultiParty?: boolean,
+) {
+  const current = preferences(mine);
+  const proposed = { ...current, criteria };
+  const counts = { current: 0, simulated: 0, added: 0, removed: 0 };
+  for (const { item } of reachableItems(mine, listings, includeMultiParty)) {
+    const before = match(current, item) !== null;
+    const after = match(proposed, item) !== null;
+    if (before) {
+      counts.current++;
+    }
+    if (after) {
+      counts.simulated++;
+    }
+    if (!before && after) {
+      counts.added++;
+    }
+    if (before && !after) {
+      counts.removed++;
+    }
+  }
+  return counts;
+}
+
 export function exchangeCandidates(
   mine: Mine,
   listings: ReadonlyArray<Candidate>,
   { includeMultiParty, limit, excludeItemIds }: Omit<InferOutput<typeof candidatesInput>, "itemId">,
 ) {
-  const reached = participantsByItem(mine, listings, includeMultiParty === false ? 2 : maxSize);
   const excluded = new Set(excludeItemIds);
-  const wanted = {
-    criteria: mine.status === "draft" ? [] : mine.criteria,
-    interests: mine.interests,
-  };
-  const ranked = listings
-    .flatMap((item) => {
-      const participants = reached.get(item.id);
-      if (!participants || item.status !== "listed" || excluded.has(item.id)) {
-        return [];
-      }
-      return {
-        id: item.id,
-        title: item.title,
-        description: item.description,
-        tags: item.tags,
-        match: {
-          type: participants === 2 ? "direct" : "multi_party",
-          participants,
-          wantsYourItem: participants === 2,
-          matchesYourConditions: match(wanted, item) !== null,
-        },
-      } as const;
-    })
+  const wanted = preferences(mine);
+  const ranked = reachableItems(mine, listings, includeMultiParty)
+    .filter(({ item }) => !excluded.has(item.id))
+    .map(
+      ({ item, participants }) =>
+        ({
+          id: item.id,
+          title: item.title,
+          description: item.description,
+          tags: item.tags,
+          match: {
+            type: participants === 2 ? "direct" : "multi_party",
+            participants,
+            wantsYourItem: participants === 2,
+            matchesYourConditions: match(wanted, item) !== null,
+          },
+        }) as const,
+    )
     .sort(
       (a, b) =>
         a.match.participants - b.match.participants ||
