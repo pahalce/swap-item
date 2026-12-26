@@ -7,15 +7,14 @@ import { defineConfig, lazyPlugins } from "vite-plus";
 
 const neverAsDataUrl = 0;
 const immutable = "app/hashed/[name]-[hash]";
-const fixedNameWrittenIntoWorkerPages = "app/[name][extname]";
-const linkedFromWorkerPages = new Set(["fonts.css", "pages.css"]);
 const fileNames = {
   entryFileNames: `${immutable}.js`,
   chunkFileNames: `${immutable}.js`,
-  assetFileNames: ({ names }: { names: ReadonlyArray<string> }) =>
-    names.some((name) => linkedFromWorkerPages.has(name))
-      ? fixedNameWrittenIntoWorkerPages
-      : `${immutable}[extname]`,
+  assetFileNames: `${immutable}[extname]`,
+};
+const workerBuild = {
+  assetsInlineLimit: neverAsDataUrl,
+  rolldownOptions: { output: { assetFileNames: fileNames.assetFileNames } },
 };
 const workersLeavingRoomForOtherWorktrees = 2;
 const testsRunInNode = Boolean(process.env.VITEST);
@@ -229,11 +228,9 @@ export default defineConfig({
     client: {
       build: {
         assetsInlineLimit: neverAsDataUrl,
-        rolldownOptions: {
-          input: { fonts: "web/fonts.css", pages: "web/pages.css" },
-          output: fileNames,
-        },
+        rolldownOptions: { output: fileNames },
       },
     },
+    ssr: { build: workerBuild },
   },
 });
