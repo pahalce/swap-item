@@ -207,7 +207,7 @@ function createWorld({ db, origin, google }: Server, page: Page) {
     ) {
       const id = randomBytes(32).toString("hex");
       const vote = db.prepare(
-        "INSERT INTO participants(proposal,owner,give,receive,reason,decision) VALUES (?,?,?,?,'',?)",
+        "INSERT INTO participants(proposal,owner,give,receive,decision) VALUES (?,?,?,?,?)",
       );
       await db.batch([
         db.prepare("INSERT INTO proposals(id,created_at) VALUES (?,?)").bind(id, Date.now()),

@@ -17,8 +17,8 @@ export function d1Matching({ $client: client }: Database): MatchingRepository {
             WHERE m.give=mine.give AND m.receive=mine.target AND p.status IN ('pending','declined'))`)
           .bind(newId, createdAt, itemId, targetId),
         client
-          .prepare(`INSERT INTO participants(proposal,owner,give,receive,reason,interest_id)
-          SELECT p.id,g.owner,f.give,f.target,'',f.id
+          .prepare(`INSERT INTO participants(proposal,owner,give,receive,interest_id)
+          SELECT p.id,g.owner,f.give,f.target,f.id
           FROM proposals p JOIN interests f
             ON (f.give=? AND f.target=?) OR (f.give=? AND f.target=?)
           JOIN items g ON g.id=f.give WHERE p.id=?`)
