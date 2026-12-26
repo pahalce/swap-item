@@ -217,6 +217,12 @@ function createWorld({ db, origin, google }: Server, page: Page) {
       ]);
       return id;
     },
+    async like(give: string, target: string) {
+      await db
+        .prepare("INSERT INTO interests(id,give,target) VALUES (?,?,?)")
+        .bind(randomBytes(32).toString("hex"), give, target)
+        .run();
+    },
     async cancel(proposal: string) {
       await db.prepare("UPDATE proposals SET status='cancelled' WHERE id=?").bind(proposal).run();
     },
@@ -242,6 +248,20 @@ function createWorld({ db, origin, google }: Server, page: Page) {
 }
 
 export type World = ReturnType<typeof createWorld>;
+
+export async function matchesAndLikes(world: World, { unanswered, likes }: HeaderCounts) {
+  const book = await world.item({ title: "文庫本" });
+  const kettle = await world.item({ title: "ケトル", owner: "b" });
+  for (let match = 0; match < unanswered; match++) {
+    await world.proposal([
+      { owner: me, give: book, receive: kettle },
+      { owner: "b", give: kettle, receive: book },
+    ]);
+  }
+  for (let like = 0; like < likes; like++) {
+    await world.like(book, await world.item({ title: `品${like}`, owner: "b" }));
+  }
+}
 
 export const test = base.extend<
   { world: World; swipe: ReturnType<typeof createHands> },
@@ -293,7 +313,11 @@ export { expect };
 
 type Point = { x: number; y: number };
 
+type HeaderCounts = { unanswered: number; likes: number };
+
 const untilNoSpeedIsLeftMs = 150;
+const minTouchHeight = 44;
+const hiddenTextWidth = (part: Element) => part.scrollWidth - part.clientWidth;
 
 function createHands(page: Page, origin: string, hasTouch: boolean) {
   const top = page.locator("[data-place=top]");
@@ -384,5 +408,29 @@ function createHands(page: Page, origin: string, hasTouch: boolean) {
       await held.up();
     },
     title: () => top.getByRole("heading"),
+    async expectWholeHeader({ unanswered, likes }: HeaderCounts) {
+      const header = page.getByRole("banner");
+      const matches = header.getByRole("link", { name: "マッチ" });
+      const wanted = header.getByRole("button", { name: `ほしい ${likes}件` });
+      const controls = [
+        header.getByRole("link", { name: "スワイプ" }),
+        matches,
+        header.getByRole("link", { name: "さがす" }),
+        header.getByRole("link", { name: "自分の品" }),
+        wanted,
+      ];
+      const counts = [
+        matches.getByText(String(unanswered), { exact: true }),
+        wanted.getByText(String(likes), { exact: true }),
+      ];
+      for (const part of [...controls, ...counts]) {
+        await expect(part).toBeInViewport({ ratio: 1 });
+        await expect.poll(() => part.evaluate(hiddenTextWidth)).toBe(0);
+      }
+      for (const control of controls) {
+        const box = await control.boundingBox();
+        expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(minTouchHeight);
+      }
+    },
   };
 }
