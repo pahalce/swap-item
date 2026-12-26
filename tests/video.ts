@@ -1,3 +1,4 @@
+import "./fixed-length-stream.ts";
 import type { setupTestD1 } from "./d1.ts";
 import { object, parse, string } from "valibot";
 import app from "../src/index.ts";
@@ -7,13 +8,26 @@ export const videoBytes = new TextEncoder().encode(
   "\u0000\u0000\u0000\u0018ftypisom00000000moovtrakmdiahdlr00000000vide",
 );
 
-export function postVideo(env: TestEnv, url: string, bytes = videoBytes, mime = "video/mp4") {
+export const stillBytes = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 0x01, 0x02);
+
+export function postVideo(
+  env: TestEnv,
+  url: string,
+  bytes = videoBytes,
+  mime = "video/mp4",
+  still: Uint8Array | null = null,
+) {
+  const body = new Uint8Array([...(still ?? []), ...bytes]);
   return app.request(
     url,
     {
       method: "POST",
-      headers: { "content-type": mime, "content-length": String(bytes.length) },
-      body: bytes,
+      headers: {
+        "content-type": mime,
+        "content-length": String(body.length),
+        ...(still && { "x-still-length": String(still.length) }),
+      },
+      body,
     },
     { DB: env.DB, PHOTOS: testBucket(env.PHOTOS) },
     { waitUntil: () => {}, passThroughOnException: () => {}, props: {} },
@@ -30,9 +44,9 @@ function testBucket(bucket: TestEnv["PHOTOS"]) {
     delete: bucket.delete.bind(bucket),
     put: async (
       key: string,
-      stream: ReadableStream,
+      value: ReadableStream | Uint8Array,
       options: { httpMetadata: { contentType: string } },
-    ) => bucket.put(key, await new Response(stream).arrayBuffer(), options),
+    ) => bucket.put(key, await new Response(value).arrayBuffer(), options),
   };
 }
 export function api(env: TestEnv, token: string, method: string, input: object) {
@@ -46,12 +60,17 @@ export function api(env: TestEnv, token: string, method: string, input: object) 
     env,
   );
 }
-export async function finishVideo(env: TestEnv, token: string, input: object) {
+export async function finishVideo(
+  env: TestEnv,
+  token: string,
+  input: object,
+  still: Uint8Array | null = null,
+) {
   const { captureId, captureUrl } = parse(
     object({ captureId: string(), captureUrl: string() }),
     await (await api(env, token, "prepare_item", {})).json(),
   );
-  await postVideo(env, captureUrl);
+  await postVideo(env, captureUrl, videoBytes, "video/mp4", still);
   const { videoUrl } = parse(
     object({ videoUrl: string() }),
     await (await api(env, token, "get_capture_video", { captureId })).json(),

@@ -1,10 +1,11 @@
 import { parse } from "valibot";
 import { d1Captures } from "./adapters/outbound/d1/captures.ts";
-import { discardVideos, videoPath } from "./edge/video.ts";
+import { photoPath, videoPath } from "./edge/media-keys.ts";
+import { discardVideos } from "./edge/video.ts";
 import { d1Discovery } from "./adapters/outbound/d1/discovery.ts";
 import { discoveryActions, swipeActions } from "./modules/discovery/application.ts";
 import { createDb, healthy } from "./adapters/outbound/d1/client.ts";
-import { browseItems, d1Items, canViewMedia } from "./adapters/outbound/d1/items.ts";
+import { browseItems, d1Items, viewableMedia } from "./adapters/outbound/d1/items.ts";
 import { currentReport } from "./adapters/outbound/d1/reports.ts";
 import { d1Matching } from "./adapters/outbound/d1/matching.ts";
 import { d1Proposals } from "./adapters/outbound/d1/proposals.ts";
@@ -54,8 +55,8 @@ export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">)
     account: accountActions(d1Accounts(db), hash, generateKey, newOwner, Date.now),
     itemPages(owner: OwnerId) {
       return {
-        canViewVideo: (id: string) => canViewMedia(db, owner, id, videoPath(id)),
-        canViewPhoto: (id: string, photo: string) => canViewMedia(db, owner, id, photo),
+        viewableVideo: (id: string) => viewableMedia(db, owner, id, videoPath(id)),
+        viewablePhoto: (id: string) => viewableMedia(db, owner, id, photoPath(id)),
         report: () => currentReport(db, owner, Date.now()),
         mine: () => d1Items(db).inventory(owner),
         proposals: exchangeActions(d1Proposals(db), owner),
@@ -84,8 +85,13 @@ export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">)
       );
       return {
         report: () => currentReport(db, owner, Date.now()),
-        ...capture.forOwner(owner, (draft, { id, gate }) =>
-          items.register(draft, { id, video: videoPath(id), gate }),
+        ...capture.forOwner(owner, (draft, { id, still, gate }) =>
+          items.register(draft, {
+            id,
+            video: videoPath(id),
+            photo: still ? photoPath(id) : null,
+            gate,
+          }),
         ),
         ...discoveryActions(d1Discovery(db), owner, propose, recommend, () => crypto.randomUUID()),
         ...items,

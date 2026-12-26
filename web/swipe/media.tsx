@@ -10,6 +10,20 @@ const firstLetter = (text: string) =>
 
 const keepStillFrame = () => undefined;
 
+function Photo({ src, onError }: { src: string; onError: () => void }) {
+  return (
+    <img
+      onError={onError}
+      data-media
+      src={src}
+      alt=""
+      draggable={false}
+      decoding="async"
+      referrerPolicy="no-referrer"
+    />
+  );
+}
+
 export function Media({
   item,
   playing = false,
@@ -20,7 +34,8 @@ export function Media({
   eager?: boolean;
 }) {
   const video = useRef<HTMLVideoElement>(null);
-  const [broken, setBroken] = useState<string | null>(null);
+  const [brokenVideo, setBrokenVideo] = useState<string | null>(null);
+  const [brokenPhoto, setBrokenPhoto] = useState<string | null>(null);
   useEffect(() => {
     const el = video.current;
     if (!el) {
@@ -36,13 +51,14 @@ export function Media({
       el.pause();
     }
   }, [playing, item.video]);
-  if (item.video && item.video !== broken) {
+  if (item.video && item.video !== brokenVideo) {
     return (
       <video
-        onError={() => setBroken(item.video)}
+        onError={() => setBrokenVideo(item.video)}
         ref={video}
         data-media
         src={withIosStillFrame(item.video)}
+        poster={item.photo ?? undefined}
         muted
         loop
         playsInline
@@ -53,22 +69,21 @@ export function Media({
       />
     );
   }
-  if (item.photo && item.photo !== broken) {
-    return (
-      <img
-        onError={() => setBroken(item.photo)}
-        data-media
-        src={item.photo}
-        alt=""
-        draggable={false}
-        decoding="async"
-        referrerPolicy="no-referrer"
-      />
-    );
+  if (item.photo && item.photo !== brokenPhoto) {
+    return <Photo src={item.photo} onError={() => setBrokenPhoto(item.photo)} />;
   }
   return (
     <span data-media data-empty aria-hidden="true">
       {firstLetter(nameOf(item))}
     </span>
+  );
+}
+
+export function Thumbnail({ item }: { item: Card }) {
+  const [broken, setBroken] = useState<string | null>(null);
+  return item.photo && item.photo !== broken ? (
+    <Photo src={item.photo} onError={() => setBroken(item.photo)} />
+  ) : (
+    <Media item={{ ...item, photo: null }} />
   );
 }

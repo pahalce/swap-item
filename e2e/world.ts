@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { connect } from "node:net";
 import { migrate } from "drizzle-orm/d1/migrator";
 import { Miniflare, Response, convertV4MiniflareOptions } from "miniflare";
-import { array, object, parse, string, unknown } from "valibot";
+import { array, number, object, parse, string, unknown } from "valibot";
 import { fakeGoogle, googleEnv } from "../tests/fake-google.ts";
 import { createDb } from "../src/adapters/outbound/d1/client.ts";
 
@@ -20,7 +20,10 @@ type ItemSeed = {
   photo?: string | null;
   tags?: Array<string>;
   wants?: string | null;
+  filmed?: Filmed | null;
 };
+type FilePayload = { name: string; mimeType: string; buffer: Buffer };
+type Filmed = { id: string; still: boolean };
 
 async function startWorker() {
   const google = await fakeGoogle();
@@ -66,12 +69,40 @@ type Server = Awaited<ReturnType<typeof startWorker>>;
 function createWorld({ db, origin, google }: Server, page: Page) {
   return {
     origin,
-    async item({ title, owner = me, photo = null, tags = ["雑貨"], wants = "本" }: ItemSeed) {
-      const id = randomUUID();
+    async film(video: FilePayload): Promise<Filmed> {
+      const token = randomBytes(32).toString("hex");
+      const digest = createHash("sha256").update(token).digest("hex");
+      await db
+        .prepare("INSERT INTO item_captures(digest,owner,draft,expires_at) VALUES (?,?,'{}',?)")
+        .bind(digest, me, Date.now() + 600_000)
+        .run();
+      const camera = await page.context().newPage();
+      await camera.goto(`${origin}/capture/${token}`);
+      await expect(camera.getByRole("button", { name: "端末のカメラで撮る" })).toBeVisible();
+      await camera.locator("#file").setInputFiles(video);
+      await camera.getByRole("button", { name: "送る" }).click();
+      await expect(camera.getByRole("heading", { name: "撮影できました" })).toBeVisible();
+      await camera.close();
+      const uploaded = await db
+        .prepare("SELECT id,still FROM pending_videos WHERE capture=?")
+        .bind(digest)
+        .first();
+      const { id, still } = parse(object({ id: string(), still: number() }), uploaded);
+      return { id, still: still === 1 };
+    },
+    async item({
+      title,
+      owner = me,
+      filmed = null,
+      photo = filmed?.still ? `/items/photos/${filmed.id}` : null,
+      tags = ["雑貨"],
+      wants = "本",
+    }: ItemSeed) {
+      const id = filmed?.id ?? randomUUID();
       await db
         .prepare(
-          `INSERT INTO items(id,owner,title,description,photo,tags,criteria,search_text,exchanged,created_at)
-           VALUES (?,?,?,?,?,?,?,?,0,(SELECT COUNT(*) FROM items))`,
+          `INSERT INTO items(id,owner,title,description,photo,video,tags,criteria,search_text,exchanged,created_at)
+           VALUES (?,?,?,?,?,?,?,?,?,0,(SELECT COUNT(*) FROM items))`,
         )
         .bind(
           id,
@@ -79,6 +110,7 @@ function createWorld({ db, origin, google }: Server, page: Page) {
           title,
           `${title}の説明`,
           photo,
+          filmed && `/items/videos/${filmed.id}`,
           JSON.stringify(tags),
           wants && JSON.stringify([[wants]]),
           wants && `${title} ${tags.join(" ")}`,
@@ -232,6 +264,8 @@ export const test = base.extend<
         "accounts",
         "logins",
         "oauth_records",
+        "item_captures",
+        "pending_videos",
         "items",
       ].map((table) => server.db.prepare(`DELETE FROM ${table}`)),
     );

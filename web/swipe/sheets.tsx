@@ -21,7 +21,7 @@ import { nameOf } from "./client.ts";
 import type { Card, DealtCard, LikedCard } from "./client.ts";
 import { Reasons } from "./deck.tsx";
 import { PassIcon, SwapIcon } from "./icons.tsx";
-import { Media, withIosStillFrame } from "./media.tsx";
+import { Thumbnail, withIosStillFrame } from "./media.tsx";
 import type { Decision } from "./motion.ts";
 import type { Match } from "./session.ts";
 import { outlookOf, statusOf } from "./words.ts";
@@ -70,31 +70,29 @@ function SheetHead({ children }: { children?: ReactNode }) {
 }
 
 function UncroppedMedia({ card }: { card: Card }) {
-  const [broken, setBroken] = useState(false);
-  if (broken) {
-    return null;
-  }
-  if (card.video) {
+  const [broken, setBroken] = useState<string | null>(null);
+  if (card.video && broken === null) {
     return (
       <video
         data-drawer-no-drag
         data-whole
         src={withIosStillFrame(card.video)}
+        poster={card.photo ?? undefined}
         controls
         playsInline
         preload="metadata"
         aria-label={`${nameOf(card)}の動画`}
-        onError={() => setBroken(true)}
+        onError={() => setBroken(card.video)}
       />
     );
   }
-  return card.photo ? (
+  return card.photo && card.photo !== broken ? (
     <img
       data-whole
       src={card.photo}
       alt=""
       referrerPolicy="no-referrer"
-      onError={() => setBroken(true)}
+      onError={() => setBroken(card.photo)}
     />
   ) : null;
 }
@@ -182,7 +180,7 @@ export function LikesSheet({
               return (
                 <li key={card.id}>
                   <span data-thumb>
-                    <Media item={card} />
+                    <Thumbnail item={card} />
                   </span>
                   <span data-entry>
                     <span data-title>{nameOf(card)}</span>
@@ -247,7 +245,7 @@ export function MatchDialog({
         <div data-swap>
           <figure data-side-of="theirs">
             <span data-tile="theirs" style={travels("receive", shown)}>
-              <Media item={shown.card} />
+              <Thumbnail item={shown.card} />
             </span>
             <figcaption>
               <small>受け取る</small>
@@ -259,7 +257,7 @@ export function MatchDialog({
           </span>
           <figure data-side-of="mine">
             <span data-tile="mine">
-              <Media item={offer} />
+              <Thumbnail item={offer} />
             </span>
             <figcaption>
               <small>渡す</small>

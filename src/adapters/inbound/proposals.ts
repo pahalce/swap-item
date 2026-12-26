@@ -238,6 +238,7 @@ function media(item: Side) {
       playsinline
       preload="metadata"
       src="${item.video}${safariStillFrame}"
+      ${item.photo ? html`poster="${item.photo}"` : ""}
       data-letter="${firstLetter(item)}"
       aria-label="${nameOf(item)}の動画"
     ></video>`;

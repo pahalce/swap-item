@@ -1,5 +1,5 @@
 import type { InferOutput } from "valibot";
-import { literal, object, picklist, variant } from "valibot";
+import { boolean, literal, object, picklist, variant } from "valibot";
 import { itemId, registerItem, toCriteria, toTags } from "../item/domain.ts";
 import type { ItemId } from "../item/domain.ts";
 import { digest, err, ok } from "../shared/domain.ts";
@@ -10,10 +10,11 @@ export const videoAccessLifetimeMs = 10 * 60_000;
 
 export type Draft = InferOutput<typeof registerItem>;
 
+const video = { videoId: itemId, still: boolean() };
 export const capture = variant("stage", [
   object({ stage: literal("awaiting_video") }),
-  object({ stage: picklist(["uploaded", "viewed"]), videoId: itemId }),
-  object({ stage: literal("reviewed"), videoId: itemId, draft: registerItem, approval: digest }),
+  object({ stage: picklist(["uploaded", "viewed"]), ...video }),
+  object({ stage: literal("reviewed"), ...video, draft: registerItem, approval: digest }),
 ]);
 export type Capture = InferOutput<typeof capture>;
 
@@ -72,8 +73,8 @@ export function reviewDraft(
 export function approvedDraft(
   current: Capture | null,
   approval: Digest,
-): Result<{ videoId: ItemId; draft: Draft }, "stale_confirmation"> {
+): Result<{ videoId: ItemId; still: boolean; draft: Draft }, "stale_confirmation"> {
   return current?.stage === "reviewed" && current.approval === approval
-    ? ok({ videoId: current.videoId, draft: current.draft })
+    ? ok({ videoId: current.videoId, still: current.still, draft: current.draft })
     : err("stale_confirmation");
 }

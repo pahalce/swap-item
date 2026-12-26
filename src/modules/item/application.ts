@@ -33,7 +33,7 @@ export function itemActions(
   return {
     async register(
       input: InferOutput<typeof registerItem>,
-      source: { id: ItemId; video: string; gate: CaptureGate },
+      source: { id: ItemId; video: string; photo: string | null; gate: CaptureGate },
     ): Promise<
       Result<
         { item: ActiveItem; unmatched: Array<Tags> },

@@ -1,4 +1,4 @@
-import { finishVideo, api, postVideo, videoBytes } from "../tests/video.ts";
+import { finishVideo, api, postVideo, stillBytes, videoBytes } from "../tests/video.ts";
 import { parse, object, string } from "valibot";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
@@ -122,14 +122,20 @@ async function prepareVideo(token: string) {
     await (await api(env(), token, "prepare_item", {})).json(),
   );
 }
-function publish(token: string, terms: object = {}) {
-  return finishVideo(env(), token, {
+function publish(token: string, terms: object = {}, still: Uint8Array | null = null) {
+  const input = {
     videoAnalysis: { title: "文庫本", description: "表紙に傷", tags: ["本"] },
     ...terms,
-  });
+  };
+  return finishVideo(env(), token, input, still);
 }
-function upload(url: string, bytes = videoBytes, mime = "video/mp4") {
-  return postVideo({ DB: d1.db, PHOTOS: d1.photos }, url, bytes, mime);
+function upload(
+  url: string,
+  bytes = videoBytes,
+  mime = "video/mp4",
+  still: Uint8Array | null = null,
+) {
+  return postVideo({ DB: d1.db, PHOTOS: d1.photos }, url, bytes, mime, still);
 }
 
 describe("撮影ページ", () => {
@@ -354,6 +360,139 @@ describe("動画の投稿と閲覧", () => {
 
     expect(new Uint8Array(await before.arrayBuffer())).toEqual(videoBytes);
     expect(await d1.photos.get("videos/" + id)).toBeNull();
+  });
+});
+
+async function publishWithStill(token: string, terms: object = {}) {
+  const response = await publish(token, terms, stillBytes);
+  return parse(object({ id: string(), photo: string(), video: string() }), await response.json());
+}
+const stored = async () => (await d1.photos.list()).objects.map(({ key }) => key);
+
+describe("動画の静止画", () => {
+  const negotiable = { alternatives: [["本"]], searchable: false };
+
+  it("静止画を添えて撮影した時、動画と静止画が別々に保存され、動画の前に静止画が出ること", async () => {
+    const { token, cookie } = await member();
+
+    const item = await publishWithStill(token);
+
+    const [video, photo, mine, watch] = await Promise.all([
+      request(item.video, cookie),
+      request(item.photo, cookie),
+      request("/items/mine", cookie),
+      request("/items/watch/" + item.id, cookie),
+    ]);
+    expect(new Uint8Array(await video.arrayBuffer())).toEqual(videoBytes);
+    expect(new Uint8Array(await photo.arrayBuffer())).toEqual(stillBytes);
+    expect(photo.headers.get("Content-Type")).toBe("image/jpeg");
+    expect(await mine.text()).toContain(`poster="${item.photo}"`);
+    expect(await watch.text()).toContain(`poster="${item.photo}"`);
+  });
+  it("静止画なしで撮影した時、今までどおり動画だけの品として登録されること", async () => {
+    const { token, cookie } = await member();
+
+    const response = await publish(token);
+
+    expect(await response.json()).toMatchObject({ photo: null, video: expect.any(String) });
+    const page = await (await request("/items/mine", cookie)).text();
+    expect(page).toContain("<video");
+    expect(page).not.toContain("poster=");
+  });
+  it("マッチした相手が見る時、動画と静止画は返事待ちの間だけ見られ、無関係の人は見られないこと", async () => {
+    const [me, partner, stranger] = [await member(), await member(), await member()];
+    await publish(me.token, negotiable);
+    const { photo, video } = await publishWithStill(partner.token, negotiable);
+    const statuses = (cookie = "") =>
+      Promise.all([photo, video].map(async (path) => (await request(path, cookie)).status));
+    const actions = services(d1.db).agent(me.owner);
+    const [offer] = await actions.listProposals();
+
+    const [matched, unrelated, signedOut] = await Promise.all([
+      statuses(me.cookie),
+      statuses(stranger.cookie),
+      statuses(),
+    ]);
+    await actions.respond({ proposalId: offer!.id, decision: "decline" });
+    const declined = await statuses(me.cookie);
+
+    expect(matched).toEqual([200, 200]);
+    expect(unrelated).toEqual([404, 404]);
+    expect(signedOut).toEqual([404, 404]);
+    expect(declined).toEqual([404, 404]);
+  });
+  it("静止画を見せた時、見た人の端末だけに5分間残し、見せられない時は残さないこと", async () => {
+    const [owner, stranger] = [await member(), await member()];
+    const { photo } = await publishWithStill(owner.token);
+
+    const shown = await request(photo, owner.cookie);
+    const denied = await request(photo, stranger.cookie);
+
+    expect(shown.headers.get("Cache-Control")).toBe("private, max-age=300");
+    expect(shown.headers.get("Vary")).toBe("Cookie");
+    expect(denied.headers.get("Cache-Control")).toBe("no-store");
+  });
+  it("品を削除した時、動画も静止画も消えること", async () => {
+    const { token } = await member();
+    const { id } = await publishWithStill(token);
+    const before = await stored();
+
+    await api(env(), token, "remove_item", { itemId: id });
+
+    expect(before).toEqual(expect.arrayContaining([id, "videos/" + id]));
+    const after = await stored();
+    expect(after).not.toContain(id);
+    expect(after).not.toContain("videos/" + id);
+  });
+  it("登録しないまま期限が切れた時、動画も静止画も消えること", async () => {
+    const { captureUrl } = await prepareVideo((await member()).token);
+    const before = await stored();
+    await upload(captureUrl, videoBytes, "video/mp4", stillBytes);
+    const uploaded = await stored();
+    await d1.db.prepare("UPDATE item_captures SET expires_at=0").run();
+
+    await services(d1.db, d1.photos).cleanup();
+
+    expect(uploaded).toHaveLength(before.length + 2);
+    expect(await stored()).toEqual(before);
+  });
+  it.each([
+    { name: "JPEGではない静止画を送った時", still: videoBytes },
+    {
+      name: "1MBを超える静止画を送った時",
+      still: new Uint8Array([...stillBytes, ...new Uint8Array(1_000_000)]),
+    },
+    { name: "動画がなく静止画だけを送った時", still: stillBytes, video: new Uint8Array() },
+  ])("$name、何も保存せず、同じリンクで送り直せること", async ({ still, video = videoBytes }) => {
+    const { captureUrl } = await prepareVideo((await member()).token);
+    const before = await stored();
+
+    const rejected = await upload(captureUrl, video, "video/mp4", still);
+
+    expect(rejected.ok).toBe(false);
+    expect(await stored()).toEqual(before);
+    expect((await upload(captureUrl)).status).toBe(201);
+  });
+  it("映像のない動画に静止画を添えた時、静止画も残らないこと", async () => {
+    const { captureUrl } = await prepareVideo((await member()).token);
+    const before = await stored();
+
+    const rejected = await upload(captureUrl, new Uint8Array(64), "video/mp4", stillBytes);
+
+    expect(rejected.status).toBe(400);
+    expect(await stored()).toEqual(before);
+  });
+  it("一覧に動画が並ぶ時、画面の外の動画は近づくまで読み込まないこと", async () => {
+    const { token, cookie } = await member();
+    await publish(token, { alternatives: [["時計"]], searchable: true });
+
+    const pages = await Promise.all(
+      ["/items", "/items/mine"].map(async (path) => (await request(path, cookie)).text()),
+    );
+
+    for (const page of pages) {
+      expect(page).toMatch(/<video[^>]* loading="lazy"/u);
+    }
   });
 });
 

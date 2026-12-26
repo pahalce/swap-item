@@ -1,5 +1,5 @@
 import type { Database } from "./client.ts";
-import { array, object, parse } from "valibot";
+import { array, nullable, object, parse, string } from "valibot";
 
 import { eq, and, sql, isNotNull } from "drizzle-orm";
 import { items } from "./schema.ts";
@@ -220,13 +220,13 @@ export async function browseItems(db: Database, query: string, offset: number, l
   return parse(array(object({ ...itemView.entries, tags })), rows);
 }
 
-export async function canViewMedia(db: Database, owner: OwnerId, id: string, path: string) {
+export async function viewableMedia(db: Database, owner: OwnerId, id: string, path: string) {
   const row = await db.$client
-    .prepare(`SELECT 1 FROM items i WHERE i.id=? AND (i.video=? OR i.photo=?) AND
+    .prepare(`SELECT i.photo FROM items i WHERE i.id=? AND (i.video=? OR i.photo=?) AND
     (i.owner=? OR (${published("i")})
     OR EXISTS (SELECT 1 FROM participants t JOIN proposals p ON p.id=t.proposal
       WHERE t.owner=? AND t.receive=i.id AND p.status IN ('pending','accepted'))) LIMIT 1`)
     .bind(id, path, path, owner, owner)
     .first();
-  return row !== null;
+  return parse(nullable(object({ photo: nullable(string()) })), row);
 }

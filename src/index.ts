@@ -1,5 +1,5 @@
 import { streamVideo, uploadVideo } from "./edge/video.ts";
-import { photoPath } from "./edge/photos.ts";
+import { photoKey } from "./edge/media-keys.ts";
 import { handleApi, handleMcp, specification } from "./adapters/inbound/tools.ts";
 import { guidePage } from "./adapters/inbound/guide.ts";
 import {
@@ -120,22 +120,25 @@ app.get("/items/report", async (c) => {
 app.get("/items/videos/:id", async (c) => {
   const pages = await pagesOf(c);
   const id = c.req.param("id");
-  if (!pages || !(await pages.canViewVideo(id))) {
+  if (!pages || !(await pages.viewableVideo(id))) {
     return c.body(null, 404);
   }
   return streamVideo(c.env.PHOTOS, id, c.req.header("range"));
 });
 
+const photoCacheSeconds = 5 * 60;
 app.get("/items/photos/:id", async (c) => {
   const pages = await pagesOf(c);
-  const key = c.req.param("id");
-  if (!pages || !(await pages.canViewPhoto(key, photoPath(key)))) {
+  const id = c.req.param("id");
+  if (!pages || !(await pages.viewablePhoto(id))) {
     return c.body(null, 404);
   }
-  const photo = await c.env.PHOTOS.get(key);
+  const photo = await c.env.PHOTOS.get(photoKey(id));
   if (!photo) {
     return c.body(null, 404);
   }
+  c.header("Cache-Control", `private, max-age=${photoCacheSeconds}`);
+  c.header("Vary", "Cookie");
   c.header("Content-Type", photo.httpMetadata?.contentType ?? "application/octet-stream");
   c.header("X-Content-Type-Options", "nosniff");
   c.header("Cross-Origin-Resource-Policy", "same-origin");
@@ -221,10 +224,11 @@ app.on("GET", paths, async (c) => {
   }
   const videoId = c.req.param("id");
   if (videoId) {
-    if (!(await pages.canViewVideo(videoId))) {
+    const video = await pages.viewableVideo(videoId);
+    if (!video) {
       return c.text("この動画は閲覧できません。", 404);
     }
-    return c.html(watchPage(videoId, unanswered));
+    return c.html(watchPage(videoId, video.photo, unanswered));
   }
   if (c.req.path === "/items/mine") {
     const nonce = crypto.randomUUID();

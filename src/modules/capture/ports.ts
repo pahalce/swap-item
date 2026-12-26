@@ -7,7 +7,12 @@ type StillAllowed = boolean;
 export type CaptureStore = {
   create: (capture: { id: Digest; owner: OwnerId; expiresAt: number }) => Promise<void>;
   findUnexpired: (id: Digest, now: number, owner?: OwnerId) => Promise<Capture | null>;
-  attachFirstVideo: (id: Digest, videoId: ItemId, now: number) => Promise<StillAllowed>;
+  attachFirstVideo: (video: {
+    capture: Digest;
+    videoId: ItemId;
+    still: boolean;
+    now: number;
+  }) => Promise<StillAllowed>;
   replaceAccess: (access: {
     capture: Digest;
     owner: OwnerId;

@@ -33,6 +33,7 @@ export function d1Captures(db: Database): CaptureStore {
         .select({
           draft: captures.draft,
           video: videos.id,
+          still: videos.still,
           read: videos.read,
           approval: videos.approval,
         })
@@ -46,20 +47,21 @@ export function d1Captures(db: Database): CaptureStore {
       if (row.video === null) {
         return parse(capture, { stage: "awaiting_video" });
       }
+      const video = { videoId: row.video, still: row.still };
       const draft = safeParse(registerItem, row.draft);
       return parse(
         capture,
         row.approval !== null && draft.success
-          ? { stage: "reviewed", videoId: row.video, draft: draft.output, approval: row.approval }
-          : { stage: row.read ? "viewed" : "uploaded", videoId: row.video },
+          ? { stage: "reviewed", ...video, draft: draft.output, approval: row.approval }
+          : { stage: row.read ? "viewed" : "uploaded", ...video },
       );
     },
-    async attachFirstVideo(id, videoId, now) {
+    async attachFirstVideo({ capture: id, videoId, still, now }) {
       const result = await db.$client
         .prepare(
-          "INSERT OR IGNORE INTO pending_videos(capture,id) SELECT digest,? FROM item_captures WHERE digest=? AND expires_at>?",
+          "INSERT OR IGNORE INTO pending_videos(capture,id,still) SELECT digest,?,? FROM item_captures WHERE digest=? AND expires_at>?",
         )
-        .bind(videoId, id, now)
+        .bind(videoId, Number(still), id, now)
         .run();
       return result.meta.changes === 1;
     },

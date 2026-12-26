@@ -1,7 +1,9 @@
 import { layout } from "./layout.ts";
 import type { MatchingReport } from "../../modules/matching/domain.ts";
 import { html, raw } from "hono/html";
-import { videoLimit, videoPath } from "../../edge/video.ts";
+import { videoPath } from "../../edge/media-keys.ts";
+import { stillLengthHeader, stillLimit, stillType } from "../../edge/still.ts";
+import { videoLimit } from "../../edge/video.ts";
 import type { Item as OwnItem } from "../../modules/item/domain.ts";
 
 type Item = Pick<OwnItem, "video" | "title" | "id" | "description" | "tags" | "photo">;
@@ -18,11 +20,13 @@ function status(item: OwnItem) {
     : html`<span class="status">相手を探しています · 非公開</span>`;
 }
 
+const poster = (photo: string | null) => (photo ? html`poster="${photo}"` : "");
+
 function card(item: Item | OwnItem) {
   const own = "status" in item ? item : null;
   const wanted = own && own.status !== "draft" ? own.criteria : null;
   return html`<article>
-    ${item.video ? html`<video controls playsinline preload="metadata" src="${item.video}" aria-label="${item.title ?? "品"}の動画"></video>` : item.photo ? html`<div class="photo"><img src="${item.photo}" alt="${item.tags.join("・")}の写真" loading="lazy" referrerpolicy="no-referrer" width="900" height="600" /></div>` : ""}
+    ${item.video ? html`<video controls playsinline preload="metadata" loading="lazy" ${poster(item.photo)} src="${item.video}" aria-label="${item.title ?? "品"}の動画"></video>` : item.photo ? html`<div class="photo"><img src="${item.photo}" alt="${item.tags.join("・")}の写真" loading="lazy" referrerpolicy="no-referrer" width="900" height="600" /></div>` : ""}
     <div class="info">
       ${own ? status(own) : ""}
       <h2>${item.title ?? item.description ?? item.tags.join("・")}</h2>
@@ -72,12 +76,18 @@ export function reportPanel(report: MatchingReport | null) {
     </div>`;
 }
 
-export function watchPage(id: string, unanswered: number) {
+export function watchPage(id: string, photo: string | null, unanswered: number) {
   return layout(
     "交換相手の動画",
     html`<section class="panel media">
       <h1>交換相手の動画</h1>
-      <video src="${videoPath(id)}" controls playsinline preload="metadata"></video>
+      <video
+        src="${videoPath(id)}"
+        ${poster(photo)}
+        controls
+        playsinline
+        preload="metadata"
+      ></video>
     </section>`,
     { unanswered },
   );
@@ -118,7 +128,7 @@ const message=(text,live="polite")=>{
  el("message").ariaLive=live;
  el("message").textContent=text;
 };
-let stream,clip,timer;
+let stream,clip,still,timer;
 function release(){
  clearInterval(timer);
  stream?.getTracks().forEach(track=>track.stop());
@@ -127,9 +137,42 @@ function release(){
  video.removeAttribute("src");
 }
 window.addEventListener("pagehide",release);
+const stillLongEdge=960;
+const stillTimeoutMs=3000;
+function stillOfPreview(){
+ return new Promise(resolve=>{
+ let nextTry;
+ const finish=image=>{
+ clearTimeout(limit);
+ cancelAnimationFrame(nextTry);
+ video.onerror=video.onloadedmetadata=video.onseeked=null;
+ resolve(image);
+ };
+ const limit=setTimeout(finish,stillTimeoutMs,null);
+ const drawOncePainted=()=>{
+ cancelAnimationFrame(nextTry);
+ const scale=Math.min(1,stillLongEdge/Math.max(video.videoWidth,video.videoHeight));
+ const canvas=document.createElement("canvas");
+ canvas.width=Math.round(video.videoWidth*scale);
+ canvas.height=Math.round(video.videoHeight*scale);
+ const context=canvas.getContext("2d");
+ context.drawImage(video,0,0,canvas.width,canvas.height);
+ const [,,,opacity]=context.getImageData(canvas.width>>1,canvas.height>>1,1,1).data;
+ if(!opacity){
+ nextTry=requestAnimationFrame(drawOncePainted);
+ return;
+ }
+ canvas.toBlob(image=>finish(image?.type==="${stillType}"&&image.size<=${stillLimit}?image:null),"${stillType}",.8);
+ };
+ video.onerror=()=>finish(null);
+ video.onloadedmetadata=()=>{video.currentTime=.1;};
+ video.onseeked=drawOncePainted;
+ });
+}
 function preview(blob){
  release();
  clip=blob;
+ still=stillOfPreview();
  el("heading").textContent="この動画で送りますか？";
  el("hint").hidden=true;
  el("record").hidden=el("native").hidden=true;
@@ -184,7 +227,12 @@ el("send").onclick=async()=>{
  el("send").disabled=el("retry").disabled=true;
  message("送信中…");
  try{
- const response=await fetch(location.pathname,{method:"POST",body:clip});
+ const image=await still;
+ const response=await fetch(location.pathname,{
+ method:"POST",
+ headers:image?{"${stillLengthHeader}":image.size}:{},
+ body:image?new Blob([image,clip],{type:clip.type}):clip,
+ });
  if(!response.ok){
  const body=await response.json().catch(()=>null);
  message(body?.error??(response.status===410?"このリンクは使えません。チャットでもう一度リンクをもらってください。":"送れませんでした。もう一度お試しください。"));

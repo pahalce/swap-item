@@ -27,7 +27,13 @@ export function captureActions(
       const accepted = acceptVideo(await store.findUnexpired(id, now()));
       return accepted.ok
         ? ok({
-            attach: (videoId: string) => store.attachFirstVideo(id, parse(itemId, videoId), now()),
+            attach: (video: { id: string; still: boolean }) =>
+              store.attachFirstVideo({
+                capture: id,
+                videoId: parse(itemId, video.id),
+                still: video.still,
+                now: now(),
+              }),
           })
         : accepted;
     },
@@ -49,7 +55,10 @@ export function captureActions(
     },
     forOwner<T, E>(
       owner: OwnerId,
-      register: (draft: Draft, source: { id: ItemId; gate: CaptureGate }) => Promise<Result<T, E>>,
+      register: (
+        draft: Draft,
+        source: { id: ItemId; still: boolean; gate: CaptureGate },
+      ) => Promise<Result<T, E>>,
     ) {
       return {
         async prepare() {
@@ -100,6 +109,7 @@ export function captureActions(
           }
           return register(approved.value.draft, {
             id: approved.value.videoId,
+            still: approved.value.still,
             gate: { capture: captureId, approval },
           });
         },

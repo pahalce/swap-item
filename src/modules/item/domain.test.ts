@@ -2,7 +2,7 @@ import { parse } from "valibot";
 import { describe, expect, it } from "vite-plus/test";
 import { draftItem, itemId } from "./domain.ts";
 
-const source = { id: parse(itemId, "品"), video: "/items/videos/品" };
+const source = { id: parse(itemId, "品"), video: "/items/videos/品", photo: null };
 const videoAnalysis = { title: " 文庫本 ", description: "表紙に傷", tags: ["本"] };
 
 describe("登録する品の状態", () => {
