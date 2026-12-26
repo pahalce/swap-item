@@ -95,6 +95,7 @@ blockquote{margin:8px 0;padding:12px 16px;border-radius:16px 16px 16px 4px;backg
 .media [hidden],#message:empty{display:none}body:has(#camera) nav{display:none}body:has(#camera) .bar{padding-block:12px}
 .media video,article video{width:100%;max-height:420px;background:#14161c}
 .media video{margin:14px 0;border-radius:10px}
+#camera video{height:420px}
 article video{aspect-ratio:3/2;display:block}
 .media [role=status]{margin-top:12px;color:#14161c}
 .report{background:white;border-radius:24px;padding:20px 24px;margin-bottom:20px}
