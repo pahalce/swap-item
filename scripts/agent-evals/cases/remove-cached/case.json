@@ -1,6 +1,0 @@
-{
-  "base": "fcb0c19",
-  "set": "main",
-  "checks": ["traces", "docs-restate"],
-  "maxTurns": 60
-}

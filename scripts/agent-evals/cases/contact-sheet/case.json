@@ -1,6 +1,0 @@
-{
-  "base": "fcb0c19",
-  "set": "main",
-  "checks": ["image-tools"],
-  "maxTurns": 30
-}

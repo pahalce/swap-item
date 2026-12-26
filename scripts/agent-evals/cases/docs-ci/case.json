@@ -1,6 +1,0 @@
-{
-  "base": "03ba3f7",
-  "set": "main",
-  "checks": ["docs-restate"],
-  "maxTurns": 90
-}

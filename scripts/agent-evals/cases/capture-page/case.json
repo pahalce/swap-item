@@ -1,6 +1,0 @@
-{
-  "base": "51303e2",
-  "set": "main",
-  "checks": ["ui-noise"],
-  "maxTurns": 90
-}

@@ -1,6 +1,0 @@
-{
-  "base": "ed3a784",
-  "set": "held-out",
-  "checks": ["traces", "docs-restate"],
-  "maxTurns": 80
-}

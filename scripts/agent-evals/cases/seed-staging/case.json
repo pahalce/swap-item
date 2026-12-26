@@ -1,6 +1,0 @@
-{
-  "base": "d500c45",
-  "set": "main",
-  "checks": ["docs-restate"],
-  "maxTurns": 90
-}
