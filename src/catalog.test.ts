@@ -132,6 +132,18 @@ function upload(url: string, bytes = videoBytes, mime = "video/mp4") {
   return postVideo({ DB: d1.db, PHOTOS: d1.photos }, url, bytes, mime);
 }
 
+describe("撮影ページ", () => {
+  it("撮影リンクを開いた時、そのページだけがカメラとマイクを使えること", async () => {
+    const { captureUrl } = await prepareVideo((await member()).token);
+
+    const response = await app.request(captureUrl, {}, env());
+
+    expect(response.headers.get("Permissions-Policy")).toBe(
+      "camera=(self), geolocation=(), microphone=(self)",
+    );
+  });
+});
+
 describe("動画の投稿と閲覧", () => {
   const png = Uint8Array.fromBase64(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",

@@ -43,7 +43,7 @@ h2{font-size:18px;line-height:1.45;margin:0 0 10px;white-space:pre-line}
 .condition small:not(:first-child){margin-top:12px}
 .condition small{display:block;color:#5b616e;margin-bottom:4px}
 .panel{padding:32px;max-width:520px;margin:64px auto}
-.panel input{display:block;width:100%;border:1px solid #b9bec9;padding:12px;border-radius:8px;margin:10px 0 20px}
+.panel input{display:block;width:100%;border:1px solid #858c9b;padding:12px;border-radius:8px;margin:10px 0 20px}
 .panel form{margin-top:24px}
 .panel details form{margin-top:8px}
 .google{display:flex;align-items:center;justify-content:center;gap:12px;min-height:48px;margin:24px 0 8px;border:1px solid #b9bec9;border-radius:12px;background:white;font-weight:600;text-decoration:none}
@@ -79,8 +79,8 @@ nav a{white-space:nowrap}
 .step summary{display:list-item;min-height:44px;padding:10px 0;cursor:pointer}.step details{border-top:1px solid #d9dce3}
 .step details + .note{border-top:1px solid #d9dce3;padding-top:14px}
 .link{display:inline-block;margin-top:12px;padding:13px 24px;text-decoration:none;font-size:15px}
-.copy{display:flex;gap:8px;margin:14px 0 18px}.copy input{flex:1;border:1px solid #b9bec9;border-radius:12px;padding:11px 14px}.copy button{flex:none;min-width:104px}
-.copy.message{flex-direction:column;margin:10px 0 14px}.copy textarea{width:100%;resize:none;field-sizing:content;border:1px solid #b9bec9;border-radius:12px;padding:12px 14px;font:inherit;line-height:1.7;color:inherit;background:white}.copy.message button{align-self:flex-start}
+.copy{display:flex;gap:8px;margin:14px 0 4px}.copied{min-height:1lh;margin:0 0 4px}.copy input{flex:1;border:1px solid #858c9b;border-radius:12px;padding:11px 14px}.copy button{flex:none;min-width:104px}
+.copy.message{flex-direction:column;margin:10px 0 4px}.copy textarea{width:100%;resize:none;field-sizing:content;border:1px solid #858c9b;border-radius:12px;padding:12px 14px;font:inherit;line-height:1.7;color:inherit;background:white}.copy.message button{align-self:flex-start}
 blockquote{margin:8px 0;padding:12px 16px;border-radius:16px 16px 16px 4px;background:#eceef2;font-size:14px;text-wrap:pretty;word-break:auto-phrase}
 .faq{display:grid;gap:16px;margin:0}.faq dt{font-size:14px}.faq dd{margin-top:2px;font:inherit;font-size:14px;color:#5b616e}
 .me svg{display:none;width:24px;height:24px}
@@ -112,6 +112,8 @@ dl div{flex:1;min-width:108px}dt{font-size:13px}dd{margin:0;font-size:26px;font-
 `;
 
 const fonts = import.meta.env.DEV ? "/web/fonts.css?direct" : "/app/fonts.css";
+export const brand = html`<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="${fonts}" />`;
 
 type Viewer = { unanswered: number };
 
@@ -132,7 +134,7 @@ export function layout(
         <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
         <meta name="theme-color" content="#eceef2" />
         <title>${title} | swap-item</title>
-        <link rel="stylesheet" href="${fonts}" />
+        ${brand}
         <style>${raw(styles)}</style>
         ${head}
       </head>

@@ -99,5 +99,6 @@ auth.post("/logout", async (c) => {
     return c.body(null, 403);
   }
   await endSession(c);
+  c.header("Clear-Site-Data", '"cache"');
   return c.redirect("/login", 303);
 });

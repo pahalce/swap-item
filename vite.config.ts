@@ -6,7 +6,10 @@ const neverAsDataUrl = 0;
 const fixedNamesWrittenIntoWorkerPages = {
   entryFileNames: "app/[name].js",
   chunkFileNames: "app/[name]-[hash].js",
-  assetFileNames: "app/[name][extname]",
+  assetFileNames: ({ names }: { names: ReadonlyArray<string> }) =>
+    names.some((name) => name.endsWith(".css"))
+      ? "app/[name][extname]"
+      : "app/[name]-[hash][extname]",
 };
 const testsRunInNode = Boolean(process.env.VITEST);
 
