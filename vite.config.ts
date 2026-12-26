@@ -162,6 +162,7 @@ export default defineConfig({
     tasks: {
       "test:cached": "vp test",
       "knip:cached": "knip",
+      "test:stories:cached": "vp test run --config vitest.browser.config.ts",
     },
   },
   plugins: lazyPlugins(() => (testsRunInNode ? [] : [cloudflarePlugin()])) ?? [],
