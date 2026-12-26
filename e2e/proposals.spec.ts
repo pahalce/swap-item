@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, me, test } from "./world.ts";
+import type { World } from "./world.ts";
 
 const slideOf = (page: Page) => page.getByRole("button", { name: /交換する$/u });
 
@@ -123,4 +124,70 @@ test("交換をやめた時、終了したマッチとして後からも見ら�
   await page.getByRole("main").getByRole("link", { name: "マッチ" }).click();
   await page.getByText("終了したマッチ（1件）").click();
   await expect(page.getByRole("link", { name: /ケトル/u })).toBeVisible();
+});
+
+async function openMatch(
+  page: Page,
+  world: World,
+  { photo = null, approved = [] }: { photo?: string | null; approved?: Array<string> } = {},
+) {
+  await world.login();
+  const book = await world.item({ title: "文庫本" });
+  const kettle = await world.item({ title: "ケトル", owner: "b", photo });
+  const id = await world.proposal(
+    [
+      { owner: me, give: book, receive: kettle },
+      { owner: "b", give: kettle, receive: book },
+    ],
+    approved,
+  );
+  await page.goto(`${world.origin}/items/proposals/${id}`);
+  return id;
+}
+
+test("返事は届いたのに応答が途切れた時、届いた後の画面に進むこと", async ({ page, world }) => {
+  await openMatch(page, world);
+  await page.route("**/answer", async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+
+  await carry(page, 1);
+
+  await expect(page.getByRole("heading", { name: "相手の返事待ちです" })).toBeVisible();
+});
+
+test("返事が届かない間に相手が先に決めた時、返事がまだ届いていないと分かること", async ({
+  page,
+  world,
+}) => {
+  const id = await openMatch(page, world);
+  await page.route("**/answer", async (route) => {
+    await world.approve(id, "b");
+    await route.abort();
+  });
+
+  await carry(page, 1);
+
+  await expect(
+    page
+      .getByText("相手が先に「交換する」と決めました。あなたの返事はまだ届いていません。")
+      .first(),
+  ).toBeVisible();
+});
+
+test("返事を待つ画面に戻ってきた時、終わったマッチの結果に変わること", async ({ page, world }) => {
+  const id = await openMatch(page, world, { approved: [me] });
+  await expect(page.getByRole("heading", { name: "相手の返事待ちです" })).toBeVisible();
+  await world.cancel(id);
+
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+
+  await expect(page.getByRole("heading", { name: "相手の返事待ちです" })).toBeHidden();
+});
+
+test("品の写真が読めない時、壊れた画像の代わりに頭文字が出ること", async ({ page, world }) => {
+  await openMatch(page, world, { photo: "/seed/missing.jpg" });
+
+  await expect(page.getByText("ケ", { exact: true }).first()).toBeVisible();
 });

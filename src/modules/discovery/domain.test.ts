@@ -2,7 +2,7 @@ import { array, object, parse } from "valibot";
 import { describe, expect, it } from "vite-plus/test";
 import { itemId, listing, tags } from "../item/domain.ts";
 import { ownerId } from "../shared/domain.ts";
-import { card, dealDeck, describeCards } from "./domain.ts";
+import { card, dealDeck, describeCards, searchTerms } from "./domain.ts";
 
 const mine = {
   ...parse(object({ id: itemId, owner: ownerId, tags }), { id: "本", owner: "本人", tags: ["本"] }),
@@ -59,5 +59,23 @@ describe("カードに添える情報", () => {
       { wantsYours: true, wanted: false },
       { wantsYours: false, wanted: true },
     ]);
+  });
+});
+
+describe("自然文の検索語", () => {
+  it.each([
+    "カメラを探して",
+    "カメラを探しています",
+    "カメラを探してる",
+    "カメラを探してください",
+    "カメラを探したい",
+    "カメラを探す",
+    "カメラがほしい",
+    "カメラが欲しいです",
+    "カメラが欲しくて",
+  ])("「%s」と頼まれた時、カメラだけで探すこと", (query) => {
+    const { terms } = searchTerms({ query });
+
+    expect(terms).toEqual(["カメラ"]);
   });
 });

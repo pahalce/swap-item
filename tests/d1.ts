@@ -5,9 +5,7 @@ import { afterAll, beforeAll, beforeEach } from "vite-plus/test";
 
 import { connectD1, D1_WORKER } from "./d1-client.ts";
 
-const migrations = readMigrationFiles({ migrationsFolder: "./migrations" }).flatMap(
-  ({ sql }) => sql,
-);
+const migrations = readMigrationFiles({ migrationsFolder: "./migrations" }).map(({ sql }) => sql);
 
 export function setupTestD1() {
   let miniflare: Miniflare | undefined;
@@ -48,10 +46,24 @@ export function setupTestD1() {
     get db() {
       return database;
     },
+    async rewindTo(applied: number) {
+      await resetDatabase(database, applied);
+      return {
+        async migrate() {
+          await applyMigrations(database, migrations.slice(applied));
+        },
+      };
+    },
   };
 }
 
-async function resetDatabase(database: D1Database): Promise<void> {
+async function applyMigrations(database: D1Database, pending: Array<Array<string>>) {
+  for (const statements of pending) {
+    await database.batch(statements.map((sql) => database.prepare(sql)));
+  }
+}
+
+async function resetDatabase(database: D1Database, applied = migrations.length): Promise<void> {
   const { results } = await database
     .prepare(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'",
@@ -60,6 +72,9 @@ async function resetDatabase(database: D1Database): Promise<void> {
   await database.batch([
     database.prepare("PRAGMA defer_foreign_keys = ON"),
     ...results.map(({ name }) => database.prepare(`DROP TABLE "${name.replaceAll('"', '""')}"`)),
-    ...migrations.map((sql) => database.prepare(sql)),
+    ...migrations
+      .slice(0, applied)
+      .flat()
+      .map((sql) => database.prepare(sql)),
   ]);
 }

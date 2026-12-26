@@ -66,7 +66,7 @@ export async function uploadVideo(
   }
   const id = crypto.randomUUID();
   const key = videoKey(id);
-  const video = req.body.pipeThrough(new FixedLengthStream(size));
+  const video = still ? req.body.pipeThrough(new FixedLengthStream(size)) : req.body;
   const stored = await bucket.put(key, video, { httpMetadata: { contentType: mime } });
   let saved = false;
   try {

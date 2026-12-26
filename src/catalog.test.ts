@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
 import { origin } from "../tests/google.ts";
 import { setupMembers } from "../tests/members.ts";
+import { storeItem } from "../tests/stored-item.ts";
+import type { StoredState } from "../tests/stored-item.ts";
 import { services } from "./composition.ts";
 import app from "./index.ts";
 
@@ -12,25 +14,13 @@ const { env, member } = setupMembers(d1);
 function request(path: string, cookie = "") {
   return app.request(new URL(path, origin).href, { headers: { cookie } }, env());
 }
-async function add(
+function add(
   owner: string,
   description: string,
-  state = "public",
+  state: StoredState = "listed",
   photo: string | null = "https://example.org/item.jpg",
 ) {
-  await d1.db
-    .prepare(`INSERT INTO items(id,owner,description,photo,tags,criteria,search_text,exchanged)
- VALUES (?,?,?,?,'["雑貨"]',?,?,?)`)
-    .bind(
-      crypto.randomUUID(),
-      owner,
-      description,
-      photo,
-      state === "draft" ? null : '[["希望の品"]]',
-      state === "private" || state === "draft" ? null : description + " 雑貨",
-      state === "done" ? 1 : 0,
-    )
-    .run();
+  return storeItem(d1.db, { owner, description, state, photo, tags: ["雑貨"], wants: "希望の品" });
 }
 
 describe("商品の閲覧", () => {
@@ -39,7 +29,7 @@ describe("商品の閲覧", () => {
     await add(owner, "自分の品");
     await add("other", "相手の品<script>");
     await add("other", "秘密の品", "private", "https://example.org/private.jpg");
-    await add("other", "交換した品", "done");
+    await add("other", "交換した品", "exchanged");
     await add("other", "準備中の品", "draft");
 
     const page = await (await request("/items", cookie)).text();
@@ -53,7 +43,7 @@ describe("商品の閲覧", () => {
   it("自分の品を開いた時、本人の全状態の商品と交換条件だけが表示されること", async () => {
     const { owner, cookie } = await member();
     await add(owner, "秘密の品", "private", "https://example.org/private.jpg");
-    await add(owner, "交換した品", "done");
+    await add(owner, "交換した品", "exchanged");
     await add(owner, "準備中の品", "draft");
     await add("other", "相手の品");
 
@@ -75,7 +65,7 @@ describe("商品の閲覧", () => {
   });
   it("画像のない既存商品を開いた時、説明と画像未登録の表示が残ること", async () => {
     const { owner, cookie } = await member();
-    await add(owner, "古い商品", "public", null);
+    await add(owner, "古い商品", "listed", null);
 
     const page = await (await request("/items", cookie)).text();
 
@@ -135,7 +125,7 @@ function upload(
   mime = "video/mp4",
   still: Uint8Array | null = null,
 ) {
-  return postVideo({ DB: d1.db, PHOTOS: d1.photos }, url, bytes, mime, still);
+  return postVideo({ DB: d1.db, PHOTOS: d1.photos }, url, bytes, mime, undefined, still);
 }
 
 describe("撮影ページ", () => {

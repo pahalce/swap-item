@@ -3,10 +3,9 @@ import type { setupTestD1 } from "./d1.ts";
 import { object, parse, string } from "valibot";
 import app from "../src/index.ts";
 import { origin } from "./google.ts";
+import { videoBytes } from "./video-bytes.ts";
 
-export const videoBytes = new TextEncoder().encode(
-  "\u0000\u0000\u0000\u0018ftypisom00000000moovtrakmdiahdlr00000000vide",
-);
+export { videoBytes };
 
 export const stillBytes = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 0x01, 0x02);
 
@@ -15,16 +14,18 @@ export function postVideo(
   url: string,
   bytes = videoBytes,
   mime = "video/mp4",
+  declaredLength?: string | null,
   still: Uint8Array | null = null,
 ) {
   const body = new Uint8Array([...(still ?? []), ...bytes]);
+  const contentLength = declaredLength === undefined ? String(body.length) : declaredLength;
   return app.request(
     url,
     {
       method: "POST",
       headers: {
         "content-type": mime,
-        "content-length": String(body.length),
+        ...(contentLength !== null && { "content-length": contentLength }),
         ...(still && { "x-still-length": String(still.length) }),
       },
       body,
@@ -70,7 +71,7 @@ export async function finishVideo(
     object({ captureId: string(), captureUrl: string() }),
     await (await api(env, token, "prepare_item", {})).json(),
   );
-  await postVideo(env, captureUrl, videoBytes, "video/mp4", still);
+  await postVideo(env, captureUrl, videoBytes, "video/mp4", undefined, still);
   const { videoUrl } = parse(
     object({ videoUrl: string() }),
     await (await api(env, token, "get_capture_video", { captureId })).json(),
