@@ -2,120 +2,11 @@ import { announce } from "@ui-sdk/core";
 import { createToaster } from "@ui-sdk/react/toast";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { nameOf, RequestError } from "./client.ts";
-import type { Card, Client, DealtCard, Deck, LikedCard, PageData } from "./client.ts";
+import type { Card, Client, DealtCard, LikedCard, PageData } from "./client.ts";
 import type { Decision } from "./motion.ts";
+import { fresh, reduce, stands } from "./session-state.ts";
 
-type Entry = { key: string; card: DealtCard; decision: Decision | null; choice: number };
 export type Match = { card: DealtCard; proposalId: string };
-type State = {
-  offerId: string | null;
-  entries: ReadonlyArray<Entry>;
-  index: number;
-  hasMore: boolean;
-  hasPassed: boolean;
-  likes: ReadonlyArray<LikedCard>;
-};
-type Action =
-  | { type: "dealt"; offerId: string; deck: Deck }
-  | { type: "refilled"; offerId: string; deck: Deck }
-  | { type: "decided"; key: string; decision: Decision; choice: number }
-  | { type: "undone"; key: string }
-  | { type: "returned"; card: DealtCard }
-  | { type: "unliked"; id: string }
-  | { type: "reliked"; card: LikedCard }
-  | { type: "matched"; id: string; proposalId: string };
-
-const visibleCards = 3;
-
-const fresh = (cards: ReadonlyArray<DealtCard>): Array<Entry> =>
-  cards.map((card) => ({ key: card.id, card, decision: null, choice: 0 }));
-
-function reduce(state: State, action: Action): State {
-  switch (action.type) {
-    case "dealt":
-      return {
-        offerId: action.offerId,
-        entries: fresh(action.deck.cards),
-        index: 0,
-        hasMore: action.deck.hasMore,
-        hasPassed: action.deck.hasPassed,
-        likes: action.deck.likes,
-      };
-    case "refilled": {
-      if (action.offerId !== state.offerId) {
-        return state;
-      }
-      const known = new Set(state.entries.map(({ card }) => card.id));
-      const added = action.deck.cards.filter(({ id }) => !known.has(id));
-      return {
-        ...state,
-        entries: [...state.entries, ...fresh(added)],
-        hasMore: action.deck.hasMore,
-        hasPassed: action.deck.hasPassed,
-      };
-    }
-    case "decided": {
-      const entry = state.entries[state.index];
-      if (entry?.key !== action.key) {
-        return state;
-      }
-      const others = state.likes.filter(({ id }) => id !== entry.card.id);
-      return {
-        ...state,
-        entries: state.entries.with(state.index, {
-          ...entry,
-          decision: action.decision,
-          choice: action.choice,
-        }),
-        index: state.index + 1,
-        likes:
-          action.decision === "like"
-            ? [{ ...entry.card, proposalId: null, ended: false }, ...others]
-            : others,
-      };
-    }
-    case "undone": {
-      const entry = state.entries[state.index - 1];
-      if (entry?.key !== action.key) {
-        return state;
-      }
-      return {
-        ...state,
-        entries: state.entries
-          .with(state.index - 1, { ...entry, decision: null, choice: 0 })
-          .filter(({ card }, at) => at < state.index || card.id !== entry.card.id),
-        index: state.index - 1,
-        likes: state.likes.filter(({ id }) => id !== entry.card.id),
-      };
-    }
-    case "returned": {
-      const at = Math.min(state.entries.length, state.index + visibleCards);
-      return {
-        ...state,
-        entries: state.entries.toSpliced(at, 0, {
-          key: `${action.card.id}:${state.entries.length}`,
-          card: action.card,
-          decision: null,
-          choice: 0,
-        }),
-        likes: state.likes.filter(({ id }) => id !== action.card.id),
-      };
-    }
-    case "unliked":
-      return { ...state, likes: state.likes.filter(({ id }) => id !== action.id) };
-    case "matched":
-      return {
-        ...state,
-        likes: state.likes.map((card) =>
-          card.id === action.id ? { ...card, proposalId: action.proposalId } : card,
-        ),
-      };
-    case "reliked":
-      return state.likes.some(({ id }) => id === action.card.id)
-        ? state
-        : { ...state, likes: [action.card, ...state.likes] };
-  }
-}
 
 const refillBelow = 6;
 const throwVisibleMs = 320;
@@ -191,8 +82,6 @@ export function useSwipeSession(data: PageData, client: Client) {
   }, []);
 
   const choices = useRef(0);
-  const stands = (key: string, choice: number) =>
-    latest.current.entries.some((entry) => entry.key === key && entry.choice === choice);
 
   const decide = useCallback(
     (key: string, decision: Decision) => {
@@ -217,7 +106,7 @@ export function useSwipeSession(data: PageData, client: Client) {
         async (match) => {
           await flown;
           const listed = latest.current.likes.some(({ id }) => id === card.id);
-          if (match && listed && stands(key, choice)) {
+          if (match && listed && stands(latest.current, key, choice)) {
             dispatch({ type: "matched", id: card.id, proposalId: match.proposalId });
             setMatches((all) => [...all, { card, proposalId: match.proposalId }]);
             if (!card.wanted) {
@@ -226,13 +115,13 @@ export function useSwipeSession(data: PageData, client: Client) {
           }
         },
         (error: unknown) => {
-          if (!stands(key, choice)) {
+          if (!stands(latest.current, key, choice)) {
             return;
           }
           if (explain(error, card) === "unavailable") {
             dispatch({ type: "unliked", id: card.id });
           } else {
-            dispatch({ type: "returned", card });
+            dispatch({ type: "returned", card, choice });
           }
         },
       );

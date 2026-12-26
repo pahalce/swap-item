@@ -151,3 +151,52 @@ export const 出し直したカードを戻す: Story = {
     await canvas.findByRole("heading", { name: "全部見ました" });
   },
 };
+
+function answeredByHand() {
+  const answers: Array<{ arrive: () => void; fail: () => void }> = [];
+  return {
+    answers,
+    decide: () =>
+      new Promise<null>((resolve, reject) => {
+        answers.push({
+          arrive: () => resolve(null),
+          fail: () => reject(new RequestError("offline")),
+        });
+      }),
+  };
+}
+const slow = answeredByHand();
+export const 二度送れなかったカード: Story = {
+  name: "2枚とも送れず、1枚だけ選び直した後に残りがまた送れなかった時、そのカードをまたスワイプできること",
+  args: {
+    data: { ...meta.args.data, deck: { ...deck, cards: deck.cards.slice(0, 2) } },
+    client: fakeClient({ decide: fn(slow.decide) }),
+  },
+  beforeEach: () => {
+    slow.answers.length = 0;
+  },
+  play: async ({ canvas }) => {
+    const want = async () => {
+      const sent = slow.answers.length;
+      await userEvent.click(canvas.getByRole("button", { name: "ほしい" }));
+      await waitFor(() => expect(slow.answers).toHaveLength(sent + 1));
+    };
+    await want();
+    await want();
+    slow.answers[1]?.fail();
+    await expectTop("双眼鏡");
+    slow.answers[0]?.fail();
+    await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
+    await want();
+    slow.answers[2]?.arrive();
+    await expectTop("フィルムカメラ");
+    await want();
+    await canvas.findByRole("heading", { name: "全部見ました" });
+
+    slow.answers[3]?.fail();
+
+    await expectTop("フィルムカメラ");
+    await throwCard(-160);
+    await canvas.findByRole("heading", { name: "全部見ました" });
+  },
+};
