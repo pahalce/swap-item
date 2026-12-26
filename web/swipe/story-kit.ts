@@ -1,3 +1,4 @@
+import "../fonts.css";
 import { expect, fn, waitFor, within } from "storybook/test";
 import type { Client, DealtCard } from "./client.ts";
 

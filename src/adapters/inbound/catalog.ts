@@ -37,7 +37,7 @@ function card(item: Item | OwnItem) {
 export function reportPanel(report: MatchingReport | null) {
   if (!report) {
     return html`<h2>交換の状況</h2>
-      <p>品を登録すると、交換の状況が表示されます。</p>`;
+      <div aria-live="polite"><p>品を登録すると、交換の状況が表示されます。</p></div>`;
   }
   const time = new Date(report.checkedAt).toLocaleString("ja-JP", {
     timeZone: "Asia/Tokyo",
@@ -55,19 +55,21 @@ export function reportPanel(report: MatchingReport | null) {
       <h2>交換の状況</h2>
       <small>${time}（日本時間）時点</small>
     </div>
-    <dl>
-      ${stats.map(
-        ([label, value]) =>
-          html`<div>
-            <dt>${label}</dt>
-            <dd>${value}<small> 件</small></dd>
-          </div>`,
-      )}
-    </dl>
-    <p>
-      ${report.unanswered ? html`あなたの返事を待っているマッチがあります。<a href="/items/proposals">マッチを見る</a>` : report.waiting ? "あなたは「交換する」と決めました。相手も決めると成立します。" : report.searching ? "返事を待っているマッチはありません。お互いに「ほしい」と思うとマッチします。" : "いま相手を探している品はありません。"}
-    </p>
-    ${report.drafts ? html`<p>交換条件がまだの品は、相手を探せません。AIに「希望メモをもとに交換条件を相談したい」と伝えてください。</p>` : ""}`;
+    <div aria-live="polite">
+      <dl>
+        ${stats.map(
+          ([label, value]) =>
+            html`<div>
+              <dt>${label}</dt>
+              <dd>${value}<small> 件</small></dd>
+            </div>`,
+        )}
+      </dl>
+      <p>
+        ${report.unanswered ? html`あなたの返事を待っているマッチがあります。<a href="/items/proposals">マッチを見る</a>` : report.waiting ? "あなたは「交換する」と決めました。相手も決めると成立します。" : report.searching ? "返事を待っているマッチはありません。お互いに「ほしい」と思うとマッチします。" : "いま相手を探している品はありません。"}
+      </p>
+      ${report.drafts ? html`<p>交換条件がまだの品は、相手を探せません。AIに「希望メモをもとに交換条件を相談したい」と伝えてください。</p>` : ""}
+    </div>`;
 }
 
 export function watchPage(id: string, unanswered: number) {
@@ -112,7 +114,10 @@ export function capturePage(nonce: string) {
 const cameraScript = `
 const el=id=>document.getElementById(id);
 const video=document.querySelector("video");
-const message=text=>el("message").textContent=text;
+const message=(text,live="polite")=>{
+ el("message").ariaLive=live;
+ el("message").textContent=text;
+};
 let stream,clip,timer;
 function release(){
  clearInterval(timer);
@@ -160,7 +165,7 @@ async function openCamera(){
  let seconds=0;
  message("0 / 30 秒");
  timer=setInterval(()=>{
- message((++seconds)+" / 30 秒");
+ message((++seconds)+" / 30 秒","off");
  if(seconds>=30 && recorder.state==="recording")recorder.stop();
  },1000);
  };
@@ -210,7 +215,7 @@ export function inventoryPage(
           <p>登録した品 ${items.length}件 · 交換は、2人とも「交換する」と決めると成立します。</p>
         </div>
       </div>
-      ${items.length ? html`<section class="report" aria-live="polite">${reportPanel(report)}</section>` : ""}
+      ${items.length ? html`<section class="report">${reportPanel(report)}</section>` : ""}
       <div class="terms">
         新しい品はチャットから登録
         <p>
@@ -278,19 +283,27 @@ export function catalogPage(
 const inventoryScript = `
 const panel = document.querySelector(".report");
 if (panel) {
-  const timer = setInterval(async () => {
+  const refresh = async () => {
+    if (document.visibilityState !== "visible") return;
     try {
       const response = await fetch("/items/report");
       if (response.status === 401) {
         clearInterval(timer);
-        panel.textContent = "ログインの有効期限が切れました。再読み込みしてログインしてください。";
+        document.removeEventListener("visibilitychange", refresh);
+        panel.querySelector("[aria-live]").textContent = "ログインの有効期限が切れました。再読み込みしてログインしてください。";
       } else if (response.ok) {
-        const content = await response.text();
-        if (panel.innerHTML !== content) panel.innerHTML = content;
+        const latest = new DOMParser().parseFromString(await response.text(), "text/html");
+        for (const part of [".report-head small", "[aria-live]"]) {
+          const shown = panel.querySelector(part);
+          const next = latest.querySelector(part);
+          if (shown && next && shown.innerHTML !== next.innerHTML) shown.replaceChildren(...next.childNodes);
+        }
       }
     } catch {
       return;
     }
-  }, 60000);
+  };
+  const timer = setInterval(refresh, 60000);
+  document.addEventListener("visibilitychange", refresh);
 }
 `;

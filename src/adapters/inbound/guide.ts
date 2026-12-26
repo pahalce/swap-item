@@ -29,8 +29,16 @@ function connection(origin: string) {
         readonly
         spellcheck="false"
       />
-      <button type="button" class="primary" data-copy="mcp-url">コピー</button>
+      <button
+        type="button"
+        class="primary"
+        data-copy="mcp-url"
+        aria-label="MCPサーバーのURLをコピー"
+      >
+        コピー
+      </button>
     </div>
+    <p class="note copied" id="mcp-url-copied" role="status"></p>
     <details name="ai">
       <summary>ChatGPTの手順</summary>
       <ol>
@@ -64,8 +72,16 @@ function connection(origin: string) {
               spellcheck="false"
             >
 ${museRequest(origin)}</textarea>
-            <button type="button" class="primary" data-copy="muse-request">コピー</button>
+            <button
+              type="button"
+              class="primary"
+              data-copy="muse-request"
+              aria-label="Museに送る文面をコピー"
+            >
+              コピー
+            </button>
           </div>
+          <p class="note copied" id="muse-request-copied" role="status"></p>
         </li>
         <li>swap-itemの画面が開いたら、Googleでログインして「許可してつなぐ」を押します。</li>
         <li>
@@ -176,11 +192,14 @@ const copyScript = `
 for (const button of document.querySelectorAll("[data-copy]")) {
   button.addEventListener("click", async () => {
     const field = document.getElementById(button.dataset.copy);
+    const status = document.getElementById(field.id + "-copied");
+    status.textContent = "";
     try {
       await navigator.clipboard.writeText(field.value);
-      button.textContent = "コピー済み";
+      status.textContent = "コピーしました。";
     } catch {
       field.select();
+      status.textContent = "コピーできませんでした。選択された文字を、端末の操作でコピーしてください。";
     }
   });
 }

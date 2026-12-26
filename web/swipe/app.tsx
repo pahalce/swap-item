@@ -187,6 +187,7 @@ export function App({
       </header>
       {offer ? (
         <main>
+          {top ? <h1 data-hidden>スワイプで探す</h1> : null}
           <SwipeDeck
             key={session.offerId}
             entries={session.entries}
