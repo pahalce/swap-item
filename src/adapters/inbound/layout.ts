@@ -22,11 +22,11 @@ export function layout(
         <title>${titled(title)}</title>
         <link rel="${favicon.rel}" href="${favicon.href}" type="${favicon.type}" />
         <link rel="stylesheet" href="${pageStyles}" />
-        <link rel="stylesheet" href="${fonts}" />
       </head>
       <body class="${safeArea}">
         ${raw(staticHeader(section, viewer))}
         <main class="${mainStyle}">${body}</main>
+        <link rel="stylesheet" href="${fonts}" />
       </body>
     </html>`;
 }
