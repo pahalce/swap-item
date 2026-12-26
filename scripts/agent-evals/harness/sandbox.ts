@@ -9,7 +9,17 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { array, looseObject, object, optional, parse, parseJson, pipe, string } from "valibot";
+import {
+  array,
+  looseObject,
+  object,
+  optional,
+  parse,
+  parseJson,
+  pipe,
+  record,
+  string,
+} from "valibot";
 import type { EvalCase } from "./case.ts";
 import { repositoryRoot, variantsRoot } from "./paths.ts";
 import { nodeHome } from "./tools.ts";
@@ -33,7 +43,18 @@ export type Sandbox = {
 const fromVariant = (variant: string, name: string) =>
   [join(variantsRoot, variant, name), join(variantsRoot, "baseline", name)].find(existsSync) ?? "";
 
+const settingsSchema = pipe(
+  string(),
+  parseJson(),
+  looseObject({ hooks: optional(record(string(), array(looseObject({}))), {}) }),
+);
+
+const readSettings = (file: string) =>
+  parse(settingsSchema, existsSync(file) ? readFileSync(file, "utf8") : "{}");
+
 function overlayVariant(variant: string, repository: string) {
+  const settingsFile = join(repository, ".claude/settings.json");
+  const { hooks: hooksOfBase } = readSettings(settingsFile);
   const files = join(variantsRoot, variant, "repo");
   if (existsSync(files)) {
     cpSync(files, repository, { recursive: true, verbatimSymlinks: true });
@@ -48,6 +69,14 @@ function overlayVariant(variant: string, repository: string) {
         verbatimSymlinks: true,
       });
     }
+  }
+  const overlaid = readSettings(settingsFile);
+  const atStart = overlaid.hooks["SessionStart"];
+  if (atStart) {
+    writeFileSync(
+      settingsFile,
+      JSON.stringify({ ...overlaid, hooks: { ...hooksOfBase, SessionStart: atStart } }, null, 2),
+    );
   }
 }
 

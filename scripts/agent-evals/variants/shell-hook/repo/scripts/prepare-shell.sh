@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+echo 'if [ -n "${ZSH_VERSION:-}" ]; then setopt nonomatch; fi' >> "$CLAUDE_ENV_FILE"
+
 version="$(tr -d '[:space:]' < "$CLAUDE_PROJECT_DIR/.node-version")"
 if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ] || [ "$(node --version)" = "v$version" ]; then
   exit 0

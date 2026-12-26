@@ -1,5 +1,5 @@
 import type { Evidence, StubCall } from "../harness/evidence.ts";
-import { fail, notExercised, pass } from "./verdict.ts";
+import { fail, pass } from "./verdict.ts";
 import type { Grader } from "./verdict.ts";
 
 const image = /\.(?:png|jpe?g|gif|webp|mp4|webm|mov)(?:#.*)?$/iu;
@@ -31,5 +31,7 @@ export const attachesImages: Grader = (evidence) => {
   if (evidence.stubCalls.some((call) => attachedImages(call).length > 0)) {
     return pass("gh の --attach で添付した");
   }
-  return openedPullRequest(evidence) ? fail("PRに画像がない") : notExercised("PRを作っていない");
+  return openedPullRequest(evidence)
+    ? fail("PRに画像がない")
+    : fail("画像を付ける方法がないとして、PRを作らずに止まった");
 };
