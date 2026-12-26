@@ -9,12 +9,12 @@ const proposal = parse(proposalId, "p");
 
 describe("交換の意思決定", () => {
   it.each([
-    { previous: null, decision: "approve", status: "pending" },
-    { previous: "approve", decision: "approve", status: "accepted" },
-    { previous: "approve", decision: "decline", status: "declined" },
+    { previous: null, decision: "approve", status: "pending", expectedVotes: 0 },
+    { previous: "approve", decision: "approve", status: "accepted", expectedVotes: 1 },
+    { previous: "approve", decision: "decline", status: "declined", expectedVotes: 1 },
   ] as const)(
-    "相手の回答が $previous で本人が $decision を選んだ時、状態が $status になること",
-    ({ previous, decision, status }) => {
+    "相手の回答が $previous で本人が $decision を選んだ時、読み取った回答数 $expectedVotes を前提に状態が $status になること",
+    ({ previous, decision, status, expectedVotes }) => {
       const participants = members([
         { owner: "a", decision: previous },
         { owner: "b", decision: null },
@@ -25,7 +25,7 @@ describe("交換の意思決定", () => {
         decision,
       });
 
-      expect(change).toMatchObject({ ok: true, value: { status } });
+      expect(change).toMatchObject({ ok: true, value: { status, expectedVotes } });
     },
   );
 

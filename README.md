@@ -18,6 +18,7 @@ AIからは、全員共通の `<ホスト>/mcp` をMCPサーバーとして登�
 - [設計判断とその理由](docs/architecture.md)
 - [worktreeを使った並列開発](docs/worktree-development.md)
 - [データベーステスト](docs/database-testing.md)
+- [mutation test](docs/mutation-testing.md)
 - [スワイプとマッチの画面の設計](docs/swipe.md)
 - [デプロイ](docs/deployment.md)
 - [レビューチェックリスト](docs/review/README.md)
