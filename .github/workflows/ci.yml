@@ -112,7 +112,7 @@ jobs:
         if: ${{ steps.stories.outputs.affected != 'false' }}
         run: vp test run --config vitest.browser.config.ts ${{ matrix.args }}
 
-  e2e:
+  e2e-chromium-shards:
     name: E2E (${{ matrix.name }})
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
@@ -120,11 +120,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Chromium, args: --project chrome --project android, save-browsers: true }
-          - { name: Safari, args: --project safari }
-          - { name: iPhone, args: --project iphone }
+          - { name: Chrome, args: --project chrome, save-browsers: true }
+          - { name: Android, args: --project android }
 
-    steps:
+    steps: &e2e-steps
       - name: Check out repository
         uses: actions/checkout@v7
 
@@ -150,3 +149,29 @@ jobs:
           path: test-results
           if-no-files-found: ignore
           retention-days: 14
+
+  e2e-chromium:
+    name: E2E (Chromium)
+    needs: e2e-chromium-shards
+    if: ${{ always() }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+
+    steps:
+      - name: Require every Chromium e2e shard to succeed
+        env:
+          RESULT: ${{ needs.e2e-chromium-shards.result }}
+        run: test "$RESULT" = success
+
+  e2e:
+    name: E2E (${{ matrix.name }})
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Safari, args: --project safari, save-browsers: false }
+          - { name: iPhone, args: --project iphone, save-browsers: false }
+
+    steps: *e2e-steps
