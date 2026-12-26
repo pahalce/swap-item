@@ -130,7 +130,7 @@ describe("同意", () => {
     const page = await response.text();
     expect(page).toContain("Museとつなぐ");
     expect(page).toContain("taro@example.com");
-    expect(page).toContain("承認すると取り消せません");
+    expect(page).toContain("交換するかどうかの返事（取り消せません）");
     expect(page).not.toContain("名乗りは自由");
     expect(response.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
     // Chromeは、フォームの送信後の転送先にもform-actionを適用する。

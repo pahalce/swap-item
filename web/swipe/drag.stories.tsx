@@ -41,18 +41,18 @@ export const 指への追従: Story = {
     await expect(document.querySelector("[data-armed]")).toBeNull();
     held.rest();
     held.up();
-    await expect(canvas.getByRole("button", { name: "交換候補 0件" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "ほしい 0件" })).toBeVisible();
   },
 };
 
 export const 右へ投げる: Story = {
-  name: "右へ投げた時、候補に入り次のカードが出ること",
+  name: "右へ投げた時、「ほしい」に入り次のカードが出ること",
   args: { client: fakeClient() },
   play: async ({ args, canvas }) => {
     await throwCard(160);
 
     await expectTop("双眼鏡");
-    await canvas.findByRole("button", { name: "交換候補 1件" });
+    await canvas.findByRole("button", { name: "ほしい 1件" });
     await expect(args.client.decide).toHaveBeenCalledWith({
       itemId: "book",
       targetId: "camera",
@@ -68,7 +68,7 @@ export const 左へ投げる: Story = {
     await throwCard(-160);
 
     await expectTop("双眼鏡");
-    await expect(canvas.getByRole("button", { name: "交換候補 0件" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "ほしい 0件" })).toBeVisible();
     await expect(args.client.decide).toHaveBeenCalledWith({
       itemId: "book",
       targetId: "camera",
@@ -102,7 +102,7 @@ export const 思い直す: Story = {
 };
 
 export const 表示どおりに決まる: Story = {
-  name: "「交換したい」が出たまま少し戻して離した時、表示のとおり候補に入ること",
+  name: "「ほしい」が出たまま少し戻して離した時、表示のとおり「ほしい」に入ること",
   play: async ({ canvas }) => {
     const held = await hold(130);
     await held.moveTo(110);
@@ -112,7 +112,7 @@ export const 表示どおりに決まる: Story = {
     held.up();
 
     await expectTop("双眼鏡");
-    await expect(canvas.getByRole("button", { name: "交換候補 1件" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "ほしい 1件" })).toBeVisible();
   },
 };
 
@@ -146,16 +146,16 @@ export const 続けて投げる: Story = {
 };
 
 export const ひとつ戻す: Story = {
-  name: "戻すボタンを押した時、直前のカードが戻り候補からも外れること",
+  name: "戻すボタンを押した時、直前のカードが戻り「ほしい」からも外れること",
   args: { client: fakeClient() },
   play: async ({ args, canvas }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "交換したい" }));
-    await canvas.findByRole("button", { name: "交換候補 1件" });
+    await userEvent.click(canvas.getByRole("button", { name: "ほしい" }));
+    await canvas.findByRole("button", { name: "ほしい 1件" });
 
     await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
 
     await expectTop("フィルムカメラ");
-    await expect(canvas.getByRole("button", { name: "交換候補 0件" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "ほしい 0件" })).toBeVisible();
     await waitFor(() => expect(Math.abs(shiftOf(topCard()))).toBeLessThan(0.5));
     await expect(args.client.undo).toHaveBeenCalledOnce();
   },
@@ -168,7 +168,7 @@ export const キーボード: Story = {
 
     await expectTop("ステンレスケトル");
     await expect(shiftOf(topCard())).toBe(0);
-    await expect(canvas.getByRole("button", { name: "交換候補 1件" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "ほしい 1件" })).toBeVisible();
   },
 };
 

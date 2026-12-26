@@ -8,14 +8,14 @@ export const card = (id: string, title: string, photo: string | null = null): De
   tags: ["雑貨", "美品"],
   photo,
   video: null,
-  participants: null,
+  wantsYours: false,
   wanted: false,
 });
 export const book = card("book", "小説の文庫本セット");
 export const game = card("game", "ボードゲーム", "/seed/burner.jpg");
 export const cards = [
-  { ...card("camera", "フィルムカメラ", "/seed/camera.jpg"), participants: 2, wanted: true },
-  { ...card("binoculars", "双眼鏡", "/seed/binoculars.jpg"), participants: 3 },
+  { ...card("camera", "フィルムカメラ", "/seed/camera.jpg"), wantsYours: true, wanted: true },
+  { ...card("binoculars", "双眼鏡", "/seed/binoculars.jpg"), wantsYours: true },
   card("kettle", "ステンレスケトル", "/seed/kettle.jpg"),
   card("guitar", "アコースティックギター", "/seed/guitar.jpg"),
 ];
@@ -25,7 +25,7 @@ export function fakeClient(changes: Partial<Client> = {}) {
   return {
     deck: fn(async () => deck),
     decide: fn(async () => null),
-    undo: fn(async () => undefined),
+    undo: fn(async () => null),
     reset: fn(async () => undefined),
     ...changes,
   };

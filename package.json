@@ -18,7 +18,6 @@
     "knip:production": "knip --production",
     "knip:fix": "knip --fix",
     "prepare": "vp config && cf workers types",
-    "match:local": "node scripts/match.ts",
     "seed:local": "node scripts/seed.ts --local"
   },
   "dependencies": {

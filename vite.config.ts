@@ -169,7 +169,11 @@ export default defineConfig({
         // The Worker writes the page, so the names must be known without a manifest.
         // Workers static assets revalidate by ETag, so a fixed name never goes stale.
         rolldownOptions: {
-          input: { swipe: "web/swipe/main.tsx", fonts: "web/fonts.css" },
+          input: {
+            swipe: "web/swipe/main.tsx",
+            match: "web/match/main.ts",
+            fonts: "web/fonts.css",
+          },
           output: {
             entryFileNames: "app/[name].js",
             chunkFileNames: "app/[name]-[hash].js",

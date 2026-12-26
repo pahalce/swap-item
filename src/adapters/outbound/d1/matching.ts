@@ -1,74 +1,74 @@
 import type { Database } from "./client.ts";
-import { and, eq, isNotNull, sql } from "drizzle-orm";
-import { array, parse, object, number } from "valibot";
+import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
+import { array, object, parse } from "valibot";
 
 import { interestsOf } from "./discovery.ts";
-import { items, searchProgress } from "./schema.ts";
+import { items } from "./schema.ts";
+import { proposalId } from "../../../modules/exchange/domain.ts";
 import { listing } from "../../../modules/item/domain.ts";
-import { maxPendingPerItem, position } from "../../../modules/matching/domain.ts";
 import type { MatchingRepository } from "../../../modules/matching/ports.ts";
 
-const pendingCount = `SELECT count(*) FROM participants t JOIN proposals p ON t.proposal=p.id
-  WHERE t.give=items.id AND p.status='pending'`;
-
 export function d1Matching(db: Database): MatchingRepository {
+  const listings = (...conditions: Parameters<typeof and>) =>
+    db
+      .select({
+        id: items.id,
+        owner: items.owner,
+        tags: items.tags,
+        criteria: items.criteria,
+        revision: items.revision,
+        interests: sql<string>`${sql.raw(interestsOf("items"))}`.mapWith(JSON.parse),
+      })
+      .from(items)
+      .where(and(eq(items.exchanged, false), isNotNull(items.criteria), ...conditions));
   return {
-    async listings() {
-      const listings = await db
-        .select({
-          id: items.id,
-          owner: items.owner,
-          tags: items.tags,
-          criteria: items.criteria,
-          revision: items.revision,
-          interests: sql<string>`${sql.raw(interestsOf("items"))}`.mapWith(JSON.parse),
-          pending: sql<number>`(${sql.raw(pendingCount)})`,
-        })
-        .from(items)
-        .where(and(eq(items.exchanged, false), isNotNull(items.criteria)));
-      return parse(array(object({ ...listing.entries, pending: number() })), listings);
-    },
-    async loadPosition() {
-      const row = await db.select().from(searchProgress).where(eq(searchProgress.id, 1)).get();
-      return row ? parse(position, JSON.parse(row.cursor)) : null;
-    },
-    async savePosition(value) {
-      if (!value) {
-        await db.delete(searchProgress).where(eq(searchProgress.id, 1));
-        return;
+    async around(itemId, targetId) {
+      const [item] = parse(array(listing), await listings(eq(items.id, itemId)));
+      if (!item) {
+        return null;
       }
-      const cursor = JSON.stringify(value);
-      await db
-        .insert(searchProgress)
-        .values({ id: 1, cursor })
-        .onConflictDoUpdate({ target: searchProgress.id, set: { cursor } });
+      const others = await listings(
+        ne(items.owner, item.owner),
+        targetId && eq(items.id, targetId),
+      );
+      return { item, others: parse(array(listing), others) };
     },
-    async propose(id, createdAt, members) {
+    async propose(pairs, createdAt) {
       const data = JSON.stringify(
-        members.map(({ matched, ...member }) => ({
-          ...member,
-          interestId: matched.kind === "interest" ? matched.interestId : null,
-          tags: matched.kind === "criteria" ? JSON.stringify(matched.tags) : null,
+        pairs.map(({ id, members }) => ({
+          id,
+          members: members.map(({ matched, ...member }) => ({
+            ...member,
+            interestId: matched.kind === "interest" ? matched.interestId : null,
+            tags: matched.kind === "criteria" ? JSON.stringify(matched.tags) : null,
+          })),
         })),
       );
-      // Recheck every revision and pending count inside the write transaction.
-      const [insert] = await db.$client.batch([
+      const [, , open] = await db.$client.batch<{ id: string }>([
         db.$client
           .prepare(`INSERT INTO proposals(id,created_at)
-          SELECT ?,? WHERE (SELECT count(*) FROM json_each(?) m JOIN items
+          SELECT pair.value->>'id',? FROM json_each(?) pair
+          WHERE (SELECT count(*) FROM json_each(pair.value,'$.members') m JOIN items
             ON items.id=m.value->>'give' AND items.revision=m.value->>'revision'
+            AND items.exchanged=0
             AND (m.value->>'interestId' IS NULL OR EXISTS (
-              SELECT 1 FROM interests f WHERE f.give=items.id AND f.target=m.value->>'receive' AND f.id=m.value->>'interestId'))
-            AND items.exchanged=0 AND (${pendingCount})<?)=?
+              SELECT 1 FROM interests f WHERE f.give=items.id AND f.target=m.value->>'receive' AND f.id=m.value->>'interestId')))
+            =json_array_length(pair.value,'$.members')
           ON CONFLICT(id) DO NOTHING`)
-          .bind(id, createdAt, data, maxPendingPerItem, members.length),
+          .bind(createdAt, data),
         db.$client
           .prepare(`INSERT INTO participants(proposal,owner,give,receive,reason,matched_tags,interest_id)
-          SELECT ?,value->>'owner',value->>'give',value->>'receive','',value->>'tags',value->>'interestId'
-          FROM json_each(?) WHERE changes()=1`)
-          .bind(id, data),
+          SELECT p.id,m.value->>'owner',m.value->>'give',m.value->>'receive','',m.value->>'tags',m.value->>'interestId'
+          FROM json_each(?) pair JOIN proposals p ON p.id=pair.value->>'id'
+          JOIN json_each(pair.value,'$.members') m
+          WHERE NOT EXISTS (SELECT 1 FROM participants t WHERE t.proposal=p.id)`)
+          .bind(data),
+        db.$client
+          .prepare(`SELECT id FROM proposals WHERE status='pending'
+          AND id IN (SELECT value->>'id' FROM json_each(?))`)
+          .bind(data),
       ]);
-      return insert?.meta.changes === 1;
+      return parse(array(object({ id: proposalId })), open?.results).map(({ id }) => id);
     },
   };
 }

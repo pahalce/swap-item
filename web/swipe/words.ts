@@ -1,34 +1,33 @@
-import type { DealtCard } from "./client.ts";
+import type { DealtCard, LikedCard } from "./client.ts";
 
 // Why this card may lead to an exchange, in one line. Most cards have no reason yet, and
 // then nothing is said.
-export function linkOf({ participants, wanted }: DealtCard) {
-  if (participants === 2) {
-    return wanted ? "お互いの希望が合っています" : "相手があなたの品を希望しています";
+export function linkOf({ wantsYours, wanted }: DealtCard) {
+  if (!wantsYours) {
+    return null;
   }
-  if (participants) {
-    return `${participants}人で交換がつながります`;
-  }
-  return null;
+  return wanted ? "お互いに「ほしい」品です" : "相手はあなたの品がほしい";
 }
 
-export const wishOf = ({ participants, wanted }: DealtCard) =>
-  wanted && participants !== 2 ? "あなたの希望に合う品です" : null;
+export function statusOf(card: LikedCard) {
+  if (card.proposalId) {
+    return "マッチしています";
+  }
+  return card.ended ? "前のマッチは終わりました" : linkOf(card);
+}
 
-// What choosing it would lead to. The search also follows the conditions of the user's item,
-// so it finds a wanted item whether or not it is chosen here.
-export function outlookOf({ participants, wanted }: DealtCard) {
-  if (participants && wanted) {
-    return "あなたの交換条件に合うため、候補に入れなくても提案される見込みです。";
+export const wishOf = ({ wantsYours, wanted }: DealtCard) =>
+  wanted && !wantsYours ? "あなたの希望に合う品です" : null;
+
+export function outlookOf({ wantsYours, wanted }: DealtCard) {
+  if (wantsYours && wanted) {
+    return "お互いに「ほしい」品です。選ぶと、交換するかを決められます。";
   }
   if (wanted) {
-    return "あなたの交換条件に合うため、すでに交換相手を探しています。";
+    return "あなたの交換条件に合う品です。相手もあなたの品をほしい時にマッチします。";
   }
-  if (participants === 2) {
-    return "候補に入れると、交換が提案される見込みです。";
+  if (wantsYours) {
+    return "選ぶと、その場でマッチします。交換するかは、その後で決められます。";
   }
-  if (participants) {
-    return `候補に入れると、あなたを含む${participants}人の希望が輪になり、交換が提案される見込みです。`;
-  }
-  return "候補に入れておくと、交換できる組み合わせを15分ごとに探します。";
+  return "選んでおくと、相手もあなたの品をほしい時にマッチします。";
 }

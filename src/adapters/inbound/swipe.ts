@@ -8,7 +8,7 @@ type Deck = {
   cards: ReadonlyArray<Card>;
   hasMore: boolean;
   hasPassed: boolean;
-  likes: ReadonlyArray<Card>;
+  likes: ReadonlyArray<Card & { proposalId: string | null; ended: boolean }>;
 };
 
 // The client bundle is built from web/swipe with a fixed name (vite.config.ts). The dev

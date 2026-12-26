@@ -1,5 +1,6 @@
 import type { InferOutput } from "valibot";
 import type { CaptureGate } from "../capture/domain.ts";
+import type { Propose } from "../matching/domain.ts";
 import { err, ok } from "../shared/domain.ts";
 import type { OwnerId, Result } from "../shared/domain.ts";
 import { draftItem, toCriteria, unmatchedAlternatives } from "./domain.ts";
@@ -17,6 +18,7 @@ import type { ItemRepository } from "./ports.ts";
 export function itemActions(
   repository: ItemRepository,
   owner: OwnerId,
+  propose: Propose,
   now: () => number,
   discardMedia: (media: string) => Promise<void> = async () => {},
 ) {
@@ -49,6 +51,9 @@ export function itemActions(
       if (outcome !== "added") {
         return err(outcome === "limit_reached" ? "item_limit_reached" : "stale_confirmation");
       }
+      await propose(item.value.id).catch((error: unknown) => {
+        console.error("Matching after registration failed", error);
+      });
       return ok({
         item: item.value,
         unmatched: item.value.status === "draft" ? [] : await unmatched(item.value.criteria),
@@ -63,6 +68,7 @@ export function itemActions(
       if (!(await repository.setCriteria(owner, itemId, wanted.value, searchable))) {
         return err(await unchanged(itemId));
       }
+      await propose(itemId);
       const item = (await repository.inventory(owner)).find((entry) => entry.id === itemId);
       return item ? ok({ item, unmatched: await unmatched(wanted.value) }) : err("item_not_found");
     },

@@ -66,7 +66,7 @@ describe("Googleでのログイン", () => {
     expect(await ownerCount()).toBe(1);
   });
 
-  it("別のGoogleアカウントでログインした時、他人の商品が自分の商品に出ないこと", async () => {
+  it("別のGoogleアカウントでログインした時、他人の商品が自分の品に出ないこと", async () => {
     // Arrange
     await google.signIn(env(), "hanako");
     await d1.db
@@ -79,7 +79,7 @@ describe("Googleでのログイン", () => {
     const page = await (await open("/items/mine", await google.signIn(env(), "taro"))).text();
 
     // Assert
-    expect(page).toContain("登録商品 0件");
+    expect(page).toContain("登録した品 0件");
     expect(page).not.toContain("花子の本");
   });
 

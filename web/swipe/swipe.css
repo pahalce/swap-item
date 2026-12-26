@@ -1,5 +1,6 @@
 @layer ui-sdk;
 @import "../fonts.css";
+@import "../transitions.css";
 
 :root {
   --ink: #14161c;
@@ -153,7 +154,7 @@ header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 16px 6px 10px;
+  padding: 6px 16px 6px 12px;
 }
 [data-brand] {
   display: none;
@@ -165,7 +166,7 @@ nav a {
   display: flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 7px;
+  padding: 0 8px;
   font-size: 14px;
   color: var(--muted);
   text-decoration: none;
@@ -177,16 +178,17 @@ nav a[aria-current] {
 [data-unanswered] {
   display: inline-grid;
   place-items: center;
-  min-width: 18px;
-  height: 18px;
-  margin-left: 4px;
-  padding: 0 5px;
-  border-radius: 9px;
-  font-size: 11px;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 5px;
+  padding: 0 6px;
+  border-radius: 10px;
+  font-size: 12px;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   color: #fff;
   background: var(--accent);
+  transition: transform 260ms var(--ease-out);
 }
 [data-likes] {
   display: flex;
@@ -217,7 +219,8 @@ nav a[aria-current] {
   background: var(--ink);
 }
 @starting-style {
-  [data-count] {
+  [data-count],
+  [data-unanswered] {
     transform: scale(1.3);
   }
 }
@@ -511,6 +514,9 @@ button[data-offer] {
 [data-slot="swipe-deck-like"] [data-fill] {
   background: var(--accent);
 }
+[data-dock] button:disabled [data-fill] {
+  opacity: 0 !important;
+}
 [data-armed="like"] [data-place="top"] [data-stamp="like"],
 [data-armed="pass"] [data-place="top"] [data-stamp="pass"],
 [data-armed="like"] [data-slot="swipe-deck-like"] [data-key],
@@ -545,6 +551,10 @@ button[data-offer]:active {
 [data-button="paper"] {
   color: var(--accent);
   background: #fff;
+}
+[data-button="bare"] {
+  color: #fff;
+  background: none;
 }
 [data-button="quiet"] {
   color: var(--ink);
@@ -723,7 +733,11 @@ kbd {
   font-size: 14px;
   color: var(--muted);
 }
+[data-for] {
+  white-space: nowrap;
+}
 [data-for] > span {
+  white-space: normal;
   min-width: 0;
   color: var(--ink);
 }
@@ -937,10 +951,13 @@ figcaption {
   overflow: hidden;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
-  margin-top: 16px;
+  margin: 16px -6px 0;
   font-size: 14px;
   line-height: 1.5;
   overflow-wrap: anywhere;
+  line-break: strict;
+  word-break: auto-phrase;
+  text-wrap: balance;
 }
 figcaption small {
   display: block;
@@ -992,6 +1009,9 @@ figcaption small {
 }
 [data-slot="dialog-content"] > [data-button] {
   width: 100%;
+}
+[data-slot="dialog-content"] > [data-button="bare"] {
+  margin-top: -26px;
 }
 
 /* Messages */
@@ -1085,6 +1105,9 @@ figcaption small {
   main:not([data-single]) {
     grid-template: minmax(0, 720px) / minmax(0, 420px) minmax(0, 340px);
     column-gap: 64px;
+  }
+  main:not([data-single], :has(> [data-panel])) {
+    grid-template-columns: minmax(0, 420px);
   }
   /* The words stay at one height, so the eye does not look for them on every card. */
   main > [data-panel] {
@@ -1210,6 +1233,9 @@ figcaption small {
   [data-words] h2 {
     font-size: 24px;
   }
+  [data-slot="dialog-content"] > [data-button="bare"] {
+    margin-top: -6px;
+  }
   [data-whole] {
     max-height: 40dvh;
   }
@@ -1221,17 +1247,20 @@ figcaption small {
   }
   /* The items stand beside the words, which leaves room for both. */
   [data-slot="dialog-content"] {
-    grid-template: minmax(0, auto) auto / auto minmax(0, 1fr);
-    gap: 16px 40px;
-    align-items: start;
+    grid-template: auto auto auto / auto minmax(0, 1fr);
+    gap: 12px 40px;
+    overflow-y: auto;
     width: min(100%, 680px);
   }
   [data-swap] {
-    grid-row: 1 / 3;
+    grid-row: 1 / 4;
     align-self: center;
   }
-  [data-words] {
-    align-self: end;
+  [data-slot="dialog-content"] > :not([data-swap]) {
+    grid-column: 2;
+  }
+  [data-slot="dialog-content"] > [data-button="bare"] {
+    margin-top: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -44,7 +44,7 @@ export const 送れなかった: Story = {
     await throwCard(160);
 
     await screen.findByText("送れませんでした。このカードはもう一度出てきます");
-    await expect(canvas.getByRole("button", { name: "交換候補 0件" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "ほしい 0件" })).toBeVisible();
     await expectTop("双眼鏡");
     for (const next of ["ステンレスケトル", "アコースティックギター", "フィルムカメラ"]) {
       await throwCard(-160);
@@ -54,7 +54,7 @@ export const 送れなかった: Story = {
 };
 
 export const 外せなかった: Story = {
-  name: "候補から外す操作を送れなかった時、候補に戻ること",
+  name: "「ほしい」から外す操作を送れなかった時、一覧に戻ること",
   args: {
     client: fakeClient({
       undo: fn(async () => {
@@ -64,15 +64,15 @@ export const 外せなかった: Story = {
   },
   play: async ({ canvas }) => {
     await throwCard(160);
-    await userEvent.click(await canvas.findByRole("button", { name: "交換候補 1件" }));
+    await userEvent.click(await canvas.findByRole("button", { name: "ほしい 1件" }));
 
     await userEvent.click(
-      await screen.findByRole("button", { name: "フィルムカメラを候補から外す" }),
+      await screen.findByRole("button", { name: "フィルムカメラを「ほしい」から外す" }),
     );
 
     await screen.findByText("通信できませんでした");
     await expect(
-      await screen.findByRole("button", { name: "フィルムカメラを候補から外す" }),
+      await screen.findByRole("button", { name: "フィルムカメラを「ほしい」から外す" }),
     ).toBeVisible();
   },
 };
