@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { mainStyle, safeArea } from "./frame-style.ts";
 import { Header, Shortcuts } from "./header.tsx";
 
 export function Page({
@@ -11,11 +12,11 @@ export function Page({
   children: ReactNode;
 }) {
   return (
-    <div className="min-h-dvh pt-[env(safe-area-inset-top,0px)] pr-[env(safe-area-inset-right,0px)] pl-[env(safe-area-inset-left,0px)]">
+    <div className={`min-h-dvh ${safeArea}`}>
       <Header section={section} unanswered={unanswered}>
         <Shortcuts />
       </Header>
-      <main className="mx-auto max-w-1200 px-18 pb-64 tablet:px-30">{children}</main>
+      <main className={mainStyle}>{children}</main>
     </div>
   );
 }

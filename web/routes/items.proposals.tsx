@@ -6,6 +6,7 @@ import {
   useRouter,
 } from "@tanstack/react-router";
 import { useCallback, useEffect } from "react";
+import { titled } from "../document.ts";
 import { MatchesScreen } from "../screens/matches/screen.tsx";
 import { CannotLoad } from "../ui/cannot-load.tsx";
 import { Loading } from "../ui/loading.tsx";
@@ -45,7 +46,7 @@ function Matches() {
 }
 
 export const Route = createFileRoute("/items/proposals")({
-  head: () => ({ meta: [{ title: "マッチ | swap-item" }] }),
+  head: () => ({ meta: [{ title: titled("マッチ") }] }),
   loader: async ({ context: { screens }, location }) => {
     try {
       return await orLogIn(screens.matches.load(), location.href);

@@ -3,13 +3,8 @@ import type { Offer } from "../../contract.ts";
 import { SwapIcon } from "../../ui/icons.tsx";
 import { Thumbnail } from "../../ui/picture.tsx";
 import type { Urgency } from "../../ui/picture.tsx";
-
-export type Role = "receive" | "give";
-
-export const travels = (role: Role, id: string) => ({
-  viewTransitionName: `${role}-${id}`,
-  viewTransitionClass: "item",
-});
+import { travels } from "../../ui/travels.ts";
+import type { Role } from "../../ui/travels.ts";
 
 const tilts = { receive: "z-1 -rotate-4", give: "rotate-4" };
 

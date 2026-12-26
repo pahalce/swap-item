@@ -28,6 +28,7 @@ test("AIから届いたリンクで動画を選び、確かめて送り、チャ
   const link = await world.captureLink();
   await page.goto(link);
   await expect(page.getByRole("button", { name: "端末のカメラで撮る" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "スワイプ" })).toBeHidden();
 
   await page.locator("input[type=file]").setInputFiles(clip);
   await expect(page.getByRole("heading", { name: "この動画で送りますか？" })).toBeVisible();

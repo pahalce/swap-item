@@ -1,5 +1,6 @@
 import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 import type { ScreenData } from "../router.tsx";
+import { favicon, themeColor, viewport } from "../document.ts";
 import { fonts } from "../fonts.ts";
 import { RouterNavigation } from "../router-navigation.tsx";
 import "../styles.ts";
@@ -26,14 +27,10 @@ export const Route = createRootRouteWithContext<{ screens: ScreenData }>()({
     meta: [
       { title: "swap-item" },
       { charSet: "utf8" },
-      {
-        name: "viewport",
-        content:
-          "width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content",
-      },
-      { name: "theme-color", content: "#eceef2" },
+      { name: "viewport", content: viewport },
+      { name: "theme-color", content: themeColor },
     ],
-    links: [{ rel: "icon", href: "/favicon.svg", type: "image/svg+xml" }],
+    links: [favicon],
   }),
   component: Document,
 });

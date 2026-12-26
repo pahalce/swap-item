@@ -1,11 +1,11 @@
 import type { DealtCard } from "../../contract.ts";
 import { buttonStyle } from "../../ui/button.ts";
 import { Clauses } from "../../ui/clauses.tsx";
-import { detailsOf, nameOf } from "../../ui/item.ts";
+import { ItemAbout } from "../../ui/item-about.tsx";
+import { nameOf } from "../../ui/item.ts";
 import type { Decision } from "../../ui/motion.ts";
 import { Showcase } from "../../ui/picture.tsx";
-import { Sheet, SheetDescription } from "../../ui/sheet.tsx";
-import { Tags } from "../../ui/tags.tsx";
+import { Sheet } from "../../ui/sheet.tsx";
 import { WantsYours } from "./deck.tsx";
 import { useLastWhileClosing } from "./last-while-closing.ts";
 import { outlookOf } from "./words.ts";
@@ -53,10 +53,7 @@ export function DetailSheet({
             className="mb-18 max-h-[46dvh] w-full rounded-photo bg-well group-data-[side=right]/sheet:max-h-[62dvh] short:max-h-[40dvh]"
           />
           <WantsYours card={shown} />
-          <SheetDescription className="mt-6 whitespace-pre-line text-sub">
-            {detailsOf(shown) ?? "説明はまだありません。"}
-          </SheetDescription>
-          <Tags tags={shown.tags} className="mt-16" />
+          <ItemAbout item={shown} />
           <p className="mt-20 border-t border-line pt-16 text-body text-sub">
             <Clauses of={outlookOf(shown)} />
           </p>

@@ -8,7 +8,7 @@ import { defineConfig, lazyPlugins } from "vite-plus";
 const neverAsDataUrl = 0;
 const immutable = "app/hashed/[name]-[hash]";
 const fixedNameWrittenIntoWorkerPages = "app/[name][extname]";
-const linkedFromWorkerPages = new Set(["fonts.css", "header.css"]);
+const linkedFromWorkerPages = new Set(["fonts.css", "pages.css"]);
 const fileNames = {
   entryFileNames: `${immutable}.js`,
   chunkFileNames: `${immutable}.js`,
@@ -230,7 +230,7 @@ export default defineConfig({
       build: {
         assetsInlineLimit: neverAsDataUrl,
         rolldownOptions: {
-          input: { fonts: "web/fonts.css", header: "web/header.css" },
+          input: { fonts: "web/fonts.css", pages: "web/pages.css" },
           output: fileNames,
         },
       },

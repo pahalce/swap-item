@@ -4,7 +4,7 @@ const shape =
 const sizes = {
   regular: "min-h-50 px-24 py-8 rounded-tile text-base",
   tight: "min-h-50 px-8 py-8 whitespace-nowrap rounded-tile text-base",
-  small: "min-h-44 px-16 py-8 rounded-small text-note",
+  small: "min-h-44 whitespace-nowrap px-16 py-8 rounded-small text-note",
 };
 const looks = {
   ink: "text-card bg-ink hover:bg-ink-soft",

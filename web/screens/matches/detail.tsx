@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { MatchesData } from "../../contract.ts";
 import { buttonStyle } from "../../ui/button.ts";
+import { panelStyle } from "../../ui/frame-style.ts";
 import { BackIcon } from "../../ui/icons.tsx";
 import { announce } from "../../ui/announce.ts";
 import { brief, nameOf } from "../../ui/item.ts";
@@ -183,10 +184,8 @@ export function MatchDetail({
 
 function MissingMatch() {
   return (
-    <section className="mx-auto mt-64 max-w-520 rounded-card bg-card p-32 max-tablet:mt-28 max-tablet:p-22">
-      <h1 tabIndex={-1} className="text-page">
-        マッチが見つかりません
-      </h1>
+    <section className={panelStyle}>
+      <h1 tabIndex={-1}>マッチが見つかりません</h1>
       <p className="mt-6 mb-20 text-body text-sub">
         品が削除されたか、別のアカウントのマッチです。
       </p>

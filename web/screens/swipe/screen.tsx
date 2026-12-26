@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import type { DealtCard, Item, SwipeData } from "../../contract.ts";
 import { buttonStyle } from "../../ui/button.ts";
+import { safeArea } from "../../ui/frame-style.ts";
 import { Header, Shortcuts } from "../../ui/header.tsx";
 import { Clauses } from "../../ui/clauses.tsx";
 import { useHydrated } from "../../ui/hydrated.ts";
@@ -173,7 +174,7 @@ function OneScreen({ children }: { children: ReactNode }) {
   return (
     <div
       data-one-screen
-      className="grid h-dvh min-h-[max(460px,16.5rem)] flat:min-h-[340px] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] overflow-clip pt-[env(safe-area-inset-top,0px)] pr-[env(safe-area-inset-right,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)]"
+      className={`grid h-dvh min-h-[max(460px,16.5rem)] flat:min-h-[340px] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] overflow-clip pb-[env(safe-area-inset-bottom,0px)] ${safeArea}`}
     >
       {children}
     </div>

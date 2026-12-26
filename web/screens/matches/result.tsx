@@ -10,7 +10,7 @@ import { EmptySeal, Seal } from "../../ui/seal.tsx";
 import { stateOf } from "./model.ts";
 import { WholeItemButton } from "./whole-item.tsx";
 import { Between, Tile } from "./pair.tsx";
-import type { Role } from "./pair.tsx";
+import type { Role } from "../../ui/travels.ts";
 import { onwardFrom, outcomeOf, stillNoHandover } from "./words.ts";
 
 type Scene = "quiet" | "arriving" | "answered";

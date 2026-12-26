@@ -1,6 +1,7 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { fallback, object, optional, string } from "valibot";
+import { titled } from "../document.ts";
 import { swipeClient } from "../screens/swipe/client.ts";
 import { SwipeScreen } from "../screens/swipe/screen.tsx";
 import { CannotLoad } from "../ui/cannot-load.tsx";
@@ -40,7 +41,7 @@ const untilNextVisitMs = 5 * 60_000;
 export const Route = createFileRoute("/items/swipe")({
   validateSearch: object({ item: fallback(optional(string()), undefined) }),
   loaderDeps: ({ search: { item } }) => ({ item }),
-  head: () => ({ meta: [{ title: "スワイプで探す | swap-item" }] }),
+  head: () => ({ meta: [{ title: titled("スワイプで探す") }] }),
   loader: {
     handler: ({ context, deps, location }) =>
       orLogIn(context.screens.swipe(deps.item), location.href),

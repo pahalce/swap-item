@@ -1,6 +1,7 @@
 import type { MatchesData, Offer } from "../../contract.ts";
 import { buttonStyle } from "../../ui/button.ts";
 import { Clauses } from "../../ui/clauses.tsx";
+import { titleTop } from "../../ui/frame-style.ts";
 import { NextIcon, SwapIcon } from "../../ui/icons.tsx";
 import { nameOf } from "../../ui/item.ts";
 import { Link } from "../../ui/navigation.tsx";
@@ -147,8 +148,8 @@ export function MatchList({
     />
   );
   return (
-    <div className="mt-36 max-tablet:mt-22">
-      <h1 tabIndex={-1} className="mb-20 text-hero max-tablet:text-page">
+    <div className={titleTop}>
+      <h1 tabIndex={-1} className="mb-20">
         マッチ
       </h1>
       {anyCompeting(offers) ? (

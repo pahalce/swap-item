@@ -5,13 +5,9 @@ import { SwapIcon } from "../../ui/icons.tsx";
 import { nameOf } from "../../ui/item.ts";
 import { Link } from "../../ui/navigation.tsx";
 import { Thumbnail } from "../../ui/picture.tsx";
+import { travels } from "../../ui/travels.ts";
 import { useLastWhileClosing } from "./last-while-closing.ts";
 import type { Match } from "./session.ts";
-
-const travels = (role: "receive" | "give", { proposalId }: Match) => ({
-  viewTransitionName: `${role}-${proposalId}`,
-  viewTransitionClass: "item",
-});
 
 const tile =
   "block aspect-4/5 w-full overflow-hidden rounded-card border-5 border-card bg-well text-[min(3rem,64px)] transition-transform duration-700 ease-spring in-data-ending-style:transition-none motion-reduce:transition-none";
@@ -37,7 +33,7 @@ export function MatchDialog({
         <figure className="z-1 min-w-0">
           <span
             className={`${tile} [transform:rotate(-4deg)] motion-safe:in-data-starting-style:[transform:translateX(190%)_rotate(16deg)]`}
-            style={travels("receive", shown)}
+            style={travels("receive", shown.proposalId)}
           >
             <Thumbnail item={shown.card} />
           </span>
@@ -55,7 +51,7 @@ export function MatchDialog({
         <figure className="min-w-0">
           <span
             className={`${tile} [transform:rotate(4deg)] motion-safe:in-data-starting-style:[transform:translateX(-190%)_rotate(-16deg)]`}
-            style={travels("give", shown)}
+            style={travels("give", shown.proposalId)}
           >
             <Thumbnail item={offer} />
           </span>

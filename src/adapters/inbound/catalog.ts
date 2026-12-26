@@ -1,3 +1,7 @@
+import { staticTags } from "../../../web/static.tsx";
+import { buttonStyle } from "../../../web/ui/button.ts";
+import { panelStyle, titleTop } from "../../../web/ui/frame-style.ts";
+import { detailsOf, nameOf } from "../../../web/ui/item.ts";
 import { layout } from "./layout.ts";
 import type { MatchingReport } from "../../modules/matching/domain.ts";
 import { html, raw } from "hono/html";
@@ -21,14 +25,15 @@ const poster = (photo: string | null) => (photo ? html`poster="${photo}"` : "");
 
 function card(item: Item | OwnItem) {
   const own = "status" in item ? item : null;
+  const details = detailsOf(item);
   return html`<article>
-    ${item.video ? html`<video controls playsinline preload="metadata" loading="lazy" ${poster(item.photo)} src="${item.video}" aria-label="${item.title ?? "品"}の動画"></video>` : item.photo ? html`<div class="photo"><img src="${item.photo}" alt="${item.tags.join("・")}の写真" loading="lazy" referrerpolicy="no-referrer" width="900" height="600" /></div>` : ""}
+    ${item.video ? html`<video controls playsinline preload="metadata" loading="lazy" ${poster(item.photo)} src="${item.video}" aria-label="${nameOf(item)}の動画"></video>` : item.photo ? html`<img src="${item.photo}" alt="${nameOf(item)}の写真" loading="lazy" referrerpolicy="no-referrer" width="900" height="600" />` : ""}
     <div class="info">
       ${own ? status(own) : ""}
-      <h2>${item.title ?? item.description ?? item.tags.join("・")}</h2>
-      ${item.title && item.description ? html`<p>${item.description}</p>` : ""}
+      <h2>${nameOf(item)}</h2>
+      ${details ? html`<p>${details}</p>` : ""}
       ${!item.title && !item.photo ? html`<small>画像未登録</small>` : ""}
-      <div class="tags">${item.tags.map((tag) => html`<span>${tag}</span>`)}</div>
+      ${raw(staticTags(item.tags))}
       ${own?.preference ? html`<div class="memo"><small>希望メモ（自分用）</small>${own.preference}</div>` : ""}
     </div>
   </article>`;
@@ -75,7 +80,7 @@ export function reportPanel(report: MatchingReport | null) {
 export function watchPage(id: string, photo: string | null, unanswered: number) {
   return layout(
     "交換相手の動画",
-    html`<section class="panel media">
+    html`<section class="panel media ${panelStyle}">
       <h1>交換相手の動画</h1>
       <video
         src="${videoPath(id)}"
@@ -92,22 +97,22 @@ export function watchPage(id: string, photo: string | null, unanswered: number) 
 export function capturePage(nonce: string) {
   return layout(
     "品の撮影",
-    html`<section class="panel media">
+    html`<section class="panel media ${panelStyle}">
         <div id="camera">
           <h1 id="heading">品を撮影</h1>
           <p id="hint">全体・型番・傷・動く様子をゆっくり映してください。</p>
           <video playsinline muted autoplay hidden></video>
           <p id="message" role="status">カメラを許可してください。</p>
-          <button class="primary" id="record" hidden>撮影を開始</button>
+          <button class="${buttonStyle("ink")}" id="record" hidden>撮影を開始</button>
           <input id="file" type="file" accept="video/*" capture="environment" hidden />
-          <button class="primary" id="native" hidden>端末のカメラで撮る</button>
-          <button class="primary" id="send" hidden>送る</button>
-          <button id="retry" hidden>撮り直す</button>
+          <button class="${buttonStyle("ink")}" id="native" hidden>端末のカメラで撮る</button>
+          <button class="${buttonStyle("ink")}" id="send" hidden>送る</button>
+          <button class="${buttonStyle("quiet")}" id="retry" hidden>撮り直す</button>
         </div>
         <div id="done" hidden>
           <h1>撮影できました</h1>
           <p>チャットに戻って<strong>「撮影したよ」</strong>と送ってください。</p>
-          <button id="back" class="primary">チャットに戻る</button>
+          <button id="back" class="${buttonStyle("ink")}">チャットに戻る</button>
         </div>
       </section>
       <script nonce="${nonce}">
@@ -253,7 +258,7 @@ export function inventoryPage(
   const title = "自分の品";
   return layout(
     title,
-    html`<div class="heading">
+    html`<div class="heading ${titleTop}">
         <div>
           <h1>${title}</h1>
           <p>登録した品 ${items.length}件 · 交換は、2人とも「交換する」と決めると成立します。</p>
@@ -274,7 +279,7 @@ export function inventoryPage(
         ${raw(inventoryScript)};
       </script>`,
     { unanswered },
-    { section: "mine" },
+    "mine",
   );
 }
 
@@ -287,15 +292,13 @@ export function catalogPage(
   const url = (n: number) => "/items?" + new URLSearchParams({ q: query, offset: String(n) });
   return layout(
     title,
-    html`<div class="heading">
+    html`<div class="heading ${titleTop}">
         <div>
           <h1>${title}</h1>
           <p>交換できる品から、気になるものを探しましょう。</p>
         </div>
         <form class="search" action="/items">
           <svg
-            width="19"
-            height="19"
             viewBox="0 0 24 24"
             stroke="currentColor"
             stroke-width="2"
@@ -311,18 +314,18 @@ export function catalogPage(
             name="q"
             maxlength="200"
             value="${query}"
-          /><button class="primary">検索</button>
+          /><button class="${buttonStyle("ink", "small")}">検索</button>
         </form>
       </div>
       ${query ? html`<p>「${query}」の検索結果　<a href="/items">検索を解除</a></p>` : ""}
       ${rows.length ? html`<div class="cards">${rows.slice(0, limit).map(card)}</div>` : html`<p>${query ? "合う品が見つかりませんでした。" : "いま見られる品はありません。"}</p>`}
-      <footer>
+      <footer class="pager">
         <span
           >${offset ? html`<a href="${url(Math.max(0, offset - limit))}">← 前のページ</a>` : ""}</span
         >${rows.length > limit ? html`<a href="${url(offset + limit)}">次のページ →</a>` : ""}
       </footer>`,
     { unanswered },
-    { section: "search" },
+    "search",
   );
 }
 

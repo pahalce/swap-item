@@ -4,6 +4,7 @@
 @source "./screens";
 @source "./routes";
 @import "./tokens.css";
+@import "./base.css";
 @import "./transitions.css";
 
 @keyframes stamp {
@@ -40,62 +41,13 @@
 }
 
 @layer base {
-  html {
-    color: var(--color-ink);
-    background: var(--color-paper);
-    scrollbar-gutter: stable;
-    font-family: var(--font-body);
-    -webkit-tap-highlight-color: transparent;
-    -webkit-text-size-adjust: 100%;
-  }
   html:has([data-one-screen]),
   [data-one-screen] {
     overscroll-behavior: none;
   }
-  body {
-    font-size: var(--text-base);
-    line-height: var(--text-base--line-height);
-  }
-  h1,
-  h2 {
-    font-family: var(--font-display);
-    font-weight: 700;
-    line-break: strict;
-  }
-  h1,
-  h2,
-  p,
-  small {
-    text-wrap: pretty;
-    word-break: auto-phrase;
-  }
-  button,
-  a,
-  summary {
-    touch-action: manipulation;
-    user-select: none;
-    -webkit-user-select: none;
-    -webkit-touch-callout: none;
-  }
-  button:not(:disabled),
-  summary {
-    cursor: pointer;
-  }
-  svg {
-    flex: none;
-    width: 1em;
-    height: 1em;
-  }
-  :focus-visible {
-    outline: 3px solid currentColor;
-    outline-offset: 3px;
-  }
   [data-slot="drawer-viewport"]:has([data-closed]),
   [data-slot="drawer-viewport"] [data-closed] {
     pointer-events: none !important;
-  }
-  h1:focus-visible {
-    outline: none;
   }
 }
 
@@ -107,11 +59,4 @@
   line-break: strict;
   overflow-wrap: anywhere;
   word-break: auto-phrase;
-}
-
-@media (forced-colors: active) {
-  [data-surface],
-  button {
-    border: 1px solid ButtonBorder;
-  }
 }

@@ -2,7 +2,7 @@ import { useEffect, useImperativeHandle, useRef } from "react";
 import type { Ref } from "react";
 import type { Offer } from "../../contract.ts";
 import { Thumbnail } from "../../ui/picture.tsx";
-import { travels } from "./pair.tsx";
+import { travels } from "../../ui/travels.ts";
 import { createSlide, partsOf } from "./slide-engine.ts";
 
 export type SlideHandle = { reset: () => void; held: () => boolean; hint: () => void };
