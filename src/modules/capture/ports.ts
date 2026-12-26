@@ -1,19 +1,19 @@
 import type { ItemId } from "../item/domain.ts";
-import type { Digest } from "../shared/domain.ts";
+import type { Digest, OwnerId } from "../shared/domain.ts";
 import type { Capture, Draft } from "./domain.ts";
 
 // Every write rechecks its precondition in the same statement and returns false
 // when a concurrent request or expiry got there first.
 export type CaptureStore = {
-  create: (capture: { id: Digest; key: Digest; expiresAt: number }) => Promise<void>;
-  // The unexpired capture; with a key, only if it was issued to that key.
-  find: (id: Digest, now: number, key?: Digest) => Promise<Capture | null>;
+  create: (capture: { id: Digest; owner: OwnerId; expiresAt: number }) => Promise<void>;
+  // The unexpired capture; with an owner, only if it is theirs.
+  find: (id: Digest, now: number, owner?: OwnerId) => Promise<Capture | null>;
   // A capture holds one video.
   attach: (id: Digest, videoId: ItemId, now: number) => Promise<boolean>;
   // Replaces any access issued earlier for the same capture.
   grant: (access: {
     capture: Digest;
-    key: Digest;
+    owner: OwnerId;
     access: Digest;
     validUntil: number;
     now: number;
@@ -23,7 +23,7 @@ export type CaptureStore = {
   // Stores the draft and replaces the approval, only once the video was viewed.
   saveReview: (review: {
     capture: Digest;
-    key: Digest;
+    owner: OwnerId;
     draft: Draft;
     approval: Digest;
     now: number;

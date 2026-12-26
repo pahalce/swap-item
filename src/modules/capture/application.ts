@@ -2,7 +2,7 @@ import { parse } from "valibot";
 import { itemId } from "../item/domain.ts";
 import type { ItemId } from "../item/domain.ts";
 import { err, ok } from "../shared/domain.ts";
-import type { Digest, Result } from "../shared/domain.ts";
+import type { Digest, OwnerId, Result } from "../shared/domain.ts";
 import {
   acceptVideo,
   approvedDraft,
@@ -22,7 +22,7 @@ export function captureActions(
   discardVideos?: (ids: Array<ItemId>) => Promise<void>,
 ) {
   return {
-    // The capture page is opened by whoever holds the link, without a key.
+    // The capture page is opened by whoever holds the link, without signing in.
     async upload(token: string) {
       const id = await hash(token);
       const accepted = acceptVideo(await store.find(id, now()));
@@ -46,9 +46,9 @@ export function captureActions(
         await store.forget(abandoned.map((video) => video.capture));
       }
     },
-    // Operations of the connection that started the capture.
-    forKey<T, E>(
-      key: Digest,
+    // Operations of the person whose AI started the capture.
+    forOwner<T, E>(
+      owner: OwnerId,
       register: (draft: Draft, source: { id: ItemId; gate: CaptureGate }) => Promise<Result<T, E>>,
     ) {
       return {
@@ -56,18 +56,18 @@ export function captureActions(
           const token = generateKey();
           const captureId = await hash(token);
           const expiresAt = now() + captureLifetimeMs;
-          await store.create({ id: captureId, key, expiresAt });
+          await store.create({ id: captureId, owner, expiresAt });
           return { token, captureId, expiresAt };
         },
         async video(captureId: Digest) {
-          const uploaded = uploadedVideo(await store.find(captureId, now(), key));
+          const uploaded = uploadedVideo(await store.find(captureId, now(), owner));
           if (!uploaded.ok) {
             return uploaded;
           }
           const token = generateKey();
           const granted = await store.grant({
             capture: captureId,
-            key,
+            owner,
             access: await hash(token),
             validUntil: now() + videoAccessLifetimeMs,
             now: now(),
@@ -75,14 +75,14 @@ export function captureActions(
           return granted ? ok(token) : err("capture_unavailable");
         },
         async review(captureId: Digest, input: Draft) {
-          const draft = reviewDraft(await store.find(captureId, now(), key), input);
+          const draft = reviewDraft(await store.find(captureId, now(), owner), input);
           if (!draft.ok) {
             return draft;
           }
           const confirmationId = generateKey();
           const saved = await store.saveReview({
             capture: captureId,
-            key,
+            owner,
             draft: draft.value,
             approval: await hash(confirmationId),
             now: now(),
@@ -91,7 +91,7 @@ export function captureActions(
         },
         async confirm(captureId: Digest, confirmationId: string) {
           const approval = await hash(confirmationId);
-          const approved = approvedDraft(await store.find(captureId, now(), key), approval);
+          const approved = approvedDraft(await store.find(captureId, now(), owner), approval);
           if (!approved.ok) {
             return approved;
           }

@@ -45,9 +45,15 @@ function purpose(returnTo: string) {
 
 export function loginPage(
   returnTo: string,
-  { google, notice }: { google: boolean; notice?: LoginNotice | undefined },
+  {
+    google,
+    notice,
+    app,
+  }: { google: boolean; notice?: LoginNotice | undefined; app?: string | undefined },
 ) {
-  const title = purpose(returnTo);
+  // An AI connects to a Google account only, so keys are not offered there.
+  const connecting = returnTo.startsWith("/oauth/");
+  const title = connecting ? `${app ?? "AI"}とつなぐ` : purpose(returnTo);
   // Keys open the item pages only.
   const keyPath = returnTo.startsWith("/items") ? returnTo : "/items";
   const keyForm = html`<form method="post" action="${keyPath}">
@@ -69,10 +75,14 @@ export function loginPage(
                 >${googleMark}Googleでログイン</a
               >
               <p class="note">受け取るのはメールアドレスだけで、ほかの利用者には表示しません。</p>
-              <details ${notice === "key" ? "open" : ""}>
-                <summary>発行済みの鍵でログイン</summary>
-                ${keyForm}
-              </details>`
+              ${
+                connecting
+                  ? ""
+                  : html`<details ${notice === "key" ? "open" : ""}>
+                      <summary>発行済みの鍵でログイン</summary>
+                      ${keyForm}
+                    </details>`
+              }`
           : html`<p>登録時に発行された鍵でログインしてください。</p>
               ${keyForm}`
       }
@@ -82,7 +92,10 @@ export function loginPage(
   );
 }
 
-export function accountPage(email: string | null) {
+type ConnectedApp = { id: string; name: string; since: Date };
+
+export function accountPage(email: string | null, apps: ReadonlyArray<ConnectedApp>) {
+  const day = new Intl.DateTimeFormat("ja-JP", { dateStyle: "medium", timeZone: "Asia/Tokyo" });
   return layout(
     "アカウント",
     html`<section class="panel">
@@ -93,8 +106,87 @@ export function accountPage(email: string | null) {
               <p class="identity">${email}</p>`
           : html`<p>発行済みの鍵でログインしています。</p>`
       }
+      ${
+        email
+          ? html`<h2>つないでいるAI</h2>
+              ${
+                apps.length
+                  ? html`<ul class="apps">
+                      ${apps.map(
+                        ({ id, name, since }) =>
+                          html`<li>
+                            <div>
+                              <strong>${name}</strong><small>${day.format(since)}から</small>
+                            </div>
+                            <form method="post" action="/account/disconnect">
+                              <input type="hidden" name="connection" value="${id}" />
+                              <button class="quiet" aria-label="${name}との接続を解除">解除</button>
+                            </form>
+                          </li>`,
+                      )}
+                    </ul>`
+                  : html`<p>まだありません。<a href="/guide">使い方ガイド</a>からつなげます。</p>`
+              }`
+          : ""
+      }
       <form method="post" action="/logout"><button class="quiet">ログアウト</button></form>
+      <p class="note">ログアウトしても、AIとの接続は続きます。</p>
       <p><a href="/guide">使い方ガイド</a></p>
     </section>`,
+  );
+}
+
+export function consentPage({
+  app,
+  email,
+  handle,
+  returnTo,
+}: {
+  app: string;
+  email: string | null;
+  handle: string;
+  returnTo: string;
+}) {
+  return layout(
+    `${app}とつなぐ`,
+    html`<section class="panel">
+      <h1>${app}とつなぐ</h1>
+      <p>${app}が、次のアカウントのあなたとしてswap-itemを使えるようになります。</p>
+      <div class="chosen">
+        <strong>${email ?? "Googleアカウント"}</strong>
+        <a href="/login/google?${new URLSearchParams({ return: returnTo }).toString()}"
+          >別のアカウントを使う</a
+        >
+      </div>
+      <h2>${app}ができること</h2>
+      <ul class="grants">
+        <li>商品と希望条件の確認・登録・変更・削除</li>
+        <li>撮影リンクの発行と、撮影した動画の確認</li>
+        <li>交換相手の検索と、交換候補の登録</li>
+        <li>交換の提案の確認と、あなたの返事の送信（承認すると取り消せません）</li>
+      </ul>
+      <p class="note">
+        メールアドレスは${app}に伝えません。接続は「アカウント」からいつでも解除できます。
+      </p>
+      <form method="post" action="/oauth/authorize" class="answers">
+        <input type="hidden" name="handle" value="${handle}" />
+        <button class="primary" name="answer" value="allow">許可してつなぐ</button>
+        <button class="quiet" name="answer" value="deny">キャンセル</button>
+      </form>
+    </section>`,
+  );
+}
+
+export function consentUnavailablePage() {
+  return layout(
+    "接続できませんでした",
+    html`<section class="panel">
+      <h1>接続できませんでした</h1>
+      <p>
+        接続の途中で時間が経ったか、対応していないAIからの接続です。ChatGPTかMuseに戻って、もう一度つないでください。
+      </p>
+      <p><a href="/guide">使い方ガイド</a></p>
+    </section>`,
+    false,
   );
 }

@@ -6,11 +6,14 @@ export const origin = "https://swap.test";
 
 type Google = Awaited<ReturnType<typeof fakeGoogle>>;
 
+// Workerは公開鍵を覚えておくため、同じプロセスのテストは同じ鍵を使う。
+const shared = fakeGoogle();
+
 /** WorkerからGoogleへの通信を代わりに受ける。 */
 export function setupGoogle() {
   let google: Google;
   beforeAll(async () => {
-    google = await fakeGoogle();
+    google = await shared;
   });
   beforeEach(() => {
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {

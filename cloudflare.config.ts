@@ -12,6 +12,9 @@ export default defineConfig(({ mode }) => {
       name: environment.workerName,
       compatibilityDate: "2026-12-08",
       entrypoint,
+      // Keeps what the code reports. Requests are not recorded: their URLs carry the tokens of
+      // recording links and sign-ins.
+      observability: { redactQueryString: true, logs: { enabled: true, invocationLogs: false } },
       triggers: [triggers.scheduled({ schedule: "*/15 * * * *" })],
       env: {
         DB: bindings.d1(environment.database),

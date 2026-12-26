@@ -7,7 +7,7 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
-  use: { locale: "ja-JP", trace: "on-first-retry" },
+  use: { ignoreHTTPSErrors: true, locale: "ja-JP", trace: "on-first-retry" },
   projects: [
     { name: "chrome", use: devices["Desktop Chrome"] },
     { name: "safari", use: devices["Desktop Safari"] },

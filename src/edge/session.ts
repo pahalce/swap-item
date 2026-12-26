@@ -25,15 +25,13 @@ export function keepKeySession(c: Context, session: string) {
   setCookie(c, keySession, session, { ...options(c), maxAge: sessionSeconds });
 }
 
-export async function viewer(c: Context<{ Bindings: Env }>) {
-  const { account, keySessionOwner } = services(c.env.DB);
+export async function googleViewer(c: Context<{ Bindings: Env }>) {
   const session = readSession(c);
+  return session ? services(c.env.DB).account.sessionOwner(session) : null;
+}
+export async function viewer(c: Context<{ Bindings: Env }>) {
   const key = getCookie(c, keySession);
-  return (
-    (session && (await account.sessionOwner(session))) ||
-    (key && (await keySessionOwner(key))) ||
-    null
-  );
+  return (await googleViewer(c)) ?? (key ? services(c.env.DB).keySessionOwner(key) : null);
 }
 
 export async function endSession(c: Context<{ Bindings: Env }>) {

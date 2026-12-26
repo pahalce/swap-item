@@ -309,7 +309,7 @@ describe("動画の投稿と閲覧", () => {
       object({ id: string() }),
       await d1.db.prepare("SELECT id FROM pending_videos").first(),
     );
-    await d1.db.prepare("UPDATE captures SET expires_at=0").run();
+    await d1.db.prepare("UPDATE item_captures SET expires_at=0").run();
     await services(d1.db, d1.photos).findExchanges();
     // Assert
     expect(response.status).toBe(400);
@@ -320,9 +320,9 @@ describe("動画の投稿と閲覧", () => {
     const owner = await member();
     const other = await member();
     await legacyPhoto(owner.owner);
-    const actions = await services(d1.db).authenticate(owner.muse);
-    const item = (await actions!.listItems())[0]!;
-    await actions!.setConditions({ itemId: item.id, alternatives: [["時計"]] });
+    const actions = services(d1.db).agent(owner.owner);
+    const item = (await actions.listItems())[0]!;
+    await actions.setConditions({ itemId: item.id, alternatives: [["時計"]] });
 
     // Act
     const photo = await request(item.photo!, other.cookie);
@@ -335,7 +335,7 @@ describe("動画の投稿と閲覧", () => {
     // Arrange
     const owner = await member();
     await legacyPhoto(owner.owner);
-    const item = (await (await services(d1.db).authenticate(owner.muse))!.listItems())[0]!;
+    const item = (await services(d1.db).agent(owner.owner).listItems())[0]!;
 
     // Act
     const response = await api(env(), owner.muse, "remove_item", { itemId: item.id });
@@ -377,7 +377,7 @@ describe("動画の投稿と閲覧", () => {
   it("投稿リンクが期限切れの時、動画を登録できないこと", async () => {
     // Arrange
     const { captureUrl: url } = await prepareVideo((await member()).muse);
-    await d1.db.prepare("UPDATE captures SET expires_at=0").run();
+    await d1.db.prepare("UPDATE item_captures SET expires_at=0").run();
 
     // Act
     const response = await upload(url);
@@ -394,8 +394,8 @@ describe("動画の投稿と閲覧", () => {
     await publish(a.muse, terms);
     await publish(b.muse, terms);
     await services(d1.db).findExchanges();
-    const actions = await services(d1.db).authenticate(a.muse);
-    const [offer] = await actions!.listProposals();
+    const actions = services(d1.db).agent(a.owner);
+    const [offer] = await actions.listProposals();
     const path = offer!.receive.video!;
     const watch = "/items/watch/" + offer!.receive.id;
 
@@ -407,7 +407,7 @@ describe("動画の投稿と閲覧", () => {
       { DB: d1.db, PHOTOS: d1.photos },
     );
     const unrelated = await request(path, other.cookie);
-    await actions!.respond({ proposalId: offer!.id, decision: "decline" });
+    await actions.respond({ proposalId: offer!.id, decision: "decline" });
     const after = await request(path, a.cookie);
 
     // Assert
@@ -426,8 +426,8 @@ describe("動画の投稿と閲覧", () => {
     await publish(a.muse, terms);
     await publish(b.muse, terms);
     await services(d1.db).findExchanges();
-    const actions = await services(d1.db).authenticate(a.muse);
-    const [offer] = await actions!.listProposals();
+    const actions = services(d1.db).agent(a.owner);
+    const [offer] = await actions.listProposals();
     const { id } = offer!.receive;
     const path = "/items/photos/" + id;
     await d1.photos.put(id, png, { httpMetadata: { contentType: "image/png" } });
@@ -435,7 +435,7 @@ describe("動画の投稿と閲覧", () => {
 
     // Act
     const pending = await request(path, a.cookie);
-    await actions!.respond({ proposalId: offer!.id, decision: "decline" });
+    await actions.respond({ proposalId: offer!.id, decision: "decline" });
     const declined = await request(path, a.cookie);
     const own = await request(path, b.cookie);
 

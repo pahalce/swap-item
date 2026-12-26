@@ -10,7 +10,7 @@ import type { ErrorCode } from "./messages.ts";
 import type { MatchingReport } from "../../modules/matching/domain.ts";
 
 type Items = ReturnType<typeof itemActions>;
-type Capture = ReturnType<ReturnType<typeof captureActions>["forKey"]>;
+type Capture = ReturnType<ReturnType<typeof captureActions>["forOwner"]>;
 export type Actions = ReturnType<typeof discoveryActions> &
   Omit<Items, "register"> &
   ReturnType<typeof exchangeActions> &

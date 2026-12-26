@@ -1,8 +1,12 @@
 import { test as base, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import { connect } from "node:net";
 import { migrate } from "drizzle-orm/d1/migrator";
 import { Miniflare, Response, convertV4MiniflareOptions } from "miniflare";
+import { array, object, parse, string, unknown } from "valibot";
 import { fakeGoogle, googleEnv } from "../tests/fake-google.ts";
 import { createDb } from "../src/adapters/outbound/d1/client.ts";
 
@@ -26,6 +30,8 @@ async function startWorker() {
     convertV4MiniflareOptions({
       host: "127.0.0.1",
       port: 0,
+      // Cookies with the __Host- prefix need https, as when deployed.
+      https: true,
       modules: true,
       scriptPath: `${output}/bundle/index.js`,
       compatibilityDate: "2026-12-08",
@@ -42,6 +48,23 @@ async function startWorker() {
   const db = await miniflare.getD1Database("DB");
   await migrate(createDb(db), { migrationsFolder: "./migrations" });
   return { miniflare, db, google, origin: (await miniflare.ready).origin };
+}
+
+// Other sites, such as ChatGPT's, are not there for the browser: the Worker answers for them,
+// so a test never leaves this machine and still follows a real redirect to another origin.
+async function startWeb(origin: string) {
+  const proxy = createServer();
+  proxy.on("connect", (_, browser) => {
+    const worker = connect(Number(new URL(origin).port), "127.0.0.1", () => {
+      browser.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+      worker.pipe(browser).pipe(worker);
+    });
+    worker.on("error", () => browser.destroy());
+    browser.on("error", () => worker.destroy());
+  });
+  proxy.listen(0, "127.0.0.1");
+  await once(proxy, "listening");
+  return proxy;
 }
 type Server = Awaited<ReturnType<typeof startWorker>>;
 
@@ -77,7 +100,9 @@ function createWorld({ db, origin, google }: Server, page: Page) {
           .prepare("INSERT INTO account_sessions VALUES (?,?,?)")
           .bind(createHash("sha256").update(session).digest("hex"), me, Date.now() + 3_600_000),
       ]);
-      await page.context().addCookies([{ name: "session", value: session, url: origin }]);
+      await page
+        .context()
+        .addCookies([{ name: "__Host-session", value: session, url: origin, secure: true }]);
     },
     async endSessions() {
       await db.prepare("DELETE FROM account_sessions").run();
@@ -99,6 +124,57 @@ function createWorld({ db, origin, google }: Server, page: Page) {
         });
       });
     },
+    // An AI that asks to connect. The browser goes back to its address, which `startWeb` answers.
+    async ai(redirectUri: string) {
+      const verifier = randomBytes(32).toString("hex");
+      const registered = await page.request.post(origin + "/oauth/register", {
+        data: { redirect_uris: [redirectUri], token_endpoint_auth_method: "none" },
+      });
+      const { client_id } = parse(object({ client_id: string() }), await registered.json());
+      const query = new URLSearchParams({
+        response_type: "code",
+        client_id,
+        redirect_uri: redirectUri,
+        state: "s",
+        code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+        code_challenge_method: "S256",
+      });
+      async function answer() {
+        await page.waitForURL((url) => url.href.startsWith(redirectUri));
+        return new URL(page.url()).searchParams;
+      }
+      return {
+        authorizeUrl: `${origin}/oauth/authorize?${query.toString()}`,
+        answer,
+        async token() {
+          const response = await page.request.post(origin + "/oauth/token", {
+            form: {
+              grant_type: "authorization_code",
+              code: (await answer()).get("code") ?? "",
+              redirect_uri: redirectUri,
+              code_verifier: verifier,
+              client_id,
+            },
+          });
+          return parse(object({ access_token: string() }), await response.json()).access_token;
+        },
+        // 0 when the connection is refused.
+        async toolCount(token: string) {
+          const response = await page.request.post(origin + "/mcp", {
+            headers: {
+              authorization: "Bearer " + token,
+              accept: "application/json, text/event-stream",
+            },
+            data: { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
+          });
+          if (response.status() === 401) {
+            return 0;
+          }
+          const tools = object({ result: object({ tools: array(unknown()) }) });
+          return parse(tools, await response.json()).result.tools.length;
+        },
+      };
+    },
     async likes() {
       const { results } = await db
         .prepare("SELECT t.title FROM interests i JOIN items t ON t.id=i.target ORDER BY t.title")
@@ -116,8 +192,20 @@ function createWorld({ db, origin, google }: Server, page: Page) {
 
 export const test = base.extend<
   { world: ReturnType<typeof createWorld>; swipe: ReturnType<typeof createHands> },
-  { server: Server }
+  { server: Server; web: string }
 >({
+  web: [
+    async ({ server }, use) => {
+      const proxy = await startWeb(server.origin);
+      const address = proxy.address();
+      await use(typeof address === "object" && address ? `http://127.0.0.1:${address.port}` : "");
+      proxy.close();
+    },
+    { scope: "worker" },
+  ],
+  proxy: async ({ web }, use) => {
+    await use({ server: web, bypass: "127.0.0.1" });
+  },
   server: [
     // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures from this pattern.
     async ({}, use) => {
@@ -129,9 +217,15 @@ export const test = base.extend<
   ],
   world: async ({ server, page }, use) => {
     await server.db.batch(
-      ["passes", "interests", "account_sessions", "accounts", "logins", "items"].map((table) =>
-        server.db.prepare(`DELETE FROM ${table}`),
-      ),
+      [
+        "passes",
+        "interests",
+        "account_sessions",
+        "accounts",
+        "logins",
+        "oauth_records",
+        "items",
+      ].map((table) => server.db.prepare(`DELETE FROM ${table}`)),
     );
     await use(createWorld(server, page));
   },

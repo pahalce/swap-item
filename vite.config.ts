@@ -152,6 +152,11 @@ export default defineConfig({
     // テストファイルごとにプロセスを作り直さず、起動と読み込みの時間を省く。
     // 同じプロセスで続けて動くため、偽の時刻やモックは各テストの後に必ず戻す。
     isolate: false,
+    // The OAuth library imports a module only Workers have.
+    alias: {
+      "cloudflare:workers": new URL("tests/cloudflare-workers.ts", import.meta.url).pathname,
+    },
+    server: { deps: { inline: ["@cloudflare/workers-oauth-provider"] } },
   },
   build: {
     minify: true,
