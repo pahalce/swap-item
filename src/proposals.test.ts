@@ -66,9 +66,14 @@ describe("マッチの情報", () => {
   it("マッチした時、どの画面からも自分が決める件数が分かり、2つの品と未回答であることが届くこと", async () => {
     const { taro, id, book, watch } = await matched();
 
-    const [home, { offers }] = await Promise.all([taro.page("/items"), taro.matches()]);
+    const [home, mine, { offers }] = await Promise.all([
+      taro.page("/items"),
+      taro.page("/items/mine"),
+      taro.matches(),
+    ]);
 
     expect(home).toContain("あなたが決めるマッチ1件");
+    expect(mine).toContain("あなたが決めるマッチ1件");
     expect(offers).toMatchObject([
       {
         id,

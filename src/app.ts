@@ -268,10 +268,12 @@ export function createApp(screens: Screens) {
     if (!pages) {
       return c.html(loginPage(returnPathKeepingOffer(c)));
     }
-    const unanswered = await pages.proposals.unanswered();
     const videoId = c.req.param("id");
     if (videoId) {
-      const video = await pages.viewableVideo(videoId);
+      const [video, unanswered] = await Promise.all([
+        pages.viewableVideo(videoId),
+        pages.proposals.unanswered(),
+      ]);
       if (!video) {
         return c.text("この動画は閲覧できません。", 404);
       }
@@ -280,7 +282,8 @@ export function createApp(screens: Screens) {
     if (c.req.path === "/items/mine") {
       const nonce = crypto.randomUUID();
       protect(c, nonce, true);
-      return c.html(inventoryPage(await pages.mine(), nonce, await pages.report(), unanswered));
+      const [items, report] = await Promise.all([pages.mine(), pages.report()]);
+      return c.html(inventoryPage(items, nonce, report, report?.unanswered ?? 0));
     }
     const query = c.req.query("q")?.trim().slice(0, 200) ?? "";
     const offset = Number(c.req.query("offset") ?? 0);
@@ -288,7 +291,10 @@ export function createApp(screens: Screens) {
       return c.body(null, 400);
     }
     const limit = 12;
-    const rows = await pages.browse(query, offset, limit);
+    const [rows, unanswered] = await Promise.all([
+      pages.browse(query, offset, limit),
+      pages.proposals.unanswered(),
+    ]);
     return c.html(catalogPage(rows, { query, offset, limit }, unanswered));
   });
 

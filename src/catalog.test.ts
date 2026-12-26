@@ -58,6 +58,27 @@ describe("商品の閲覧", () => {
     }
     expect(page).not.toContain("相手の品");
   });
+  it("品を登録していない人が自分の品を開いた時、決めるマッチの件数がない0件の画面が表示されること", async () => {
+    const { cookie } = await member();
+    await add("other", "相手の品");
+
+    const response = await request("/items/mine", cookie);
+
+    expect(response.status).toBe(200);
+    const page = await response.text();
+    expect(page).toContain("登録した品 0件");
+    expect(page).not.toContain("あなたが決めるマッチ");
+  });
+  it.each(["-1", "1.5", "abc", "1000001"])(
+    "一覧の開始位置が %s の時、400になること",
+    async (offset) => {
+      const { cookie } = await member();
+
+      const response = await request("/items?offset=" + offset, cookie);
+
+      expect(response.status).toBe(400);
+    },
+  );
   it("画像のない既存商品を開いた時、説明と画像未登録の表示が残ること", async () => {
     const { owner, cookie } = await member();
     await add(owner, "古い商品", "listed", null);
@@ -286,12 +307,15 @@ describe("動画の投稿と閲覧", () => {
       env(),
     );
     const unrelated = await request(path, other.cookie);
+    const unrelatedPage = await request(watch, other.cookie);
 
     expect(await page.text()).toContain(path);
     expect(playback.status).toBe(206);
     expect(playback.headers.get("Content-Range")).toBe("bytes 4-7/" + videoBytes.length);
     expect(await playback.text()).toBe("ftyp");
     expect(unrelated.status).toBe(404);
+    expect(unrelatedPage.status).toBe(404);
+    expect(await unrelatedPage.text()).toBe("この動画は閲覧できません。");
   });
   it("撮影リンクの到達確認をHEADで受けた時、リンクが使えることを返し撮影は続けられること", async () => {
     const { captureUrl } = await prepareVideo((await member()).token);
