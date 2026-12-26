@@ -28,6 +28,17 @@ describe("お互いの希望が合う組", () => {
       ["b本", "c時計"],
     ]);
   });
+  it("条件のタグの一部だけを満たす品の時、組にならないこと", () => {
+    const [mine, partly, fully] = parse(tuple([listing, listing, listing]), [
+      { id: "本", owner: "本人", revision: 1, tags: ["本"], criteria: [["カメラ", "美品"]] },
+      { id: "傷あり", owner: "A", revision: 1, tags: ["カメラ"], criteria: [["本"]] },
+      { id: "美品", owner: "B", revision: 1, tags: ["カメラ", "美品"], criteria: [["本"]] },
+    ]);
+
+    const pairs = pairsOf(mine, [partly, fully]);
+
+    expect(pairs.map((pair) => pair.map(({ give }) => give))).toEqual([["本", "美品"]]);
+  });
   it("どちらの品から探しても、同じ提案として識別されること", () => {
     const signatures = [pairsOf(book, [clock]), pairsOf(clock, [book])].flat().map(signatureOf);
 

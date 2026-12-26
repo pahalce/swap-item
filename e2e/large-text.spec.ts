@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, me, test } from "./world.ts";
+import { expect, matchesAndLikes, me, test } from "./world.ts";
 
 const doubledText = "--blink-settings=defaultFontSize=32";
 const narrowPhone = { width: 320, height: 568 };
@@ -43,6 +43,19 @@ test("ブラウザの文字を2倍にした時、スワイプの操作が1画面
     await sheet.getByRole("button", { name: "ほしい" }).click();
     await expect.poll(() => world.likes()).toEqual(["ケトル"]);
   });
+});
+
+test("ブラウザの文字を2倍にし、未決のマッチと「ほしい」がどちらも2桁の時、ナビと「ほしい」が欠けないこと", async ({
+  world,
+  swipe,
+}) => {
+  const counts = { unanswered: 88, likes: 38 };
+  await world.login();
+  await matchesAndLikes(world, counts);
+
+  await swipe.open();
+
+  await swipe.expectWholeHeader(counts);
 });
 
 test("ブラウザの文字を2倍にした時、注意書きを読んでからマッチを決められること", async ({
