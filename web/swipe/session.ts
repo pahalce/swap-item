@@ -104,6 +104,16 @@ export function useSwipeSession(data: PageData, client: Client) {
         client.decide({ itemId: offerId, targetId: card.id, decision }),
       ).then(
         async (match) => {
+          if (decision === "pass") {
+            if (match && !card.wanted) {
+              remains(card, match.proposalId);
+              dispatch({
+                type: "reliked",
+                card: { ...card, proposalId: match.proposalId, ended: false },
+              });
+            }
+            return;
+          }
           await flown;
           const listed = latest.current.likes.some(({ id }) => id === card.id);
           if (match && listed && stands(latest.current, key, choice)) {

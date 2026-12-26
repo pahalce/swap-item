@@ -181,8 +181,13 @@ describe("スワイプの記録", () => {
     const camera = await add("other", "カメラ", "本");
     await me.like(mine, camera);
 
-    await me.send("/decisions", { itemId: mine, targetId: camera, decision: "pass" });
+    const response = await me.send("/decisions", {
+      itemId: mine,
+      targetId: camera,
+      decision: "pass",
+    });
 
+    expect(await response.json()).toEqual({ match: null });
     expect(await me.deck(mine)).toMatchObject({ cards: [], likes: [] });
     const proposals = await d1.db.prepare("SELECT status FROM proposals").all();
     expect(proposals.results).toEqual([{ status: "cancelled" }]);
@@ -203,6 +208,25 @@ describe("スワイプの記録", () => {
     expect((await me.deck(mine)).likes).toEqual([camera]);
     const proposals = await d1.db.prepare("SELECT status FROM proposals").all();
     expect(proposals.results).toEqual([{ status: "pending" }]);
+  });
+  it("どちらかが返事をした後に見送った時、マッチも「ほしい」も残り、残ったマッチを返すこと", async () => {
+    const [me, someone] = [await member(), await member()];
+    const mine = await add(me.owner, "本", "絵");
+    const camera = await add(someone.owner, "カメラ", "本");
+    const match = await me.like(mine, camera);
+    await api(env(), someone.token, "respond_to_proposal", {
+      proposalId: match?.proposalId,
+      decision: "approve",
+    });
+
+    const response = await me.send("/decisions", {
+      itemId: mine,
+      targetId: camera,
+      decision: "pass",
+    });
+
+    expect(await response.json()).toEqual({ match });
+    expect(await me.deck(mine)).toMatchObject({ cards: [], likes: [camera] });
   });
   it("相手がマッチを断った時、「ほしい」には終わったと出て、外してもカードに戻らないこと", async () => {
     const [me, someone] = [await member(), await member()];
