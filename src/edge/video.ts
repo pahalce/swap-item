@@ -95,41 +95,71 @@ export async function discardVideos(bucket: Pick<R2Bucket, "delete">, ids: Array
   await bucket.delete(ids.flatMap((id) => [videoKey(id), photoKey(id)]));
 }
 
-export async function streamVideo(bucket: R2Bucket, id: string, range: string | undefined) {
+type ByteRange = { offset: number; length?: number } | { suffix: number };
+
+const exactInteger = (value: number) => Math.min(value, Number.MAX_SAFE_INTEGER);
+
+function requestedRange(header: string | undefined): ByteRange | "reversed" | undefined {
+  const [, first, last] = (header ? /^bytes=(\d*)-(\d*)$/u.exec(header) : null) ?? [];
+  if (!first) {
+    return last ? { suffix: exactInteger(Number(last)) } : undefined;
+  }
+  const offset = exactInteger(Number(first));
+  if (!last) {
+    return { offset };
+  }
+  if (Number(last) < Number(first)) {
+    return "reversed";
+  }
+  return { offset, length: exactInteger(exactInteger(Number(last)) - offset + 1) };
+}
+
+function servedBytes(range: ByteRange | undefined, size: number) {
+  if (!range) {
+    return { start: 0, length: size };
+  }
+  if ("suffix" in range) {
+    const start = Math.max(0, size - range.suffix);
+    return { start, length: size - start };
+  }
+  const { offset, length = size } = range;
+  return { start: offset, length: Math.min(length, size - offset) };
+}
+
+const rangeNotSatisfiable = (size: number) =>
+  new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + size } });
+
+export async function streamVideo(bucket: R2Bucket, id: string, header: string | undefined) {
   const key = videoKey(id);
-  const info = await bucket.head(key);
-  if (!info) {
-    return new Response(null, { status: 404 });
+  const range = requestedRange(header);
+  if (range === "reversed") {
+    const info = await bucket.head(key);
+    return info ? rangeNotSatisfiable(info.size) : new Response(null, { status: 404 });
   }
-  const { size } = info;
-  let start = 0,
-    end = size - 1;
-  const singleRange = range ? /^bytes=(\d*)-(\d*)$/u.exec(range) : null;
-  const partial = Boolean(singleRange && (singleRange[1] || singleRange[2]));
-  if (singleRange && partial) {
-    start = singleRange[1] ? Number(singleRange[1]) : Math.max(0, size - Number(singleRange[2]));
-    if (singleRange[1] && singleRange[2]) {
-      end = Math.min(end, Number(singleRange[2]));
+  let object;
+  try {
+    object = await bucket.get(key, range ? { range } : {});
+  } catch (error) {
+    const info = range && (await bucket.head(key));
+    if (!info || servedBytes(range, info.size).length > 0) {
+      throw error;
     }
-    if (start > end) {
-      return new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + size } });
-    }
+    return rangeNotSatisfiable(info.size);
   }
-  const length = end - start + 1;
-  const object = await bucket.get(key, { range: { offset: start, length } });
   if (!object) {
     return new Response(null, { status: 404 });
   }
+  const { start, length } = servedBytes(range, object.size);
   const headers = new Headers({
-    "Content-Type": info.httpMetadata?.contentType ?? "application/octet-stream",
+    "Content-Type": object.httpMetadata?.contentType ?? "application/octet-stream",
     "Content-Length": String(length),
     "Accept-Ranges": "bytes",
     "X-Content-Type-Options": "nosniff",
     "Cross-Origin-Resource-Policy": "same-origin",
     "Cache-Control": "private, no-store",
   });
-  if (partial) {
-    headers.set("Content-Range", "bytes " + start + "-" + end + "/" + size);
+  if (range) {
+    headers.set("Content-Range", "bytes " + start + "-" + (start + length - 1) + "/" + object.size);
   }
-  return new Response(object.body, { status: partial ? 206 : 200, headers });
+  return new Response(object.body, { status: range ? 206 : 200, headers });
 }
