@@ -1,6 +1,9 @@
 import { array, nullable, parse } from "valibot";
 import { card, interest, liked, resultItem } from "../../../modules/discovery/domain.ts";
 import { proposalId } from "../../../modules/exchange/domain.ts";
+import type { ItemId } from "../../../modules/item/domain.ts";
+import type { OwnerId } from "../../../modules/shared/domain.ts";
+import type { InterestInput } from "../../../modules/discovery/domain.ts";
 import type { DiscoveryRepository } from "../../../modules/discovery/ports.ts";
 import type { Database } from "./client.ts";
 import { published } from "./items.ts";
@@ -13,9 +16,34 @@ const undecided = `i.owner<>? AND ${published("i")}
          WHERE m.give=? AND m.receive=i.id AND p.status='declined')`;
 const cardColumns = "i.id,i.title,i.description,i.photo,i.video,i.tags";
 const withTags = (row: { tags: string }) => ({ ...row, tags: JSON.parse(row.tags) as unknown });
+const openMatchId = (id: unknown) => parse(nullable(proposalId), id ?? null);
 
 export function d1Discovery(db: Database): DiscoveryRepository {
   const client = db.$client;
+  const withdrawLike = (owner: OwnerId, { itemId, targetId }: InterestInput) => [
+    client
+      .prepare(`UPDATE proposals SET status='cancelled' WHERE status='pending'
+         AND id IN (SELECT proposal FROM participants WHERE owner=? AND give=? AND receive=?)
+         AND NOT EXISTS (SELECT 1 FROM participants WHERE proposal=proposals.id AND decision IS NOT NULL)`)
+      .bind(owner, itemId, targetId),
+    client
+      .prepare(`DELETE FROM interests WHERE give=? AND target=?
+         AND EXISTS (SELECT 1 FROM items WHERE id=? AND owner=?)
+         AND NOT EXISTS (SELECT 1 FROM participants m JOIN proposals p ON p.id=m.proposal
+           WHERE m.give=interests.give AND m.receive=interests.target AND p.status='pending')`)
+      .bind(itemId, targetId, itemId, owner),
+  ];
+  const selectOpenMatch = (owner: OwnerId, { itemId, targetId }: InterestInput) =>
+    client
+      .prepare(`SELECT p.id FROM participants m JOIN proposals p ON p.id=m.proposal
+       WHERE m.owner=? AND m.give=? AND m.receive=? AND p.status='pending' LIMIT 1`)
+      .bind(owner, itemId, targetId);
+  const upsertPass = (owner: OwnerId, targetId: ItemId, now: number) =>
+    client
+      .prepare(`INSERT INTO passes(owner,target,created_at)
+       SELECT ?,i.id,? FROM items i WHERE i.id=? AND i.owner<>? AND ${published("i")}
+       ON CONFLICT(owner,target) DO UPDATE SET created_at=excluded.created_at`)
+      .bind(owner, now, targetId, owner);
   return {
     async browseWithOneExtra(owner, { sort, limit, exclude }) {
       const order = sort === "random" ? "random()" : "created_at DESC,id DESC";
@@ -58,29 +86,20 @@ export function d1Discovery(db: Database): DiscoveryRepository {
         .run();
       return result.meta.changes === 1;
     },
-    async remove(owner, { itemId, targetId }) {
-      const [, removed] = await client.batch([
-        client
-          .prepare(`UPDATE proposals SET status='cancelled' WHERE status='pending'
-         AND id IN (SELECT proposal FROM participants WHERE owner=? AND give=? AND receive=?)
-         AND NOT EXISTS (SELECT 1 FROM participants WHERE proposal=proposals.id AND decision IS NOT NULL)`)
-          .bind(owner, itemId, targetId),
-        client
-          .prepare(`DELETE FROM interests WHERE give=? AND target=?
-         AND EXISTS (SELECT 1 FROM items WHERE id=? AND owner=?)
-         AND NOT EXISTS (SELECT 1 FROM participants m JOIN proposals p ON p.id=m.proposal
-           WHERE m.give=interests.give AND m.receive=interests.target AND p.status='pending')`)
-          .bind(itemId, targetId, itemId, owner),
-      ]);
+    async remove(owner, pair) {
+      const [, removed] = await client.batch(withdrawLike(owner, pair));
       return removed?.meta.changes === 1;
     },
-    async openMatch(owner, { itemId, targetId }) {
-      const id = await client
-        .prepare(`SELECT p.id FROM participants m JOIN proposals p ON p.id=m.proposal
-       WHERE m.owner=? AND m.give=? AND m.receive=? AND p.status='pending' LIMIT 1`)
-        .bind(owner, itemId, targetId)
-        .first("id");
-      return parse(nullable(proposalId), id);
+    async openMatch(owner, pair) {
+      return openMatchId(await selectOpenMatch(owner, pair).first("id"));
+    },
+    async passWithdrawingLike(owner, pair, now) {
+      const [, , passed, open] = await client.batch<{ id: unknown }>([
+        ...withdrawLike(owner, pair),
+        upsertPass(owner, pair.targetId, now),
+        selectOpenMatch(owner, pair),
+      ]);
+      return { passed: passed?.meta.changes === 1, openMatch: openMatchId(open?.results[0]?.id) };
     },
     async undecidedWithOneExtra(owner, itemId, limit) {
       const { results } = await client
@@ -116,15 +135,6 @@ export function d1Discovery(db: Database): DiscoveryRepository {
         .bind(itemId, owner)
         .all<{ tags: string }>();
       return parse(array(liked), results.map(withTags));
-    },
-    async pass(owner, targetId, now) {
-      const result = await client
-        .prepare(`INSERT INTO passes(owner,target,created_at)
-       SELECT ?,i.id,? FROM items i WHERE i.id=? AND i.owner<>? AND ${published("i")}
-       ON CONFLICT(owner,target) DO UPDATE SET created_at=excluded.created_at`)
-        .bind(owner, now, targetId, owner)
-        .run();
-      return result.meta.changes === 1;
     },
     async hasPassed(owner) {
       const row = await client

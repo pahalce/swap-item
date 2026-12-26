@@ -38,13 +38,11 @@ export function swipeActions(
     },
     async decide({ decision, ...pair }: InferOutput<typeof swipeInput>) {
       if (decision === "pass") {
-        const withdrawEarlierLike = () => repo.remove(owner, pair);
-        await withdrawEarlierLike();
-        if (!(await repo.pass(owner, pair.targetId, now()))) {
+        const { passed, openMatch } = await repo.passWithdrawingLike(owner, pair, now());
+        if (!passed) {
           return err("target_unavailable");
         }
-        const proposalId = await repo.openMatch(owner, pair);
-        return ok({ match: proposalId && { proposalId } });
+        return ok({ match: openMatch && { proposalId: openMatch } });
       }
       if (!(await repo.register(owner, pair, newId()))) {
         const offered = await repo.isOffered(owner, pair.itemId);

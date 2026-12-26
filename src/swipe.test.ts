@@ -303,6 +303,41 @@ describe("スワイプの記録", () => {
     expect(await response.json()).toEqual({ match });
     expect(await me.deck(mine)).toMatchObject({ cards: [], likes: [camera] });
   });
+  it("「ほしい」に入れた品が公開を終えた後に見送った時、409を返し、「ほしい」とまだ返事のないマッチは消えること", async () => {
+    const { me, mine, camera } = await matched();
+    await d1.db.prepare("UPDATE items SET search_text=NULL WHERE id=?").bind(camera).run();
+
+    const response = await me.send("/decisions", {
+      itemId: mine,
+      targetId: camera,
+      decision: "pass",
+    });
+
+    expect(response.status).toBe(409);
+    const interests = d1.db.prepare("SELECT target FROM interests WHERE give=?").bind(mine);
+    expect((await interests.all()).results).toEqual([]);
+    const proposals = await d1.db.prepare("SELECT status FROM proposals").all();
+    expect(proposals.results).toEqual([{ status: "cancelled" }]);
+  });
+  it("見送りの保存に失敗した時、「ほしい」とマッチが残ること", async () => {
+    const { me, mine, camera } = await matched();
+    await d1.db
+      .prepare(
+        "CREATE TRIGGER fail_pass BEFORE INSERT ON passes BEGIN SELECT RAISE(ABORT,'fail'); END",
+      )
+      .run();
+
+    const response = await me.send("/decisions", {
+      itemId: mine,
+      targetId: camera,
+      decision: "pass",
+    });
+
+    expect(response.status).toBe(500);
+    expect((await me.deck(mine)).likes).toEqual([camera]);
+    const proposals = await d1.db.prepare("SELECT status FROM proposals").all();
+    expect(proposals.results).toEqual([{ status: "pending" }]);
+  });
   it("相手がマッチを断った時、「ほしい」には終わったと出て、外してもカードに戻らないこと", async () => {
     const { me, someone, mine, camera, match } = await matched();
     await api(env(), someone.token, "respond_to_proposal", {
