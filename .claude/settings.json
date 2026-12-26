@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/mutation-hook.ts\"",
+            "timeout": 300,
+            "statusMessage": "mutation testを実行中"
+          }
+        ]
+      }
+    ]
+  }
+}

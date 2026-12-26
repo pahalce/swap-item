@@ -27,6 +27,8 @@ const config = {
     "web/match/main.ts!",
     "scripts/**/*.ts",
     "vitest.browser.config.ts",
+    "vitest.domain.config.ts",
+    "mutator.config.ts",
     ".storybook/*.ts",
   ],
   include: [...defaultIssueTypes, "cycles"],

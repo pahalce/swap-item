@@ -1,3 +1,3 @@
 vp staged
-vp run knip
-vp run test
+vp run knip:cached
+vp run test:cached
