@@ -51,6 +51,12 @@ gh release create v0.1.0 --target main --generate-notes
 
 初回デプロイ前に、staging は `swap-item-stg-photos`、production は `swap-item-photos` を非公開バケットとして用意する。Worker の `PHOTOS` バインディングは環境ごとの Worker 名から決まる。公開アクセスは有効にしない。ローカル開発ではエミュレーターを使用する。動画の保存と読み出しにはR2の利用料が発生し得る。
 
+## AIの接続先
+
+AIに設定するMCPサーバーのURLは、環境ごとに `https://<ホスト>/mcp` で固定。追加の設定は要らず、Googleログインを設定すると使えるようになる。
+
+ChatGPTやMuseから接続できない時は、Workers Logsの `Rejected OAuth client registration` を確認する。AI側の戻り先が変わっていれば、記録されたアドレスを確かめて `src/edge/apps.ts` に足す。
+
 ## Googleログインの設定
 
 WebのログインにはGoogleのOAuthクライアントを使う。設定がない環境では「Googleでログイン」のボタンが出ない。

@@ -23,6 +23,7 @@
     "seed:local": "node scripts/seed.ts --local"
   },
   "dependencies": {
+    "@cloudflare/workers-oauth-provider": "^1.5.0",
     "@fontsource/line-seed-jp": "5.3.3",
     "@modelcontextprotocol/server": "^2.5.0",
     "@ui-sdk/core": "0.1.0-beta.26",

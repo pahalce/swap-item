@@ -34,7 +34,7 @@ export function d1Items(db: Database): ItemRepository {
       const insert = db.$client
         .prepare(`INSERT INTO items(id,owner,title,description,preference,photo,video,tags,criteria,search_text,created_at)
       SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM items WHERE owner=? AND exchanged=0)<?
-      ${gate ? "AND EXISTS (SELECT 1 FROM captures c JOIN invitations i ON c.invitation=i.digest JOIN pending_videos v ON v.capture=c.digest WHERE c.digest=? AND i.owner=? AND c.expires_at>? AND v.approval=? AND v.id=?)" : ""}`)
+      ${gate ? "AND EXISTS (SELECT 1 FROM item_captures c JOIN pending_videos v ON v.capture=c.digest WHERE c.digest=? AND c.owner=? AND c.expires_at>? AND v.approval=? AND v.id=?)" : ""}`)
         .bind(
           item.id,
           item.owner,
@@ -58,7 +58,7 @@ export function d1Items(db: Database): ItemRepository {
       const [result] = await db.$client.batch([
         insert,
         db.$client
-          .prepare("DELETE FROM captures WHERE digest=? AND changes()=1")
+          .prepare("DELETE FROM item_captures WHERE digest=? AND changes()=1")
           .bind(gate.capture),
         db.$client
           .prepare("DELETE FROM pending_videos WHERE capture=? AND changes()=1")

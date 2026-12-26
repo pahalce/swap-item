@@ -26,6 +26,7 @@ import { digest, ownerId } from "./modules/shared/domain.ts";
 import type { OwnerId } from "./modules/shared/domain.ts";
 import { accountActions } from "./modules/account/application.ts";
 import { d1Accounts } from "./adapters/outbound/d1/accounts.ts";
+import { d1OauthRecords } from "./adapters/outbound/d1/oauth.ts";
 import { discardMedia } from "./edge/photos.ts";
 
 async function hash(text: string) {
@@ -83,12 +84,10 @@ export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">)
     },
     analysisVideo: (token: string) => capture.analysisVideo(token),
     captureUpload: (token: string) => capture.upload(token),
-    async authenticate(key: string) {
-      const connection = await hash(key);
-      const owner = await lookupOwner(db, connection);
-      if (!owner) {
-        return null;
-      }
+    keyOwner: async (key: string) => lookupOwner(db, await hash(key)),
+    oauthRecords: d1OauthRecords(db, Date.now),
+    // What an AI may do for the person it is connected to.
+    agent(owner: OwnerId) {
       const items = itemActions(
         d1Items(db),
         owner,
@@ -97,7 +96,7 @@ export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">)
       );
       return {
         report: () => latestReport(db, owner),
-        ...capture.forKey(connection, (draft, { id, gate }) =>
+        ...capture.forOwner(owner, (draft, { id, gate }) =>
           items.register(draft, { id, video: videoPath(id), gate }),
         ),
         ...discoveryActions(d1Discovery(db), owner, () => crypto.randomUUID()),

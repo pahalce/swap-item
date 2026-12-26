@@ -56,6 +56,18 @@ h2{font-size:18px;line-height:1.45;margin:0 0 10px;white-space:pre-line}
 .panel .quiet:hover{background:#f6f7f9}
 .panel form + p,details + p{margin-top:20px}
 .panel summary{min-height:44px;display:list-item;padding:10px 0}
+.panel h2{margin:32px 0 8px}
+.apps,.grants{margin:0;padding:0;list-style:none}
+.apps li{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid #d9dce3;padding:12px 0}
+.apps small{display:block;color:#5b616e;font-size:13px}
+.apps form{margin:0}
+.grants{padding-left:1.3em;list-style:disc;font-size:14px}
+.grants li{margin:6px 0;text-wrap:pretty;word-break:auto-phrase}
+.grants + p{margin-top:16px}
+.chosen{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;background:#eceef2;border-radius:12px;padding:14px 16px;margin:16px 0}
+.chosen a{font-size:13px}
+.answers{display:grid;gap:10px}
+.answers button{min-height:48px}
 .identity{font-size:17px;font-weight:600;color:#14161c}
 :focus-visible{outline:3px solid #14161c;outline-offset:3px}
 [role=alert]{color:#b02808}

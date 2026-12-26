@@ -7,7 +7,8 @@ import { services } from "../composition.ts";
 import { returnPath } from "../modules/account/domain.ts";
 import { callbackPath, googleClient, googleIdentity, googleLoginUrl } from "./google.ts";
 import { protect, sameOrigin } from "./guard.ts";
-import { endSession, keepLogin, keepSession, takeLogin, viewer } from "./session.ts";
+import { connectedApps, oauthOf } from "./oauth.ts";
+import { endSession, keepLogin, keepSession, takeLogin, googleViewer, viewer } from "./session.ts";
 
 export const auth = new Hono<{ Bindings: Env }>();
 
@@ -75,7 +76,24 @@ auth.get("/account", async (c) => {
     return askToLogIn(c, "/account");
   }
   protect(c, "", true);
-  return c.html(accountPage(await accountOf(c).email(owner)));
+  const [email, connections] = await Promise.all([
+    accountOf(c).email(owner),
+    googleClient(c.env) ? connectedApps(c, owner) : [],
+  ]);
+  return c.html(accountPage(email, connections));
+});
+
+auth.post("/account/disconnect", async (c) => {
+  protect(c);
+  const owner = await googleViewer(c);
+  if (!sameOrigin(c) || !owner) {
+    return c.body(null, 403);
+  }
+  const { connection } = await c.req.parseBody();
+  if (typeof connection === "string") {
+    await oauthOf(c).revokeGrant(connection, owner);
+  }
+  return c.redirect("/account", 303);
 });
 
 auth.post("/logout", async (c) => {

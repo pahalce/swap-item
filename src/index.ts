@@ -22,6 +22,7 @@ import { services } from "./composition.ts";
 import { loginPage } from "./adapters/inbound/account.ts";
 import { auth } from "./edge/auth.ts";
 import { googleClient } from "./edge/google.ts";
+import { challenge, oauth, tokenOwner } from "./edge/oauth.ts";
 import { protect, sameOrigin } from "./edge/guard.ts";
 import { keepKeySession, viewer } from "./edge/session.ts";
 import type { Context } from "hono";
@@ -41,6 +42,7 @@ app.get("/health", async (c) => {
 });
 
 app.route("/", auth);
+app.route("/", oauth);
 
 app.get("/", (c) => c.redirect("/guide"));
 app.get("/guide", (c) => {
@@ -256,14 +258,20 @@ app.on("GET", paths, async (c) => {
 });
 
 // Tell MCP clients and agents whether the key is missing or wrong, and where to get one.
-function unauthorized(c: Context, missing: boolean) {
+function unauthorized(c: Context<{ Bindings: Env }>, missing: boolean) {
   const guide = new URL("/guide", c.req.url).href;
-  const message = missing
-    ? `鍵が指定されていません。AuthorizationヘッダーにBearerトークンを指定するか、ChatGPT用の接続URLを使ってください。鍵の発行と設定手順: ${guide}`
-    : `鍵が無効です。鍵の発行時に表示された値をそのまま設定しているか確認してください。鍵を失った場合は利用者IDを添えて運営に連絡してください。手順: ${guide}`;
+  const message = usesGoogle(c)
+    ? `Googleアカウントでの接続が必要です。AIの設定でMCPサーバーのURLに ${new URL("/mcp", c.req.url).href} を指定し、認証にOAuthを選んで接続し直してください。手順: ${guide}`
+    : missing
+      ? `鍵が指定されていません。AuthorizationヘッダーにBearerトークンを指定するか、ChatGPT用の接続URLを使ってください。鍵の発行と設定手順: ${guide}`
+      : `鍵が無効です。鍵の発行時に表示された値をそのまま設定しているか確認してください。鍵を失った場合は利用者IDを添えて運営に連絡してください。手順: ${guide}`;
   c.header(
     "WWW-Authenticate",
-    missing ? 'Bearer realm="swap-item"' : 'Bearer realm="swap-item", error="invalid_token"',
+    [
+      'Bearer realm="swap-item"',
+      ...(missing ? [] : ['error="invalid_token"']),
+      ...(usesGoogle(c) ? [challenge(c)] : []),
+    ].join(", "),
   );
   if (c.req.param("operation")) {
     return c.json({ error: message, guide }, 401);
@@ -274,8 +282,20 @@ function unauthorized(c: Context, missing: boolean) {
   );
 }
 
+// A key is 64 hex digits; tokens from signing in with Google are not.
+async function connectionOwner(c: Context<{ Bindings: Env }>, token: string) {
+  if (/^[a-f0-9]{64}$/u.test(token)) {
+    return services(c.env.DB).keyOwner(token);
+  }
+  return usesGoogle(c) ? tokenOwner(c, token) : null;
+}
+
 app.get("/openapi.json", (c) => c.json(specification(new URL(c.req.url).origin)));
 app.on(["GET", "DELETE"], "/mcp/:invite?", (c) => {
+  // Clients may look for the sign-in instructions with a GET.
+  if (usesGoogle(c) && !c.req.header("Authorization") && !c.req.param("invite")) {
+    return unauthorized(c, true);
+  }
   c.header("Allow", "POST");
   c.header("Cache-Control", "no-store");
   return c.body(null, 405);
@@ -285,14 +305,16 @@ app.on("POST", ["/mcp/:invite?", "/api/:operation"], async (c) => {
   if (!sameOrigin(c)) {
     return c.body(null, 403);
   }
-  const key =
-    c.req.header("Authorization")?.match(/^Bearer ([a-f0-9]{64})$/iu)?.[1] ?? c.req.param("invite");
-  const valid = key !== undefined && /^[a-f0-9]{64}$/u.test(key);
-  const authenticated = valid ? await services(c.env.DB, c.env.PHOTOS).authenticate(key) : null;
-  if (!authenticated) {
+  const token =
+    c.req.header("Authorization")?.match(/^Bearer (\S+)$/iu)?.[1] ?? c.req.param("invite");
+  const owner = token ? await connectionOwner(c, token) : null;
+  if (!owner) {
     return unauthorized(c, !c.req.header("Authorization") && !c.req.param("invite"));
   }
-  const actions = { ...authenticated, origin: new URL(c.req.url).origin };
+  const actions = {
+    ...services(c.env.DB, c.env.PHOTOS).agent(owner),
+    origin: new URL(c.req.url).origin,
+  };
   const operation = c.req.param("operation");
   // Headers set on `c` are not added to a Response built elsewhere.
   const response = await (operation
@@ -304,6 +326,8 @@ app.on("POST", ["/mcp/:invite?", "/api/:operation"], async (c) => {
 
 export default Object.assign(app, {
   async scheduled(_event: ScheduledController, env: Env) {
-    await services(env.DB, env.PHOTOS).findExchanges();
+    const actions = services(env.DB, env.PHOTOS);
+    await actions.findExchanges();
+    await actions.oauthRecords.purge();
   },
 });
