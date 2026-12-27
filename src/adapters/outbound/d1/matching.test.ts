@@ -6,7 +6,7 @@ import { proposalId } from "../../../modules/exchange/domain.ts";
 import { itemId } from "../../../modules/item/domain.ts";
 import { ownerId } from "../../../modules/shared/domain.ts";
 import { d1Discovery } from "./discovery.ts";
-import { d1Matching } from "./matching.ts";
+import { matchIfMutual } from "./matching.ts";
 import { d1Proposals } from "./proposals.ts";
 
 const d1 = setupTestD1();
@@ -21,7 +21,7 @@ async function likeEachOther(one: string, other: string) {
   await like(other, one);
 }
 const match = (give: string, target: string, id: string) =>
-  d1Matching(d1.client).matchIfMutual(pair(give, target), parse(proposalId, id), 1);
+  matchIfMutual(d1.client, pair(give, target), parse(proposalId, id), 1);
 async function storeItems(...owners: Array<string>) {
   for (const owner of owners) {
     await storeItem(d1.db, { id: owner, owner, tags: ["本"] });

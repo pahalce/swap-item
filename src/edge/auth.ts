@@ -25,7 +25,7 @@ function askToLogIn(
   notice?: LoginNotice,
   status: 200 | 400 | 502 = 200,
 ) {
-  protect(c, "", true);
+  protect(c);
   return c.html(loginPage(returnTo, { notice }), status);
 }
 
@@ -67,7 +67,7 @@ auth.get("/account", async (c) => {
   if (!owner) {
     return askToLogIn(c, "/account");
   }
-  protect(c, "", true);
+  protect(c);
   const [email, connections, unanswered] = await Promise.all([
     accountOf(c).email(owner),
     connectedApps(c, owner),

@@ -114,7 +114,7 @@ function refuse(c: Context<App>, error: unknown) {
 
 function protectConsent(c: Context<App>) {
   const noFormActionSoTheAnswerCanRedirectToTheApp = "";
-  protect(c, "", true, false, noFormActionSoTheAnswerCanRedirectToTheApp);
+  protect(c, "", false, noFormActionSoTheAnswerCanRedirectToTheApp);
 }
 
 oauth.get(authorizePath, async (c) => {

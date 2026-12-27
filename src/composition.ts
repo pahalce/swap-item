@@ -7,7 +7,7 @@ import { discoveryActions, swipeActions } from "./modules/discovery/application.
 import { createDb, healthy } from "./adapters/outbound/d1/client.ts";
 import { browseItems, d1Items, viewableMedia } from "./adapters/outbound/d1/items.ts";
 import { currentReport } from "./adapters/outbound/d1/reports.ts";
-import { d1Matching } from "./adapters/outbound/d1/matching.ts";
+import { matchIfMutual } from "./adapters/outbound/d1/matching.ts";
 import { d1Proposals } from "./adapters/outbound/d1/proposals.ts";
 import { captureActions } from "./modules/capture/application.ts";
 import { itemActions } from "./modules/item/application.ts";
@@ -42,8 +42,8 @@ export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">)
     photos ? (ids) => discardVideos(photos, ids) : undefined,
   );
   const oauthRecords = d1OauthRecords(db, Date.now);
-  const matchIfMutual: MatchIfMutual = (pair) =>
-    d1Matching(db).matchIfMutual(pair, parse(proposalId, generateKey()), Date.now());
+  const matchNow: MatchIfMutual = (pair) =>
+    matchIfMutual(db, pair, parse(proposalId, generateKey()), Date.now());
   return {
     healthy: () => healthy(db),
     account: accountActions(d1Accounts(db), hash, generateKey, newOwner, Date.now),
@@ -54,7 +54,7 @@ export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">)
         report: () => currentReport(db, owner, Date.now()),
         mine: () => d1Items(db).inventory(owner),
         proposals: exchangeActions(d1Proposals(db), owner),
-        ...swipeActions(d1Discovery(db), owner, matchIfMutual, () => crypto.randomUUID(), Date.now),
+        ...swipeActions(d1Discovery(db), owner, matchNow, () => crypto.randomUUID(), Date.now),
         browse: (query: string, offset: number, limit: number) =>
           browseItems(db, query, offset, limit),
       };
@@ -79,7 +79,7 @@ export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">)
             gate,
           }),
         ),
-        ...discoveryActions(d1Discovery(db), owner, matchIfMutual, () => crypto.randomUUID()),
+        ...discoveryActions(d1Discovery(db), owner, matchNow, () => crypto.randomUUID()),
         ...items,
         ...exchangeActions(d1Proposals(db), owner),
       };
