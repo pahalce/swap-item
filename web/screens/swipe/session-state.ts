@@ -5,6 +5,7 @@ type Entry = { key: string; card: DealtCard; decision: Decision | null; choice: 
 type Pair = { offerId: string; id: string };
 export type State = {
   offerId: string | null;
+  deal: number;
   entries: ReadonlyArray<Entry>;
   index: number;
   hasMore: boolean;
@@ -29,14 +30,15 @@ type Action =
 
 const visibleCards = 3;
 
-const fresh = (cards: ReadonlyArray<DealtCard>): Array<Entry> =>
-  cards.map((card) => ({ key: card.id, card, decision: null, choice: 0 }));
+const fresh = (cards: ReadonlyArray<DealtCard>, deal: number): Array<Entry> =>
+  cards.map((card) => ({ key: `${card.id}@${deal}`, card, decision: null, choice: 0 }));
 
-export function openDeck(offerId: string | null, deck: Deck | null): State {
+export function openDeck(offerId: string | null, deck: Deck | null, deal = 0): State {
   const likes = deck?.likes ?? [];
   return {
     offerId,
-    entries: fresh(deck?.cards ?? []),
+    deal,
+    entries: fresh(deck?.cards ?? [], deal),
     index: 0,
     hasMore: deck?.hasMore ?? false,
     hasPassed: deck?.hasPassed ?? false,
@@ -84,7 +86,10 @@ function settle(before: State, settled: Settled): State {
 export function reduce(state: State, action: Action): State {
   switch (action.type) {
     case "dealt":
-      return { ...openDeck(action.offerId, action.deck), matched: state.matched };
+      return {
+        ...openDeck(action.offerId, action.deck, state.deal + 1),
+        matched: state.matched,
+      };
     case "refilled": {
       if (action.offerId !== state.offerId) {
         return state;
@@ -93,7 +98,7 @@ export function reduce(state: State, action: Action): State {
       const added = action.deck.cards.filter(({ id }) => !known.has(id));
       return {
         ...state,
-        entries: [...state.entries, ...fresh(added)],
+        entries: [...state.entries, ...fresh(added, state.deal)],
         hasMore: action.deck.hasMore,
         hasPassed: action.deck.hasPassed,
       };
