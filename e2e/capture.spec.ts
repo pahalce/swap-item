@@ -20,6 +20,8 @@ const chooseVideoOfSize = (page: Page, bytes: number) =>
     input.dispatchEvent(new Event("change"));
   }, bytes);
 
+const untilStillIsGivenUpMs = 3000;
+
 const pauseClock = async (page: Page) => {
   await page.clock.install({ time: 0 });
   await page.clock.pauseAt(60_000);
@@ -28,6 +30,8 @@ const pauseClock = async (page: Page) => {
 const filmAndSend = async (page: Page) => {
   await expect(page.getByRole("button", { name: "端末のカメラで撮る" })).toBeVisible();
   await page.locator("input[type=file]").setInputFiles(headerOnlyVideo);
+  await expect(page.getByRole("button", { name: "送る" })).toBeVisible();
+  await page.clock.runFor(untilStillIsGivenUpMs);
   await page.getByRole("button", { name: "送る" }).click();
   await expect(page.getByRole("heading", { name: "撮影できました" })).toBeVisible();
 };
@@ -36,8 +40,8 @@ const chat = "https://chat.example/";
 const openChat = async (page: Page, link: string) => {
   await page.route(chat, (route) =>
     route.fulfill({
-      contentType: "text/html; charset=utf-8",
-      body: `<a href="${link}">撮影する</a><a href="${link}" target="_blank">新しいタブで撮影する</a>`,
+      contentType: "text/html",
+      body: `<meta charset="utf-8"><a href="${link}">撮影する</a><a href="${link}" target="_blank">新しいタブで撮影する</a>`,
     }),
   );
   await page.goto(chat);
@@ -203,7 +207,6 @@ test("動画を選んで送った時、画面が変わるたびに、その見�
   page,
   world,
 }) => {
-  await pauseClock(page);
   await page.goto(await world.captureLink());
   await expect(page.getByRole("button", { name: "端末のカメラで撮る" })).toBeVisible();
 
