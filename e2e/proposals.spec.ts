@@ -241,12 +241,11 @@ test("返事が届かない間に相手が先に決めた時、返事がまだ�
 test("返事を待つ画面に戻ってきた時、終わったマッチの結果に変わること", async ({ page, world }) => {
   const id = await openMatch(page, world, { approved: [me] });
   await expect(page.getByRole("heading", { name: "相手の返事待ちです" })).toBeVisible();
-  await page.waitForLoadState("networkidle");
   await world.cancel(id);
 
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
 
-  await expect(page.getByRole("heading", { name: "相手の返事待ちです" })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "このマッチは終わりました" })).toBeVisible();
 });
 
 test("品の写真が読めない時、壊れた画像の代わりに頭文字が出ること", async ({ page, world }) => {

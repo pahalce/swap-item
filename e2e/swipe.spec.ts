@@ -177,13 +177,14 @@ test("カードを上下に動かしても、ページが動いたり更新さ�
   await world.item({ title: "ケトル", owner: "b" });
   await swipe.open();
   await expect(swipe.title()).toHaveText("ケトル");
+  const before = await swipe.top.boundingBox();
 
   const held = await swipe.hold(0, { y: 160 });
-  const scrolled = await page.evaluate(() => [scrollX, scrollY]);
+  const during = await swipe.top.boundingBox();
   await held.rest();
   await held.up();
 
-  expect(scrolled).toEqual([0, 0]);
+  expect((during?.y ?? 0) - (before?.y ?? 0)).toBeCloseTo(160);
   const { width, content } = await page.evaluate(() => ({
     width: document.body.getBoundingClientRect().width,
     content: document.documentElement.scrollWidth,
