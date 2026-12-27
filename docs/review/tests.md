@@ -3,6 +3,7 @@ name: テスト
 applies_to:
   - "**/*.test.ts"
   - "tests/**"
+  - "e2e/**"
 ---
 
 # テストのチェックリスト

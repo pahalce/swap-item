@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { parseChecklist, selectChecklists } from "./checklists.ts";
 
@@ -49,5 +50,14 @@ describe("変更に応じたチェックリストの選択", () => {
     const selected = selectChecklists([domain], changed);
 
     expect(selected).toEqual([]);
+  });
+
+  it("E2Eのシナリオだけを変更した時、テストのチェックリストを選ぶこと", () => {
+    const path = "docs/review/tests.md";
+    const tests = parseChecklist(path, readFileSync(path, "utf8"));
+
+    const selected = selectChecklists(tests ? [tests] : [], ["e2e/swipe.spec.ts"]);
+
+    expect(selected).toMatchObject([{ path, files: ["e2e/swipe.spec.ts"] }]);
   });
 });
