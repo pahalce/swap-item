@@ -5,7 +5,7 @@ import { origin } from "../tests/google.ts";
 import { setupMembers } from "../tests/members.ts";
 import { storeItem } from "../tests/stored-item.ts";
 import type { StoredState } from "../tests/stored-item.ts";
-import { api } from "../tests/video.ts";
+import { callTool } from "../tests/oauth.ts";
 import app from "../tests/app.ts";
 import { disconnectBeforeFirstBatch } from "../tests/disconnect.ts";
 import { deck as deckData, swipeData } from "../web/contract.ts";
@@ -113,7 +113,7 @@ describe("スワイプの情報", () => {
     const { me, mine, match } = await matched();
     const before = await read(me, "?item=" + mine);
 
-    await api(env(), me.token, "respond_to_proposal", {
+    await callTool(env(), me.token, "respond_to_proposal", {
       proposalId: match?.proposalId,
       decision: "approve",
     });
@@ -202,8 +202,8 @@ describe("スワイプの記録", () => {
     expect(match).toEqual({ proposalId: expect.any(String) });
     expect(await me.deck(mine)).toMatchObject({ cards: [], likes: [camera] });
     for (const { token } of [me, someone]) {
-      const response = await api(env(), token, "list_proposals", {});
-      expect(await response.json()).toMatchObject([{ id: match?.proposalId, decision: null }]);
+      const proposals = await callTool(env(), token, "list_proposals");
+      expect(proposals).toMatchObject([{ id: match?.proposalId, decision: null }]);
     }
   });
   it.each([
@@ -321,7 +321,7 @@ describe("スワイプの記録", () => {
   });
   it("どちらかが返事をした後に「ほしい」から外そうとした時、マッチも「ほしい」も残ること", async () => {
     const { me, someone, mine, camera, match } = await matched();
-    await api(env(), someone.token, "respond_to_proposal", {
+    await callTool(env(), someone.token, "respond_to_proposal", {
       proposalId: match?.proposalId,
       decision: "approve",
     });
@@ -335,7 +335,7 @@ describe("スワイプの記録", () => {
   });
   it("どちらかが返事をした後に見送った時、マッチも「ほしい」も残り、残ったマッチを返すこと", async () => {
     const { me, someone, mine, camera, match } = await matched();
-    await api(env(), someone.token, "respond_to_proposal", {
+    await callTool(env(), someone.token, "respond_to_proposal", {
       proposalId: match?.proposalId,
       decision: "approve",
     });
@@ -386,7 +386,7 @@ describe("スワイプの記録", () => {
   });
   it("相手がマッチを断った時、「ほしい」には終わったと出て、外してもカードに戻らないこと", async () => {
     const { me, someone, mine, camera, match } = await matched();
-    await api(env(), someone.token, "respond_to_proposal", {
+    await callTool(env(), someone.token, "respond_to_proposal", {
       proposalId: match?.proposalId,
       decision: "decline",
     });
@@ -414,7 +414,7 @@ describe("スワイプの記録", () => {
   });
   it("断られた相手を「ほしい」に入れ直した時、マッチせず、前のマッチが終わったと出ること", async () => {
     const { me, someone, mine, camera, match } = await matched();
-    await api(env(), someone.token, "respond_to_proposal", {
+    await callTool(env(), someone.token, "respond_to_proposal", {
       proposalId: match?.proposalId,
       decision: "decline",
     });
@@ -447,7 +447,7 @@ describe("スワイプの記録", () => {
     await me.like(mine, camera);
 
     for (const searchable of [false, true]) {
-      await api(env(), someone.token, "set_visibility", { itemId: camera, searchable });
+      await callTool(env(), someone.token, "set_visibility", { itemId: camera, searchable });
     }
 
     expect(await me.deck(mine)).toMatchObject({ cards: [camera], likes: [] });
@@ -557,9 +557,9 @@ describe("スワイプの記録", () => {
     const camera = await add(someone.owner, "カメラ");
     await me.send("/decisions", { itemId: mine, targetId: camera, decision: "pass" });
 
-    const response = await api(env(), someone.token, "remove_item", { itemId: camera });
+    const result = await callTool(env(), someone.token, "remove_item", { itemId: camera });
 
-    expect(response.status).toBe(200);
+    expect(result).toEqual({ id: camera, removed: true });
     expect((await me.deck(mine)).cards).toEqual([]);
   });
 });

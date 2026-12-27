@@ -2,9 +2,10 @@ import { array, nullable, number, object, parse, string } from "valibot";
 import { describe, expect, it } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
 import { origin } from "../tests/google.ts";
+import { rejected } from "../tests/mcp.ts";
 import { setupMembers } from "../tests/members.ts";
 import { storeItem, storeProposal } from "../tests/stored-item.ts";
-import { api } from "../tests/video.ts";
+import { callTool } from "../tests/oauth.ts";
 import app from "../tests/app.ts";
 
 const d1 = setupTestD1();
@@ -14,9 +15,8 @@ async function connected() {
   const { owner, cookie, token } = await member();
   return {
     owner,
-    token,
     open: (path: string) => app.request(origin + path, { headers: { cookie } }, env()),
-    call: async (name: string, input: object = {}) => (await api(env(), token, name, input)).json(),
+    call: (name: string, input?: object) => callTool(env(), token, name, input),
   };
 }
 const ids = (items: unknown) => parse(array(object({ id: string() })), items).map(({ id }) => id);
@@ -70,9 +70,9 @@ describe("交換候補", () => {
     const { me, pair } = await candidate();
     const stranger = await connected();
 
-    const response = await api(env(), stranger.token, "remove_interest", pair);
+    const result = await stranger.call("remove_interest", pair);
 
-    expect(response.status).toBe(400);
+    expect(result).toEqual(rejected("外せる品がありません"));
     expect(targets(await me.call("list_interests"))).toEqual([pair.targetId]);
   });
 
@@ -250,13 +250,17 @@ it("別のサイトから接続の許可が送られた時、403を返すこと"
 });
 
 it.each([
-  { count: 20, status: 200 },
-  { count: 21, status: 400 },
-])("タグを $count 個指定して探した時、$status を返すこと", async ({ count, status }) => {
+  { count: 20, outcome: "検索結果", expected: { items: [] } },
+  {
+    count: 21,
+    outcome: "タグの入力エラー",
+    expected: rejected("入力形式を確認してください。tags: "),
+  },
+])("タグを $count 個指定して探した時、$outcomeを返すこと", async ({ count, expected }) => {
   const { token } = await member();
   const tags = Array.from({ length: count }, (_, i) => `タグ${i}`);
 
-  const response = await api(env(), token, "search_items", { tags });
+  const result = await callTool(env(), token, "search_items", { tags });
 
-  expect(response.status).toBe(status);
+  expect(result).toMatchObject(expected);
 });
