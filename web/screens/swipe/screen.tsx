@@ -307,7 +307,7 @@ export function SwipeScreen({
       />
       <MatchDialog
         match={holding || detail ? null : session.match}
-        offer={offer}
+        offers={data.offers}
         onClose={session.closeMatch}
       />
       <Toasts />

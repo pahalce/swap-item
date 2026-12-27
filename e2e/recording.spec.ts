@@ -1,5 +1,8 @@
 import { expect, test } from "./world.ts";
 
+const longerThanDoubleTapMs = 600;
+const longerThanOneCountMs = 1500;
+
 test.use({
   permissions: ["camera", "microphone"],
   launchOptions: {
@@ -13,8 +16,51 @@ test("カメラを許可した時、その場で録画して送れること", as
   await page.getByRole("button", { name: "撮影を開始" }).click();
   await expect(page.getByRole("status")).toContainText("1 / 30 秒");
   await page.getByRole("button", { name: "停止" }).click();
+  await page.waitForTimeout(longerThanDoubleTapMs);
   await page.getByRole("button", { name: "送る" }).click();
 
   await expect(page.getByRole("heading", { name: "撮影できました" })).toBeVisible();
   expect(await world.uploadedVideos()).toBe(1);
+});
+
+test("「停止」を二度押しした時、撮り直しにならず、撮った動画を送れること", async ({
+  page,
+  world,
+  hasTouch,
+}) => {
+  await page.goto(await world.captureLink());
+  await page.getByRole("button", { name: "撮影を開始" }).click();
+  await expect(page.getByRole("status")).toContainText("1 / 30 秒");
+  const stop = page.getByRole("button", { name: "停止" });
+  await stop.scrollIntoViewIfNeeded();
+  const box = await stop.boundingBox();
+  const [x, y] = [box!.x + box!.width / 2, box!.y + box!.height / 2];
+  const press = () => (hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+
+  await press();
+  await expect(page.getByRole("heading", { name: "この動画で送りますか？" })).toBeVisible();
+  await press();
+  await page.waitForTimeout(longerThanDoubleTapMs);
+  await page.getByRole("button", { name: "送る" }).click({ timeout: 5000 });
+
+  await expect(page.getByRole("heading", { name: "撮影できました" })).toBeVisible();
+  expect(await world.uploadedVideos()).toBe(1);
+});
+
+test("録画が止まりきる前に「停止」をもう一度押した時、確認の画面で秒数が進まないこと", async ({
+  page,
+  world,
+}) => {
+  await page.goto(await world.captureLink());
+  await page.getByRole("button", { name: "撮影を開始" }).click();
+  await expect(page.getByRole("status")).toContainText("1 / 30 秒");
+
+  await page.getByRole("button", { name: "停止" }).evaluate((button: HTMLButtonElement) => {
+    button.click();
+    button.click();
+  });
+  await expect(page.getByRole("heading", { name: "この動画で送りますか？" })).toBeVisible();
+  await page.waitForTimeout(longerThanOneCountMs);
+
+  await expect(page.getByText("/ 30 秒")).toBeHidden();
 });

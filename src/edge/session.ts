@@ -21,13 +21,13 @@ export function keepSession(c: Context, session: string) {
 
 export async function viewer(c: Context<{ Bindings: Env }>) {
   const session = readSession(c);
-  return session ? services(c.env.DB).account.sessionOwner(session) : null;
+  return session ? services(c.env.DB, c.env.PHOTOS).account.sessionOwner(session) : null;
 }
 
 export async function endSession(c: Context<{ Bindings: Env }>) {
   const session = readSession(c);
   if (session) {
-    await services(c.env.DB).account.signOut(session);
+    await services(c.env.DB, c.env.PHOTOS).account.signOut(session);
   }
   deleteCookie(c, nameOf(c, "session"), options(c));
 }

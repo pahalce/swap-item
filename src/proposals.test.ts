@@ -27,7 +27,7 @@ async function member(name: string) {
     },
     async like(give: string, target: string) {
       const pair = { itemId: parse(itemIdInput, give), targetId: parse(itemIdInput, target) };
-      const result = await services(d1.db).agent(owner).registerInterest(pair);
+      const result = await services(d1.db, d1.photos).agent(owner).registerInterest(pair);
       return (result.ok && result.value.proposalId) || "";
     },
     open,

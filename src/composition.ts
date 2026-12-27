@@ -19,7 +19,6 @@ import type { OwnerId } from "./modules/shared/domain.ts";
 import { accountActions } from "./modules/account/application.ts";
 import { d1Accounts } from "./adapters/outbound/d1/accounts.ts";
 import { d1OauthRecords } from "./adapters/outbound/d1/oauth.ts";
-import { discardUploadedMedia } from "./edge/photos.ts";
 
 async function hash(text: string) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -32,14 +31,10 @@ function generateKey() {
 
 const newOwner = () => parse(ownerId, crypto.randomUUID());
 
-export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">) {
+export function services(binding: D1Database, photos: Pick<R2Bucket, "delete">) {
   const db = createDb(binding);
-  const capture = captureActions(
-    d1Captures(db),
-    hash,
-    generateKey,
-    Date.now,
-    photos ? (ids) => discardVideos(photos, ids) : undefined,
+  const capture = captureActions(d1Captures(db), hash, generateKey, Date.now, (ids) =>
+    discardVideos(photos, ids),
   );
   const oauthRecords = d1OauthRecords(db, Date.now);
   const matchNow: MatchIfMutual = (pair) =>
@@ -63,11 +58,10 @@ export function services(binding: D1Database, photos?: Pick<R2Bucket, "delete">)
     captureUpload: (token: string) => capture.upload(token),
     oauthRecords,
     agent(owner: OwnerId) {
-      const items = itemActions(
-        d1Items(db),
-        owner,
-        Date.now,
-        photos ? (media) => discardUploadedMedia(photos, media) : undefined,
+      const items = itemActions(d1Items(db), owner, Date.now, (id) =>
+        discardVideos(photos, [id]).catch((error: unknown) => {
+          console.error("Media removal failed", error);
+        }),
       );
       return {
         report: () => currentReport(db, owner, Date.now()),

@@ -17,7 +17,7 @@ const returnOf = (c: Context) => {
   const path = safeParse(returnPath, c.req.query("return"));
   return path.success ? path.output : null;
 };
-const accountOf = (c: Context<{ Bindings: Env }>) => services(c.env.DB).account;
+const accountOf = (c: Context<{ Bindings: Env }>) => services(c.env.DB, c.env.PHOTOS).account;
 
 function askToLogIn(
   c: Context<{ Bindings: Env }>,
@@ -71,7 +71,7 @@ auth.get("/account", async (c) => {
   const [email, connections, unanswered] = await Promise.all([
     accountOf(c).email(owner),
     connectedApps(c, owner),
-    services(c.env.DB).itemPages(owner).proposals.unanswered(),
+    services(c.env.DB, c.env.PHOTOS).itemPages(owner).proposals.unanswered(),
   ]);
   return c.html(accountPage(email, connections, unanswered));
 });

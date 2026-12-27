@@ -119,13 +119,13 @@ export function d1Items(db: Database): ItemRepository {
     },
     async removeWithProposals(owner, id) {
       const current = await db.$client
-        .prepare(`SELECT photo,video,(SELECT json_group_array(DISTINCT proposal) FROM participants
+        .prepare(`SELECT (SELECT json_group_array(DISTINCT proposal) FROM participants
           WHERE give=items.id OR receive=items.id) AS proposals
           FROM items WHERE id=? AND owner=? AND exchanged=0`)
         .bind(id, owner)
-        .first<{ photo: string | null; video: string | null; proposals: string }>();
+        .first<{ proposals: string }>();
       if (!current) {
-        return null;
+        return "not_found";
       }
       const owned = "EXISTS (SELECT 1 FROM items WHERE id=? AND owner=? AND exchanged=0)";
       const batch = await db.$client
@@ -145,6 +145,12 @@ export function d1Items(db: Database): ItemRepository {
             .bind(id, id, id, owner),
           db.$client.prepare(`DELETE FROM passes WHERE target=? AND ${owned}`).bind(id, id, owner),
           db.$client
+            .prepare(
+              `INSERT INTO pending_videos(capture,id)
+              SELECT lower(hex(randomblob(32))),id FROM items WHERE id=? AND owner=? AND exchanged=0`,
+            )
+            .bind(id, owner),
+          db.$client
             .prepare("DELETE FROM items WHERE id=? AND owner=? AND exchanged=0")
             .bind(id, owner),
         ])
@@ -155,9 +161,7 @@ export function d1Items(db: Database): ItemRepository {
       if (!batch) {
         return "not_removed";
       }
-      return batch.at(-1)?.meta.changes === 1
-        ? { photo: current.photo, video: current.video }
-        : null;
+      return batch.at(-1)?.meta.changes === 1 ? "removed" : "not_found";
     },
   };
 }

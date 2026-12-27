@@ -1,5 +1,6 @@
 import { staticTags } from "../../../web/static.tsx";
 import { buttonStyle } from "../../../web/ui/button.ts";
+import { doubleTapMs } from "../../../web/ui/double-tap.ts";
 import { panelStyle, titleTop } from "../../../web/ui/frame-style.ts";
 import { detailsOf, nameOf } from "../../../web/ui/item.ts";
 import { layout } from "./layout.ts";
@@ -128,6 +129,8 @@ const message=(text,live="polite")=>{
  el("message").textContent=text;
 };
 let stream,clip,still,timer;
+let stoppedAt=-Infinity;
+const secondTapOfStop=event=>event.timeStamp-stoppedAt<${doubleTapMs};
 function release(){
  clearInterval(timer);
  stream?.getTracks().forEach(track=>track.stop());
@@ -199,29 +202,37 @@ async function openCamera(){
  const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5000000});
  const chunks=[];
  recorder.ondataavailable=e=>chunks.push(e.data);
- recorder.onstop=()=>preview(new Blob(chunks,{type:mime}));
+ recorder.onstop=()=>{
+ stoppedAt=performance.now();
+ preview(new Blob(chunks,{type:mime}));
+ };
+ const stop=()=>{
+ el("record").disabled=true;
+ recorder.stop();
+ };
  el("record").onclick=()=>{
- if(recorder.state==="recording")return recorder.stop();
+ if(recorder.state==="recording")return stop();
  try{recorder.start();}catch{return nativeCamera();}
  el("record").textContent="停止";
  let seconds=0;
  message("0 / 30 秒");
  timer=setInterval(()=>{
  message((++seconds)+" / 30 秒","off");
- if(seconds>=30 && recorder.state==="recording")recorder.stop();
+ if(seconds>=30 && recorder.state==="recording")stop();
  },1000);
  };
  }catch{nativeCamera();}
 }
 el("native").onclick=()=>el("file").click();
 el("file").onchange=e=>{if(e.target.files[0])preview(e.target.files[0]);};
-el("retry").onclick=()=>location.reload();
+el("retry").onclick=event=>{if(!secondTapOfStop(event))location.reload();};
 function back(){
  if(history.length===1||window.opener)window.close();
  else if(document.referrer)history.back();
 }
 el("back").onclick=back;
-el("send").onclick=async()=>{
+el("send").onclick=async event=>{
+ if(secondTapOfStop(event))return;
  video.pause();
  el("send").disabled=el("retry").disabled=true;
  message("送信中…");

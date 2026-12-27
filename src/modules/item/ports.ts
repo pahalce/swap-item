@@ -13,5 +13,5 @@ export type ItemRepository = {
   removeWithProposals: (
     owner: OwnerId,
     id: ItemId,
-  ) => Promise<{ photo: string | null; video: string | null } | "not_removed" | null>;
+  ) => Promise<"removed" | "not_removed" | "not_found">;
 };

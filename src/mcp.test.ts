@@ -111,6 +111,28 @@ describe("交換基盤", () => {
   );
 });
 
+describe("MCPのツールの想定外の失敗", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("DBの障害でツールが失敗した時、原因をログに残し、AIにはSQLを見せず再試行を案内すること", async () => {
+    await call("a", "list_items");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await d1.db.prepare("ALTER TABLE items RENAME TO broken_items").run();
+
+    const result = await call("a", "list_items");
+
+    expect(result).toEqual({
+      rejected: JSON.stringify("処理できませんでした。少し待ってからもう一度お試しください。"),
+    });
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("list_items"),
+      expect.any(Error),
+    );
+  });
+});
+
 describe("自由探索と、自分の品をほしい人", () => {
   afterEach(() => {
     vi.useRealTimers();

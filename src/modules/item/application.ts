@@ -10,7 +10,7 @@ export function itemActions(
   repository: ItemRepository,
   owner: OwnerId,
   now: () => number,
-  discardMedia: (media: string) => Promise<void> = async () => {},
+  discardMedia: (id: ItemId) => Promise<void>,
 ) {
   const whyUnchanged = async (id: ItemId) =>
     (await repository.inventory(owner)).some(
@@ -43,18 +43,13 @@ export function itemActions(
     },
     async removeItem({ itemId }: InferOutput<typeof removeItem>) {
       const removed = await repository.removeWithProposals(owner, itemId);
-      if (!removed) {
+      if (removed === "not_found") {
         return err(await whyUnchanged(itemId));
       }
       if (removed === "not_removed") {
         return err("removal_failed");
       }
-      if (removed.photo) {
-        await discardMedia(removed.photo);
-      }
-      if (removed.video) {
-        await discardMedia(removed.video);
-      }
+      await discardMedia(itemId);
       return ok({ id: itemId, removed: true });
     },
   };

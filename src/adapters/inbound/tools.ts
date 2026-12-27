@@ -1,6 +1,7 @@
 import { McpServer, WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/server";
 import type { GenericSchema } from "valibot";
 import { toJsonSchema, toStandardJsonSchema } from "@valibot/to-json-schema";
+import { unexpectedFailure } from "./messages.ts";
 import type { Actions } from "./operation.ts";
 import { discoveryOperations } from "./operations/discovery.ts";
 import { captureOperations, videoInstructions } from "./operations/capture.ts";
@@ -95,7 +96,10 @@ export async function handleMcp(req: Request, actions: Actions) {
       tool.name,
       { ...tool.config, inputSchema: standardSchema(tool.config.inputSchema) },
       async (input: unknown) => {
-        const { value, isError } = await tool.execute(input, actions);
+        const { value, isError } = await tool.execute(input, actions).catch((error: unknown) => {
+          console.error(`MCP tool ${tool.name} failed`, error);
+          return { value: unexpectedFailure, isError: true };
+        });
         return { content: [{ type: "text" as const, text: JSON.stringify(value) }], isError };
       },
     );
