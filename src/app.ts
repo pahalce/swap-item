@@ -164,7 +164,6 @@ export function createApp(screens: Screens) {
     c.header("ETag", entityTag);
     c.header("Cache-Control", `private, max-age=${photoCacheSeconds}`);
     c.header("Vary", "Cookie");
-    c.header("X-Content-Type-Options", "nosniff");
     c.header("Cross-Origin-Resource-Policy", "same-origin");
   }
   app.get("/items/photos/:id", async (c) => {

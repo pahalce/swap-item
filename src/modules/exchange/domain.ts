@@ -50,20 +50,22 @@ export function recordDecision(
   input: InferOutput<typeof respondInput>,
 ): Result<Change, "proposal_unavailable" | "already_answered"> {
   const self = participants.find((member) => member.owner === owner);
-  if (participants.length < 2 || !self) {
+  const other = participants.find((member) => member.owner !== owner);
+  if (!self || !other) {
     return err("proposal_unavailable");
   }
   if (self.decision !== null) {
     return err("already_answered");
   }
-  const others = participants.filter((member) => member.owner !== owner);
-  const declined =
-    input.decision === "decline" || others.some((member) => member.decision === "decline");
-  const unanimous = others.every((member) => member.decision === "approve");
   return ok({
     ...input,
     owner,
     expectedVotes: participants.filter((member) => member.decision !== null).length,
-    status: declined ? "declined" : unanimous ? "accepted" : "pending",
+    status:
+      input.decision === "decline"
+        ? "declined"
+        : other.decision === "approve"
+          ? "accepted"
+          : "pending",
   });
 }
