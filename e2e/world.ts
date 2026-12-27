@@ -406,12 +406,16 @@ function createHands(page: Page, origin: string, hasTouch: boolean) {
     };
   }
 
-  async function hold(x: number, { y = 0, steps = 12, grip = 0.3 } = {}) {
+  async function pointOnCard(): Promise<Point> {
     const box = await top.boundingBox();
     if (!box) {
       throw new Error("カードがありません");
     }
-    const from = { x: box.x + box.width / 2, y: box.y + box.height * grip };
+    return { x: box.x + box.width / 2, y: box.y + box.height * 0.3 };
+  }
+
+  async function hold(x: number, { y = 0, steps = 12 } = {}) {
+    const from = await pointOnCard();
     const hand = await pointer();
     await hand.down(from);
     for (let step = 1; step <= steps; step++) {
@@ -436,6 +440,24 @@ function createHands(page: Page, origin: string, hasTouch: boolean) {
     async throwCard(x: number) {
       const held = await hold(x);
       await held.up();
+    },
+    async scrollFromCard(distance: number) {
+      const held = await hold(0, { y: -distance });
+      await held.up();
+    },
+    async spreadFingersOnCard() {
+      const center = await pointOnCard();
+      const cdp = await page.context().newCDPSession(page);
+      const fingers = (apart: number) =>
+        [-apart, apart].map((dx, id) => ({ x: center.x + dx, y: center.y, id }));
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: fingers(20) });
+      for (let apart = 25; apart <= 80; apart += 5) {
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: fingers(apart),
+        });
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     },
     title: () => top.getByRole("heading"),
     async expectWholeHeader({ unanswered, likes }: HeaderCounts) {
