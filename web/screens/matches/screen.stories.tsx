@@ -62,9 +62,6 @@ function Matches({
 const meta = {
   title: "マッチ/画面",
   component: Matches,
-  beforeEach: () => {
-    reload.mockClear();
-  },
   args: {
     data: having(undecided),
     opened: null,

@@ -274,7 +274,6 @@ export function SwipeScreen({
               empty={empty}
             />
             <div inert={!hydrated} className="contents inert:*:opacity-60">
-              {" "}
               <OfferPicker
                 offers={data.offers}
                 offer={offer}
