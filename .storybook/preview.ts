@@ -7,8 +7,28 @@ document.documentElement.lang = "ja";
 const patienceForSoftwareRenderingMs = 5000;
 configure({ asyncUtilTimeout: patienceForSoftwareRenderingMs });
 
+declare global {
+  interface ImportMetaEnv {
+    readonly STORY_WIDTH?: string;
+    readonly STORY_HEIGHT?: string;
+  }
+  interface ImportMeta {
+    readonly env: ImportMetaEnv;
+  }
+}
+const { STORY_WIDTH: width, STORY_HEIGHT: height } = import.meta.env;
+const testedDevice = width &&
+  height && {
+    parameters: {
+      viewport: { options: { tested: { name: "tested", styles: { width, height } } } },
+    },
+    initialGlobals: { viewport: { value: "tested" } },
+  };
+
 export default {
+  ...testedDevice,
   parameters: {
+    ...(testedDevice && testedDevice.parameters),
     layout: "fullscreen",
     a11y: { test: "error" },
   },
