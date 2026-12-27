@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Item, LikedCard } from "../../contract.ts";
 import { buttonStyle } from "../../ui/button.ts";
 import { nameOf } from "../../ui/item.ts";
@@ -15,9 +16,12 @@ export function LikesSheet({
   likes: ReadonlyArray<LikedCard>;
   onRemove: (card: LikedCard) => void;
 }) {
+  const [open, setOpen] = useState(false);
   return (
     <Sheet
       title="ほしい品"
+      open={open}
+      onOpenChange={setOpen}
       trigger={{
         label: `ほしい ${likes.length}件`,
         className:
