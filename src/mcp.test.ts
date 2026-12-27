@@ -1,43 +1,53 @@
-import { array, object, parse, record, string, unknown } from "valibot";
+import { array, literal, nonEmpty, object, parse, pipe, string } from "valibot";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { origin } from "../tests/google.ts";
 import { book, rejected, setupMcp } from "../tests/mcp.ts";
+import { mcpRequest } from "../tests/oauth.ts";
 import app from "../tests/app.ts";
 
-const { d1, rpc, call, message, publish, list, register, like, match, vote } = setupMcp();
+const { d1, rpc, call, publish, list, register, like, match, vote } = setupMcp();
 
 describe("交換基盤", () => {
-  it("無効なトークンでMCPを呼んだ時、つなぎ直しが要る理由と手順をJSON-RPCのエラーで返すこと", async () => {
-    const res = await app.request(
-      origin + "/mcp",
-      { method: "POST", headers: { Authorization: "Bearer unknown" }, body: "{}" },
-      { DB: d1.db },
-    );
+  it.each([
+    {
+      condition: "無効なトークンで",
+      headers: { Authorization: "Bearer unknown" },
+      reason: "接続の期限が切れたか、解除されています",
+    },
+    { condition: "トークンなしで", headers: {}, reason: "まだ接続されていません" },
+  ])(
+    "$condition MCPを呼んだ時、理由とつなぎ方、ガイドのURLをJSON-RPCのエラーで返すこと",
+    async ({ headers, reason }) => {
+      const res = await app.request(
+        origin + "/mcp",
+        { method: "POST", headers, body: "{}" },
+        { DB: d1.db },
+      );
 
-    expect(res.status).toBe(401);
+      expect(res.status).toBe(401);
+      expect(await res.json()).toMatchObject({
+        jsonrpc: "2.0",
+        id: null,
+        error: {
+          message: expect.stringMatching(new RegExp(`^${reason}。.*${origin}/mcp`, "u")),
+          data: { guide: origin + "/guide" },
+        },
+      });
+    },
+  );
+
+  it("無効なトークンでMCPを呼んだ時、トークンが無効なことを機械が読める形で返すこと", async () => {
+    const res = await mcpRequest({ DB: d1.db }, "unknown", "tools/list", {});
+
     expect(res.headers.get("WWW-Authenticate")).toContain('error="invalid_token"');
-    expect(await res.json()).toMatchObject({
-      jsonrpc: "2.0",
-      id: null,
-      error: {
-        message: expect.stringContaining("接続の期限が切れたか、解除されています"),
-        data: { guide: origin + "/guide" },
-      },
-    });
   });
 
-  it("HTTP APIをトークンなしで呼んだ時、つなぎ方とガイドのURLを返すこと", async () => {
-    const res = await app.request(
-      origin + "/api/list_items",
-      { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" },
-      { DB: d1.db },
-    );
+  it("存在しないツールを呼んだ時、見つからないことをJSON-RPCのエラーで返すこと", async () => {
+    const res = await rpc("a", "tools/call", { name: "unknown", arguments: {} });
 
-    expect(res.status).toBe(401);
-    expect(await res.json()).toEqual({
-      error: expect.stringContaining(origin + "/mcp"),
-      guide: origin + "/guide",
+    expect(await res.json()).toMatchObject({
+      error: { code: -32_602, message: expect.stringContaining("unknown") },
     });
   });
 
@@ -55,7 +65,7 @@ describe("交換基盤", () => {
     expect(await call("a", "list_proposals")).toMatchObject([{ status: "pending" }]);
   });
 
-  it("MCPのツールを取得した時、HTTP APIと同じ17操作を利用できること", async () => {
+  it("MCPのツールを取得した時、17操作すべてを説明と入力の形つきで利用できること", async () => {
     const names = [
       "search_items",
       "browse_items",
@@ -77,15 +87,35 @@ describe("交換基盤", () => {
     ];
 
     const res = await rpc("a", "tools/list", {});
-    const spec = await app.request("/openapi.json");
 
-    const { result } = parse(
-      object({ result: object({ tools: array(object({ name: string() })) }) }),
-      await res.json(),
-    );
-    expect(result.tools.map((tool) => tool.name).sort()).toEqual([...names].sort());
-    const paths = parse(object({ paths: record(string(), unknown()) }), await spec.json()).paths;
-    expect(Object.keys(paths).sort()).toEqual(names.map((name) => "/api/" + name).sort());
+    const tool = object({
+      name: string(),
+      description: pipe(string(), nonEmpty()),
+      inputSchema: object({ type: literal("object"), additionalProperties: literal(false) }),
+    });
+    const { result } = parse(object({ result: object({ tools: array(tool) }) }), await res.json());
+    expect(result.tools.map(({ name }) => name).sort()).toEqual([...names].sort());
+  });
+
+  it("マッチに返事するツールを取得した時、必須の項目と選べる返事がJSON Schemaで分かること", async () => {
+    const res = await rpc("a", "tools/list", {});
+
+    expect(await res.json()).toMatchObject({
+      result: {
+        tools: expect.arrayContaining([
+          expect.objectContaining({
+            name: "respond_to_proposal",
+            inputSchema: expect.objectContaining({
+              properties: {
+                proposalId: { type: "string", pattern: "^[a-f0-9]{64}$" },
+                decision: { type: "string", enum: ["approve", "decline"] },
+              },
+              required: ["proposalId", "decision"],
+            }),
+          }),
+        ]),
+      },
+    });
   });
 
   it.each([
@@ -95,20 +125,34 @@ describe("交換基盤", () => {
     { field: "video", input: { videoAnalysis: book, video: "data:video/mp4;base64,AAAA" } },
     { field: "owner", input: { videoAnalysis: book, owner: "b" } },
   ])(
-    "登録内容の $field が不正な時、項目名を含む入力形式のエラーを返すこと",
+    "登録内容の $field が不正な時、項目名を含む入力形式のエラーを日本語で返すこと",
     async ({ field, input }) => {
       const captureId = "a".repeat(64);
 
-      const result = await message("review_item", { captureId, ...input });
+      const result = await call("a", "review_item", { captureId, ...input });
 
       expect(result).toEqual({
-        status: 400,
-        message: expect.stringMatching(
-          new RegExp(`^入力形式を確認してください。.*${field}: `, "u"),
+        rejected: expect.stringMatching(
+          new RegExp(`^"入力形式を確認してください。.*${field}: `, "u"),
         ),
       });
     },
   );
+
+  it("引数を付けずに品の削除を頼んだ時、足りない項目名を日本語で返すこと", async () => {
+    const result = await call("a", "remove_item");
+
+    expect(result).toEqual(rejected("入力形式を確認してください。itemId: "));
+  });
+
+  it("自分の品のIDに余分な項目を付けて削除を頼んだ時、断って品を残すこと", async () => {
+    const itemId = await list("a", "本");
+
+    const result = await call("a", "remove_item", { itemId, owner: "a" });
+
+    expect(result).toEqual(rejected("入力形式を確認してください。owner: "));
+    expect(await call("a", "list_items")).toMatchObject([{ id: itemId }]);
+  });
 });
 
 describe("MCPのツールの想定外の失敗", () => {
@@ -248,9 +292,9 @@ describe("自由探索と、自分の品をほしい人", () => {
   it("上限を超える引数を指定した時、項目名を含むエラーを返すこと", async () => {
     const body = { keywords: ["本"], limit: 50 };
 
-    const result = await message("search_items", body);
+    const result = await call("a", "search_items", body);
 
-    expect(result).toEqual({ status: 400, message: expect.stringContaining("limit") });
+    expect(result).toEqual(rejected("入力形式を確認してください。limit: "));
   });
 });
 

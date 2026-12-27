@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { book, rejected, setupMcp } from "../tests/mcp.ts";
 import { postVideo } from "../tests/video.ts";
 
-const { d1, call, message, publish, list, like, match, vote } = setupMcp();
+const { d1, call, publish, list, like, match, vote } = setupMcp();
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -118,9 +118,9 @@ describe("操作できない理由の案内", () => {
   it("撮影前に元動画を求めた時、撮影の確定を促す理由を返すこと", async () => {
     const { captureId } = parse(object({ captureId: string() }), await call("a", "prepare_item"));
 
-    const result = await message("get_capture_video", { captureId });
+    const result = await call("a", "get_capture_video", { captureId });
 
-    expect(result).toEqual({ status: 400, message: expect.stringContaining("撮影がまだ確定") });
+    expect(result).toEqual(rejected("撮影がまだ確定"));
   });
 
   it("撮影した動画を取得する前に登録案を出した時、動画の確認を促す理由を返すこと", async () => {
@@ -130,9 +130,9 @@ describe("操作できない理由の案内", () => {
     );
     await postVideo({ DB: d1.db, PHOTOS: d1.photos }, captureUrl);
 
-    const result = await message("review_item", { captureId, videoAnalysis: book });
+    const result = await call("a", "review_item", { captureId, videoAnalysis: book });
 
-    expect(result).toEqual({ status: 400, message: expect.stringContaining("get_capture_video") });
+    expect(result).toEqual(rejected("get_capture_video"));
   });
 
   it("交換済みの品の公開を変えようとした時、存在しない品とは別の理由を返すこと", async () => {
@@ -141,13 +141,13 @@ describe("操作できない理由の案内", () => {
     await vote("a", id);
     await vote("b", id);
 
-    const exchanged = await message("set_visibility", { itemId: mine, searchable: false });
-    const unknown = await message("set_visibility", {
+    const exchanged = await call("a", "set_visibility", { itemId: mine, searchable: false });
+    const unknown = await call("a", "set_visibility", {
       itemId: crypto.randomUUID(),
       searchable: false,
     });
 
-    expect(exchanged.message).toContain("交換済み");
-    expect(unknown.message).toContain("見つかりません");
+    expect(exchanged).toEqual(rejected("交換済み"));
+    expect(unknown).toEqual(rejected("見つかりません"));
   });
 });

@@ -28,6 +28,6 @@ expect_response() {
 
 expect_body /health '"database":"ok"'
 expect_body /login 'Googleでログイン'
-expect_body /openapi.json '"/api/register_item"'
+expect_body /.well-known/oauth-protected-resource/mcp "\"resource\":\"$base_url/mcp\""
 expect_response '401 ' --request POST "$base_url/mcp"
 expect_response '303 https://accounts.google.com/*' "$base_url/login/google"

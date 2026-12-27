@@ -1,4 +1,4 @@
-import { object, parse, string } from "valibot";
+import { boolean, object, optional, parse, safeParse, string, tuple } from "valibot";
 import app from "./app.ts";
 import { cookies, origin } from "./google.ts";
 
@@ -20,6 +20,24 @@ export function mcpRequest(env: object, token: string, method: string, params: u
     },
     env,
   );
+}
+
+const toolAnswer = object({
+  result: object({
+    content: tuple([object({ text: string() })]),
+    isError: optional(boolean()),
+  }),
+});
+
+export async function callTool(env: object, token: string, name: string, args?: unknown) {
+  const response = await mcpRequest(env, token, "tools/call", { name, arguments: args });
+  const data = await response.json();
+  const answer = safeParse(toolAnswer, data);
+  if (!answer.success) {
+    throw new Error(JSON.stringify(data));
+  }
+  const { content, isError } = answer.output.result;
+  return isError ? { rejected: content[0].text } : (JSON.parse(content[0].text) as unknown);
 }
 
 export function oauthClient(env: () => object) {

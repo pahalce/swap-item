@@ -1,11 +1,11 @@
-import { boolean, nullable, object, optional, parse, safeParse, string, tuple } from "valibot";
+import { nullable, object, parse, string } from "valibot";
 import { beforeEach, expect } from "vite-plus/test";
 
 import app from "./app.ts";
 import { setupTestD1 } from "./d1.ts";
 import { setupMembers } from "./members.ts";
-import { mcpRequest } from "./oauth.ts";
-import { api, postVideo } from "./video.ts";
+import { callTool, mcpRequest } from "./oauth.ts";
+import { postVideo } from "./video.ts";
 
 export function setupMcp() {
   const d1 = setupTestD1();
@@ -23,25 +23,8 @@ export function setupMcp() {
   async function rpc(user: string, method: string, params: unknown) {
     return mcpRequest({ DB: d1.db, PHOTOS: d1.photos }, await tokenOf(user), method, params);
   }
-  async function call(user: string, name: string, args: unknown = {}) {
-    const res = await rpc(user, "tools/call", { name, arguments: args });
-    const data = await res.json();
-    const result = safeParse(
-      object({
-        result: object({
-          content: tuple([object({ text: string() })]),
-          isError: optional(boolean()),
-        }),
-      }),
-      data,
-    );
-    if (!result.success) {
-      throw new Error(JSON.stringify(data));
-    }
-    if (result.output.result.isError) {
-      return { rejected: result.output.result.content[0].text };
-    }
-    return JSON.parse(result.output.result.content[0].text) as unknown;
+  async function call(user: string, name: string, args?: unknown) {
+    return callTool({ DB: d1.db, PHOTOS: d1.photos }, await tokenOf(user), name, args);
   }
   async function publish(user: string, input: object) {
     const { captureId, captureUrl } = parse(
@@ -94,13 +77,7 @@ export function setupMcp() {
     return call(user, "respond_to_proposal", { proposalId, decision });
   }
 
-  async function apiMessage(operation: string, input: object) {
-    const env = { DB: d1.db, PHOTOS: d1.photos };
-    const response = await api(env, await tokenOf("a"), operation, input);
-    return { status: response.status, message: parse(string(), await response.json()) };
-  }
-
-  return { d1, rpc, call, message: apiMessage, publish, list, register, like, match, vote };
+  return { d1, rpc, call, publish, list, register, like, match, vote };
 }
 
 export const rejected = (reason: string): { rejected: unknown } => ({

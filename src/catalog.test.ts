@@ -1,5 +1,4 @@
 import {
-  api,
   finishVideo,
   postVideo,
   prepareItem,
@@ -11,7 +10,9 @@ import { parse, object, string } from "valibot";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
 import { origin } from "../tests/google.ts";
+import { rejected } from "../tests/mcp.ts";
 import { setupMembers } from "../tests/members.ts";
+import { callTool } from "../tests/oauth.ts";
 import { runSchedule } from "../tests/schedule.ts";
 import { storeItem } from "../tests/stored-item.ts";
 import type { StoredState } from "../tests/stored-item.ts";
@@ -164,11 +165,11 @@ describe("動画の投稿と閲覧", () => {
     const other = await member();
     const preference = "高価なものなら相談したい";
 
-    const response = await publish(owner.token, { preference, searchable: true });
+    const registered = await publish(owner.token, { preference, searchable: true });
     const mine = await (await request("/items/mine", owner.cookie)).text();
     const catalog = await (await request("/items", other.cookie)).text();
 
-    expect(response.status).toBe(200);
+    expect(registered).toMatchObject({ preference, status: "listed" });
     expect(catalog).toContain("<video");
     expect(mine).toContain(preference);
     expect(catalog).toContain("文庫本");
@@ -205,14 +206,14 @@ describe("動画の投稿と閲覧", () => {
     for (let i = 0; i < 20; i++) {
       await add(owner, String(i));
     }
-    const response = await publish(token);
+    const result = await publish(token);
     const { id } = parse(
       object({ id: string() }),
       await d1.db.prepare("SELECT id FROM pending_videos").first(),
     );
     await d1.db.prepare("UPDATE item_captures SET expires_at=0").run();
     await services(d1.db, d1.photos).cleanup();
-    expect(response.status).toBe(400);
+    expect(result).toEqual(rejected("1人20件まで"));
     expect(await d1.photos.get("videos/" + id)).toBeNull();
   });
   it("商品を検索公開した時、他の登録者も写真を閲覧できること", async () => {
@@ -233,9 +234,9 @@ describe("動画の投稿と閲覧", () => {
     await legacyPhoto(owner.owner);
     const item = (await services(d1.db, d1.photos).agent(owner.owner).listItems())[0]!;
 
-    const response = await api(env(), owner.token, "remove_item", { itemId: item.id });
+    const result = await callTool(env(), owner.token, "remove_item", { itemId: item.id });
 
-    expect(await response.json()).toEqual({ id: item.id, removed: true });
+    expect(result).toEqual({ id: item.id, removed: true });
     expect(await d1.photos.get(item.photo!.slice("/items/photos/".length))).toBeNull();
     expect((await request(item.photo!, owner.cookie)).status).toBe(404);
   });
@@ -286,10 +287,10 @@ describe("動画の投稿と閲覧", () => {
   });
   it("出品者が動画付きの品を削除した時、元動画も削除されること", async () => {
     const owner = await member();
-    const { id } = parse(object({ id: string() }), await (await publish(owner.token)).json());
+    const { id } = parse(object({ id: string() }), await publish(owner.token));
 
     const before = await request("/items/videos/" + id, owner.cookie);
-    await api(env(), owner.token, "remove_item", { itemId: id });
+    await callTool(env(), owner.token, "remove_item", { itemId: id });
 
     expect(new Uint8Array(await before.arrayBuffer())).toEqual(videoBytes);
     expect(await d1.photos.get("videos/" + id)).toBeNull();
@@ -297,8 +298,8 @@ describe("動画の投稿と閲覧", () => {
 });
 
 async function publishWithStill(token: string, terms: object = {}) {
-  const response = await publish(token, terms, stillBytes);
-  return parse(object({ id: string(), photo: string(), video: string() }), await response.json());
+  const registered = await publish(token, terms, stillBytes);
+  return parse(object({ id: string(), photo: string(), video: string() }), registered);
 }
 const stored = async () => (await d1.photos.list()).objects.map(({ key }) => key);
 
@@ -344,9 +345,9 @@ describe("動画の静止画", () => {
   it("静止画なしで撮影した時、今までどおり動画だけの品として登録されること", async () => {
     const { token, cookie } = await member();
 
-    const response = await publish(token);
+    const registered = await publish(token);
 
-    expect(await response.json()).toMatchObject({ photo: null, video: expect.any(String) });
+    expect(registered).toMatchObject({ photo: null, video: expect.any(String) });
     const page = await (await request("/items/mine", cookie)).text();
     expect(page).toContain("<video");
     expect(page).toContain('preload="metadata"');
@@ -420,7 +421,7 @@ describe("動画の静止画", () => {
     const { owner, id, photo } = await shownStill({ searchable: true });
     const other = await member();
     const tag = (await request(photo, other.cookie)).headers.get("ETag")!;
-    await api(env(), owner.token, "set_visibility", { itemId: id, searchable: false });
+    await callTool(env(), owner.token, "set_visibility", { itemId: id, searchable: false });
 
     const response = await revalidate(photo, other.cookie, tag);
 
@@ -451,7 +452,7 @@ describe("動画の静止画", () => {
     const { id } = await publishWithStill(token);
     const before = await stored();
 
-    await api(env(), token, "remove_item", { itemId: id });
+    await callTool(env(), token, "remove_item", { itemId: id });
 
     expect(before).toEqual(expect.arrayContaining([id, "videos/" + id]));
     const after = await stored();
@@ -463,19 +464,16 @@ describe("動画の静止画", () => {
     const { id } = await publishWithStill(token);
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    const response = await app.request(
-      origin + "/api/remove_item",
-      {
-        method: "POST",
-        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-        body: JSON.stringify({ itemId: id }),
-      },
+    const result = await callTool(
       { ...env(), PHOTOS: { delete: failingDelete } },
+      token,
+      "remove_item",
+      { itemId: id },
     );
     const left = await stored();
     await runSchedule(env());
 
-    expect(await response.json()).toEqual({ id, removed: true });
+    expect(result).toEqual({ id, removed: true });
     expect(log).toHaveBeenCalledWith("Media removal failed", expect.any(Error));
     expect(left).toEqual(expect.arrayContaining([id, "videos/" + id]));
     const after = await stored();
@@ -543,10 +541,10 @@ describe("動画を確認してから会話で登録", () => {
 
     const old = await videoUrlOf(env(), token, input.captureId);
     const url = await videoUrlOf(env(), token, input.captureId);
-    const early = await api(env(), token, "review_item", { ...input, ...draft });
+    const early = await callTool(env(), token, "review_item", { ...input, ...draft });
     const video = await request(url);
 
-    expect(early.status).toBe(400);
+    expect(early).toEqual(rejected("先にget_capture_video"));
     expect((await request(old)).status).toBe(404);
     expect(new Uint8Array(await video.arrayBuffer())).toEqual(videoBytes);
   });
@@ -558,26 +556,26 @@ describe("動画を確認してから会話で登録", () => {
     const review = async (title: string) =>
       parse(
         object({ confirmationId: string() }),
-        await (
-          await api(env(), token, "review_item", {
-            ...input,
-            videoAnalysis: { ...draft.videoAnalysis, title },
-          })
-        ).json(),
+        await callTool(env(), token, "review_item", {
+          ...input,
+          videoAnalysis: { ...draft.videoAnalysis, title },
+        }),
       );
     const first = await review("カメラ");
     const final = await review("一眼レフ");
     const register = (version: object, confirmed: boolean) =>
-      api(env(), token, "register_item", { ...input, ...version, confirmed });
+      callTool(env(), token, "register_item", { ...input, ...version, confirmed });
     const stale = await register(first, true);
     const declined = await register(final, false);
-    const before = await (await api(env(), token, "list_items", {})).json();
+    const before = await callTool(env(), token, "list_items");
     const results = await Promise.all([register(final, true), register(final, true)]);
-    expect(stale.status).toBe(400);
-    expect(declined.status).toBe(400);
+    expect(stale).toEqual(rejected("確認内容が古いか期限切れ"));
+    expect(declined).toEqual(rejected("入力形式を確認してください。confirmed: "));
     expect(before).toEqual([]);
-    expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([200, 400]);
-    expect(await (await api(env(), token, "list_items", {})).json()).toMatchObject([
+    expect(results).toHaveLength(2);
+    expect(results).toContainEqual(expect.objectContaining({ title: "一眼レフ" }));
+    expect(results).toContainEqual(rejected("確認内容が古いか期限切れ"));
+    expect(await callTool(env(), token, "list_items")).toMatchObject([
       { title: "一眼レフ", status: "private" },
     ]);
     expect((await request(url)).status).toBe(404);

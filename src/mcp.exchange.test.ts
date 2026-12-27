@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { rejected, setupMcp } from "../tests/mcp.ts";
 
-const { call, message, list, match, vote } = setupMcp();
+const { call, list, match, vote } = setupMcp();
 
 async function matched() {
   const itemId = await list("a", "本");
@@ -39,12 +39,12 @@ describe("交換の提案と回答", () => {
     const id = await match("a", itemId, "b", targetId);
     await vote("a", id);
 
-    const change = await message("respond_to_proposal", { proposalId: id, decision: "decline" });
+    const change = await call("a", "respond_to_proposal", { proposalId: id, decision: "decline" });
     const decline = await vote("b", id, "decline");
     await call("a", "remove_interest", { itemId, targetId });
     const again = await call("a", "register_interest", { itemId, targetId });
 
-    expect(change).toEqual({ status: 400, message: expect.stringContaining("返事済み") });
+    expect(change).toEqual(rejected("返事済み"));
     expect(decline).toEqual({ status: "declined" });
     expect(again).toMatchObject({ proposalId: null });
     expect(await call("b", "list_proposals")).toMatchObject([

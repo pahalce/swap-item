@@ -2,7 +2,7 @@ import "./fixed-length-stream.ts";
 import type { setupTestD1 } from "./d1.ts";
 import { object, parse, string } from "valibot";
 import app from "./app.ts";
-import { origin } from "./google.ts";
+import { callTool } from "./oauth.ts";
 import { videoBytes } from "./video-bytes.ts";
 
 export { videoBytes };
@@ -50,24 +50,13 @@ function testBucket(bucket: TestEnv["PHOTOS"]) {
     ) => bucket.put(key, await new Response(value).arrayBuffer(), options),
   };
 }
-export function api(env: TestEnv, token: string, method: string, input: object) {
-  return app.request(
-    origin + "/api/" + method,
-    {
-      method: "POST",
-      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    },
-    env,
-  );
-}
 export async function prepareItem(env: TestEnv, token: string) {
-  const answer = await api(env, token, "prepare_item", {});
-  return parse(object({ captureId: string(), captureUrl: string() }), await answer.json());
+  const answer = await callTool(env, token, "prepare_item");
+  return parse(object({ captureId: string(), captureUrl: string() }), answer);
 }
 export async function videoUrlOf(env: TestEnv, token: string, captureId: string) {
-  const answer = await api(env, token, "get_capture_video", { captureId });
-  return parse(object({ videoUrl: string() }), await answer.json()).videoUrl;
+  const answer = await callTool(env, token, "get_capture_video", { captureId });
+  return parse(object({ videoUrl: string() }), answer).videoUrl;
 }
 export async function finishVideo(
   env: TestEnv,
@@ -81,7 +70,7 @@ export async function finishVideo(
   await (await app.request(videoUrl, {}, env)).arrayBuffer();
   const { confirmationId } = parse(
     object({ confirmationId: string() }),
-    await (await api(env, token, "review_item", { captureId, ...input })).json(),
+    await callTool(env, token, "review_item", { captureId, ...input }),
   );
-  return api(env, token, "register_item", { captureId, confirmationId, confirmed: true });
+  return callTool(env, token, "register_item", { captureId, confirmationId, confirmed: true });
 }
