@@ -88,6 +88,7 @@ const swipeDeck = definePrimitive({
     let armed: Decision | null = null;
     let skipAnimation = false;
     let suppressOpen = false;
+    let allowOpenLater: ReturnType<typeof setTimeout> | undefined;
 
     let last = { index: context.options().index, lift: 0 };
 
@@ -205,6 +206,7 @@ const swipeDeck = definePrimitive({
     }
 
     function sendAway(body: Body, decision: Decision, vx: number, vy: number, thrown: boolean) {
+      stopHint();
       const now = performance.now();
       const exit = exitFor(decision, size, { y: body.y.get(), vx, vy });
       body.decision = decision;
@@ -235,7 +237,6 @@ const swipeDeck = definePrimitive({
       }
       const side = decision === "like" ? 1 : -1;
       const vx = throwing?.vx ?? side * 0.9;
-      stopHint();
       const last = !entries()[context.options().index + 1];
       focusMessageNext =
         last && context.element("root")?.contains(body.el.ownerDocument.activeElement) === true;
@@ -372,6 +373,7 @@ const swipeDeck = definePrimitive({
           return;
         }
         stopDrag?.();
+        clearTimeout(allowOpenLater);
         skipAnimation = false;
         const from = { x: body.x.get(), y: body.y.get() };
         const hinting = hints.length > 0;
@@ -422,7 +424,7 @@ const swipeDeck = definePrimitive({
           },
           onEnd: (end, canceled) => {
             stopDrag = undefined;
-            setTimeout(() => {
+            allowOpenLater = setTimeout(() => {
               suppressOpen = false;
             }, clickAfterDragMs);
             setHolding(false);
