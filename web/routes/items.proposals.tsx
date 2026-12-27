@@ -44,7 +44,6 @@ function Matches() {
 }
 
 export const Route = createFileRoute("/items/proposals")({
-  head: () => ({ meta: [{ title: titled("マッチ") }] }),
   loader: async ({ context: { screens }, location }) => {
     try {
       return await orLogIn(screens.matches.load(), location.href);
@@ -56,6 +55,7 @@ export const Route = createFileRoute("/items/proposals")({
       return shown;
     }
   },
+  head: () => ({ meta: [{ title: titled("マッチ") }] }),
   component: Matches,
   pendingComponent: () => <Loading section="matches" />,
   errorComponent: () => <CannotLoad section="matches" />,

@@ -41,12 +41,12 @@ const untilNextVisitMs = 5 * 60_000;
 export const Route = createFileRoute("/items/swipe")({
   validateSearch: object({ item: fallback(optional(string()), undefined) }),
   loaderDeps: ({ search: { item } }) => ({ item }),
-  head: () => ({ meta: [{ title: titled("スワイプで探す") }] }),
   loader: {
     handler: ({ context, deps, location }) =>
       orLogIn(context.screens.swipe(deps.item), location.href),
     staleReloadMode: "blocking",
   },
+  head: () => ({ meta: [{ title: titled("スワイプで探す") }] }),
   staleTime: Infinity,
   gcTime: 0,
   preloadStaleTime: deckStaysFreshMs,

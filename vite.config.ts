@@ -38,9 +38,13 @@ export default defineConfig({
     env: { ...cloudflare.env, worker: true },
     jsPlugins: [
       { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
+      "@tanstack/eslint-plugin-router",
       "./lint/review-rules.ts",
     ],
     rules: {
+      "@tanstack/router/create-route-property-order": "error",
+      "@tanstack/router/route-param-names": "error",
+      "@tanstack/router/no-unselected-router-state": "error",
       "review/no-comments": "error",
       "vite-plus/prefer-vite-plus-imports": "error",
     },
