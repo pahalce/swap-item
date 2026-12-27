@@ -77,13 +77,6 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
   const { onOfferChange, onMatchesChanged, onLeave } = outside;
   const [state, dispatch] = useReducer(reduce, openDeck(data.offerId, data.deck));
   const [matches, setMatches] = useState<ReadonlyArray<Match>>([]);
-  const [made, setMade] = useState<ReadonlySet<string>>(new Set());
-  const recordMatch = (itemId: string, targetId: string, matched: boolean) =>
-    setMade((all) => {
-      const pair = `${itemId}:${targetId}`;
-      const others = [...all].filter((known) => known !== pair);
-      return new Set(matched ? [...others, pair] : others);
-    });
   const [picked, setPicked] = useState<string | null>(null);
   const latest = useRef(state);
   useLayoutEffect(() => {
@@ -121,9 +114,9 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
         if (match) {
           onMatchesChanged();
         }
-        recordMatch(offerId, card.id, match !== null);
         dispatch({
           type: "settled",
+          offerId,
           id: card.id,
           choice,
           delivered:
@@ -146,11 +139,9 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
       (error: unknown) => {
         const standing = stands(latest.current, key, choice);
         const failure = standing ? explain(error, card) : failureOf(error);
-        if (failure === "unavailable") {
-          recordMatch(offerId, card.id, false);
-        }
         dispatch({
           type: "settled",
+          offerId,
           id: card.id,
           choice,
           delivered: failure === "unavailable" ? "none" : "unchanged",
@@ -169,26 +160,23 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
         const delivered = decision === "like" ? "none" : "unchanged";
         dispatch({
           type: "settled",
+          offerId: itemId,
           id: card.id,
           choice,
           delivered: match ? { ...card, match: { ...match, answered: false } } : delivered,
         });
-        if (decision === "like") {
-          recordMatch(itemId, card.id, match !== null);
-        }
         if (match) {
           remains(card, match.proposalId);
         }
       },
       (error: unknown) => {
         const nothingLeft = nothingLeftToUndo(error);
-        if (nothingLeft) {
-          recordMatch(itemId, card.id, false);
-        } else {
+        if (!nothingLeft) {
           explain(error, null);
         }
         dispatch({
           type: "settled",
+          offerId: itemId,
           id: card.id,
           choice,
           delivered: nothingLeft ? "none" : "unchanged",
@@ -295,7 +283,7 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
     ...state,
     hasPassed: state.hasPassed || state.entries.some(({ decision }) => decision === "pass"),
     match: matches[0] ?? null,
-    unanswered: data.unanswered + made.size,
+    unanswered: data.unanswered + state.matched.length,
     shownOfferId: picked ?? state.offerId,
     loading: picked !== null,
     decide,

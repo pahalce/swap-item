@@ -114,11 +114,7 @@ export const 戻してもマッチが残る: Story = {
     data: { ...meta.args.data, deck: { ...deck, cards: cards.slice(1) } },
   },
   play: async ({ canvas }) => {
-    await throwCard(160);
-    const later = await screen.findByRole("button", { name: "あとで決める" });
-    await waitOutDoubleTap();
-    await userEvent.click(later);
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await matchAndDecideLater();
 
     await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
 
@@ -140,11 +136,7 @@ export const 戻した品を見送り直す: Story = {
     }),
   },
   play: async ({ args, canvas }) => {
-    await throwCard(160);
-    const later = await screen.findByRole("button", { name: "あとで決める" });
-    await waitOutDoubleTap();
-    await userEvent.click(later);
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await matchAndDecideLater();
     await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
     await canvas.findByRole("link", { name: /マッチ.*あなたが決めるマッチ1件/u });
 

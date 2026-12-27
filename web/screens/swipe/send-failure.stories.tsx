@@ -1,10 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent, waitFor } from "storybook/test";
 import { SwipeScreen } from "./screen.tsx";
+import type { Deck } from "../../contract.ts";
 import { RequestError } from "../../request-error.ts";
 import { toaster } from "../../ui/toast.tsx";
 import {
   book,
+  card,
   deck,
   expectTop,
   fakeClient,
@@ -355,6 +357,52 @@ export const 戻せなかったマッチを見送る: Story = {
   },
 };
 
+export const 公開が終わったマッチを戻す: Story = {
+  name: "マッチした品の公開が終わっていて「戻す」が断られた時、消えたマッチが件数から外れること",
+  args: {
+    client: fakeClient({
+      decide: fn(async () => ({ proposalId: "p1" })),
+      undo: refuse("unavailable"),
+    }),
+  },
+  play: async ({ canvas }) => {
+    await matchAndDecideLater();
+    await canvas.findByRole("link", { name: /マッチ.*あなたが決めるマッチ1件/u });
+
+    await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
+
+    await waitFor(() =>
+      expect(canvas.queryByRole("link", { name: /あなたが決めるマッチ/u })).toBeNull(),
+    );
+  },
+};
+
+export const 戻せないまま公開が終わったマッチを見送る: Story = {
+  name: "マッチした品の「戻す」を送れず、その間に品の公開が終わって見送りも断られた時、件数から外れること",
+  args: {
+    client: fakeClient({
+      decide: fn(async ({ decision }) => {
+        if (decision === "pass") {
+          throw new RequestError("unavailable");
+        }
+        return { proposalId: "p1" };
+      }),
+      undo: unsent,
+    }),
+  },
+  play: async (context) => {
+    const { canvas } = context;
+    await undoUnsentAfterMatch.play(context);
+    await canvas.findByRole("link", { name: /マッチ.*あなたが決めるマッチ1件/u });
+
+    await userEvent.click(canvas.getByRole("button", { name: "見送る" }));
+
+    await waitFor(() =>
+      expect(canvas.queryByRole("link", { name: /あなたが決めるマッチ/u })).toBeNull(),
+    );
+  },
+};
+
 const slowMatch = answeredByHand();
 export const マッチの返事より先に戻せなかった: Story = {
   name: "マッチの返事を待たずに「戻す」を押し、「戻す」だけが送れなかった時、残っているマッチが件数に入ること",
@@ -395,6 +443,48 @@ export const 見送りも取り消しも届かないカード: Story = {
 
     await screen.findByText("送れませんでした。このカードはもう一度出てきます");
     await userEvent.click(canvas.getByRole("button", { name: "ほしい 1件" }));
+    await expect(
+      await screen.findByRole("button", { name: "フィルムカメラを「ほしい」から外す" }),
+    ).toBeVisible();
+  },
+};
+
+const removeCamera = async () =>
+  userEvent.click(
+    await screen.findByRole("button", { name: "フィルムカメラを「ほしい」から外す" }),
+  );
+const removals = answeredByHand();
+let deckOfGame = Promise.withResolvers<Deck>();
+const cameraLiked = [{ ...card("camera", "フィルムカメラ"), match: null, ended: false }];
+export const 前の渡す品から外した返事: Story = {
+  name: "渡す品を変えた後に、前の渡す品の「ほしい」から外した返事が届いた時、今の渡す品で同じ品を外せなければ一覧に戻ること",
+  args: {
+    data: {
+      ...meta.args.data,
+      deck: { ...deck, cards: deck.cards.slice(1), likes: cameraLiked },
+    },
+    client: fakeClient({ deck: fn(() => deckOfGame.promise), undo: fn(removals.send) }),
+  },
+  beforeEach: () => {
+    removals.answers.length = 0;
+    deckOfGame = Promise.withResolvers();
+  },
+  play: async ({ args, canvas }) => {
+    await userEvent.click(canvas.getByRole("combobox"));
+    await userEvent.click(await screen.findByRole("option", { name: "ボードゲーム" }));
+    await waitFor(() => expect(args.client.deck).toHaveBeenCalledOnce());
+    await userEvent.click(await canvas.findByRole("button", { name: "ほしい 1件" }));
+    await removeCamera();
+    await waitFor(() => expect(removals.answers).toHaveLength(1));
+    deckOfGame.resolve({ ...deck, cards: deck.cards.slice(2), likes: cameraLiked });
+    await expectTop("ステンレスケトル");
+    removals.answers[0]?.arrive();
+
+    await removeCamera();
+    await waitFor(() => expect(removals.answers).toHaveLength(2));
+    removals.answers[1]?.fail();
+
+    await screen.findByText("通信できませんでした");
     await expect(
       await screen.findByRole("button", { name: "フィルムカメラを「ほしい」から外す" }),
     ).toBeVisible();
