@@ -227,7 +227,8 @@ export const 確認を閉じた後の失敗: Story = {
   args: { opened: undecided.id },
   play: async ({ args, canvas, canvasElement, mount }) => {
     const slowAnswer = Promise.withResolvers<MatchesData>();
-    await mount(<Matches {...args} answer={fn(() => slowAnswer.promise)} />);
+    const answer = fn(() => slowAnswer.promise).mockName("answer");
+    await mount(<Matches {...args} answer={answer} />);
 
     await confirm(canvasElement, approve);
     screen.getByRole("dialog").hidePopover();
