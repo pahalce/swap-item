@@ -4,7 +4,7 @@
 
 ## 使い方
 
-PRを開くか更新すると、GitHub Actionsが指摘をPRにコメントする。手元では、Claude Codeで `/checklist-review` を実行する。手順の本体は [checklist-review スキル](../../.agents/skills/checklist-review/SKILL.md) にある。
+手元では、Claude Codeで `/checklist-review` を実行する。手順の本体は [checklist-review スキル](../../.agents/skills/checklist-review/SKILL.md) にある。
 
 読み上げ、読み込みの速さ、安全性、ブラウザ対応は [web-guidance-review スキル](../../.agents/skills/web-guidance-review/SKILL.md) で見る。Claude Codeでは、画面やヘッダーを10行以上変えて作業を終えようとすると、終了を一度止めてレビューを頼む。それより小さい変更とほかの環境では、`/web-guidance-review` を手で実行する。PRの自動レビューには含まれない。
 
@@ -20,15 +20,6 @@ GitHub Actionsのレビューは、リポジトリのシークレットに `CLAU
 機械的に判定できる項目はlintに移し、レビューでは確認しない。D4、D5、A5は欠番。
 
 lintの例外はコメントで書けない。`vite.config.ts` の `overrides` に、例外だけを置いた小さなファイルを指定する。例外を足した変更では、範囲がそのファイルに収まっているかを確認する。
-
-## 項目の書式
-
-各項目は次の4点で構成する。
-
-- **確認**: 満たすべきこと。
-- **兆候**: 違反が疑われるコードの形。検索の手がかりにする。
-- **直し方**: このリポジトリでの定石と参考になる実装。
-- **対象外**: 指摘しない場合。
 
 ## 項目を増やす時
 
