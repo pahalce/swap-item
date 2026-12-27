@@ -256,7 +256,7 @@ it.each([
     outcome: "タグの入力エラー",
     expected: rejected("入力形式を確認してください。tags: "),
   },
-])("タグを $count 個指定して探した時、$outcomeを返すこと", async ({ count, expected }) => {
+])("タグを $count 個指定して探した時、$outcome を返すこと", async ({ count, expected }) => {
   const { token } = await member();
   const tags = Array.from({ length: count }, (_, i) => `タグ${i}`);
 

@@ -28,7 +28,7 @@ describe("決めると起きること", () => {
       others: [rival],
       text: "決めるとすぐに成立し、同じ品のほかのマッチ1件は終わります。",
     },
-  ])("$name時、「$text」と伝えること", ({ approvals, others, text }) => {
+  ])("$name 時、「$text」と伝えること", ({ approvals, others, text }) => {
     const deciding = offer("deciding", { approvals });
 
     expect(consequenceOf(deciding, [deciding, ...others])).toBe(text);
@@ -55,7 +55,7 @@ describe("終わったマッチの理由", () => {
       remark: "この交換は選べなくなりました",
       title: "このマッチは終わりました",
     },
-  ])("$name時、一覧と詳細で理由が分かること", ({ ended, remark, title }) => {
+  ])("$name 時、一覧と詳細で理由が分かること", ({ ended, remark, title }) => {
     expect(remarkOn(ended, [ended])).toBe(remark);
     expect(outcomeOf(ended, [ended]).title).toBe(title);
   });
@@ -108,7 +108,7 @@ describe("決めた後の行き先", () => {
     { stock: "ready", href: "/items/swipe" },
     { stock: "unpublished", href: "/items/mine" },
     { stock: "none", href: "/guide" },
-  ] as const)("渡す品が$stockの時、$hrefへ勧めること", ({ stock, href }) => {
+  ] as const)("渡す品が $stock の時、$href へ勧めること", ({ stock, href }) => {
     expect(onwardFrom(settled, { offers: [settled], stock }).href).toBe(href);
   });
 });
