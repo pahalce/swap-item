@@ -9,6 +9,7 @@ import {
   expectTop,
   fakeClient,
   game,
+  hold,
   shiftOf,
   swipeStory,
   topCard,
@@ -151,6 +152,27 @@ export const すぐに決めた人: Story = {
     await userEvent.keyboard("{ArrowRight}");
 
     await expectTop("双眼鏡");
+    await expectHint();
+  },
+};
+
+const deckForHoldingPerson = Promise.withResolvers<Deck>();
+export const 押さえていた人: Story = {
+  name: "見本が動く前からカードを押さえていた時、指の下では動かず、開き直した時に見本が動くこと",
+  args: {
+    data: { ...data, deck: { ...noCards, hasMore: true } },
+    client: fakeClient({ deck: fn(() => deckForHoldingPerson.promise) }),
+  },
+  play: async ({ mount }) => {
+    await mount();
+    deckForHoldingPerson.resolve(deck);
+    await expectTop("フィルムカメラ");
+    const held = await hold(0, 1);
+    await expectNoHint();
+    held.up();
+
+    await mount(visit());
+
     await expectHint();
   },
 };
