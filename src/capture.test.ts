@@ -1,26 +1,17 @@
-import { object, parse, string } from "valibot";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
 import { origin } from "../tests/google.ts";
 import { setupMembers } from "../tests/members.ts";
 import { storeItem } from "../tests/stored-item.ts";
-import { api, postVideo, videoBytes } from "../tests/video.ts";
+import { postVideo, prepareItem, videoBytes, videoUrlOf } from "../tests/video.ts";
 import app from "../tests/app.ts";
 
 const d1 = setupTestD1();
 const { env, member } = setupMembers(d1);
 const minutes = 60_000;
 
-async function prepare(token: string) {
-  const answer = await api(env(), token, "prepare_item", {});
-  return parse(object({ captureId: string(), captureUrl: string() }), await answer.json());
-}
 async function newCaptureUrl() {
-  return (await prepare((await member()).token)).captureUrl;
-}
-async function videoUrlOf(token: string, captureId: string) {
-  const answer = await api(env(), token, "get_capture_video", { captureId });
-  return parse(object({ videoUrl: string() }), await answer.json()).videoUrl;
+  return (await prepareItem(env(), (await member()).token)).captureUrl;
 }
 function passTime(ms: number) {
   vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + ms });
@@ -57,9 +48,9 @@ describe("撮影の期限", () => {
     "AI用の動画URLの発行から $elapsed 分後に開いた時、$status を返すこと",
     async ({ elapsed, status }) => {
       const { token } = await member();
-      const { captureId, captureUrl } = await prepare(token);
+      const { captureId, captureUrl } = await prepareItem(env(), token);
       await postVideo(env(), captureUrl);
-      const url = await videoUrlOf(token, captureId);
+      const url = await videoUrlOf(env(), token, captureId);
       passTime(elapsed * minutes);
 
       const response = await app.request(url, {}, env());
@@ -142,6 +133,7 @@ describe("動画の部分再生", () => {
     { range: "bytes=8-99", body: "89", contentRange: "bytes 8-9/10" },
     { range: "bytes=0-", body: "0123456789", contentRange: "bytes 0-9/10" },
     { range: "bytes=0-1", body: "01", contentRange: "bytes 0-1/10" },
+    { range: "bytes=4-7", body: "4567", contentRange: "bytes 4-7/10" },
     { range: "bytes=-99", body: "0123456789", contentRange: "bytes 0-9/10" },
     { range: "bytes=8-" + "9".repeat(30), body: "89", contentRange: "bytes 8-9/10" },
     { range: "bytes=-" + "9".repeat(30), body: "0123456789", contentRange: "bytes 0-9/10" },

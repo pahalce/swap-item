@@ -11,19 +11,21 @@ import {
 } from "fast-check";
 import type { Command } from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
-import type { DealtCard } from "../../contract.ts";
+import type { DealtCard, Item } from "../../contract.ts";
 import type { Decision } from "../../ui/motion.ts";
 import { openDeck, reduce, stands } from "./session-state.ts";
 import type { State } from "./session-state.ts";
 
-type Kind = "選択" | "取り消し";
-type Request = { kind: Kind; key: string; choice: number; card: DealtCard; decision: Decision };
+type Request = { key: string; choice: number; decision: Decision } & (
+  | { kind: "選択"; card: DealtCard }
+  | { kind: "取り消し"; card: Item }
+);
 type Screen = { state: State; choices: number; refills: number; unanswered: Array<Request> };
 type Expected = {
   waiting: Set<string>;
   liked: Set<string>;
   decided: Array<{ id: string; decision: Decision }>;
-  sending: Array<{ kind: Kind; id: string; decision: Decision; undone: boolean }>;
+  sending: Array<{ kind: Request["kind"]; id: string; decision: Decision; undone: boolean }>;
   delivered: Set<string>;
 };
 type Operation = Command<Expected, Screen>;

@@ -38,8 +38,8 @@ export function screenSource(pages: Pages): ScreenSource {
     async swipe(selected) {
       const [items, unanswered] = await Promise.all([pages.mine(), pages.proposals.unanswered()]);
       const offers = items.flatMap((item) => {
-        const { id, title, description, tags, photo, video } = item;
-        return canOffer(item) ? [{ id, title, description, tags, photo, video }] : [];
+        const { id, title, description, photo, video } = item;
+        return canOffer(item) ? [{ id, title, description, photo, video }] : [];
       });
       const offer = offers.find(({ id }) => id === selected) ?? offers[0] ?? null;
       const deck = offer && (await pages.deck({ itemId: offer.id }));

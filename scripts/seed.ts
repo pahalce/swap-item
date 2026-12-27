@@ -88,7 +88,7 @@ const overwriteItems = seeds.map((seed): Statement => {
       seed.id,
       seed.owner,
       seed.description,
-      target === "--local" ? seed.photo : new URL(seed.photo, ENVIRONMENTS.staging.origin).href,
+      seed.photo,
       JSON.stringify(tags),
       searchText(seed.description, tags, null),
     ],

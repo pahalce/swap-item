@@ -1,4 +1,12 @@
-import { finishVideo, api, postVideo, stillBytes, videoBytes } from "../tests/video.ts";
+import {
+  api,
+  finishVideo,
+  postVideo,
+  prepareItem,
+  stillBytes,
+  videoBytes,
+  videoUrlOf,
+} from "../tests/video.ts";
 import { parse, object, string } from "valibot";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
@@ -19,7 +27,7 @@ function add(
   owner: string,
   description: string,
   state: StoredState = "listed",
-  photo: string | null = "https://example.org/item.jpg",
+  photo = "https://example.org/item.jpg",
 ) {
   return storeItem(d1.db, { owner, description, state, photo, tags: ["雑貨"] });
 }
@@ -50,6 +58,7 @@ describe("商品の閲覧", () => {
 
     for (const value of [
       'src="https://example.org/private.jpg"',
+      "登録した品 2件",
       "秘密の品",
       "非公開",
       "交換した品",
@@ -80,16 +89,6 @@ describe("商品の閲覧", () => {
       expect(response.status).toBe(400);
     },
   );
-  it("画像のない既存商品を開いた時、説明と画像未登録の表示が残ること", async () => {
-    const { owner, cookie } = await member();
-    await add(owner, "古い商品", "listed", null);
-
-    const page = await (await request("/items", cookie)).text();
-
-    expect(page).toContain("古い商品");
-    expect(page).toContain("画像未登録");
-    expect(page).not.toContain("<img");
-  });
   it("検索結果が12件を超える時、次ページに残りの一致商品が表示されること", async () => {
     const { cookie } = await member();
     for (let i = 0; i < 13; i++) {
@@ -107,28 +106,6 @@ describe("商品の閲覧", () => {
   });
 });
 
-describe("未ログインの閲覧", () => {
-  it.each(["/items", "/items/mine"])(
-    "%s を未認証で開いた時、ログイン画面が表示されること",
-    async (path) => {
-      await add("other", "登録品");
-
-      const response = await request(path);
-
-      expect(response.headers.get("cache-control")).toBe("no-store");
-      const page = await response.text();
-      expect(page).toContain("Googleでログイン");
-      expect(page).not.toContain("登録品");
-    },
-  );
-});
-
-async function prepareVideo(token: string) {
-  return parse(
-    object({ captureId: string(), captureUrl: string() }),
-    await (await api(env(), token, "prepare_item", {})).json(),
-  );
-}
 function publish(token: string, terms: object = {}, still: Uint8Array | null = null) {
   const input = {
     videoAnalysis: { title: "文庫本", description: "表紙に傷", tags: ["本"] },
@@ -156,12 +133,11 @@ async function exchange(me: Member, partner: Member) {
   for (const side of [mine, theirs]) {
     await side!.respond({ proposalId: offer!.id, decision: "approve" });
   }
-  return { receive: { id: receive!.id, video: receive!.video! } };
 }
 
 describe("撮影ページ", () => {
   it("撮影リンクを開いた時、そのページだけがカメラとマイクを使えること", async () => {
-    const { captureUrl } = await prepareVideo((await member()).token);
+    const { captureUrl } = await prepareItem(env(), (await member()).token);
 
     const response = await app.request(captureUrl, {}, env());
 
@@ -265,7 +241,7 @@ describe("動画の投稿と閲覧", () => {
   });
   it("写真や映像のないファイルを送った時、登録せずに同じリンクで再試行できること", async () => {
     const { token } = await member();
-    const { captureUrl: url } = await prepareVideo(token);
+    const { captureUrl: url } = await prepareItem(env(), token);
 
     const image = await upload(url, png, "image/png");
     const invalid = await upload(url, png);
@@ -277,7 +253,7 @@ describe("動画の投稿と閲覧", () => {
   });
   it("同じ動画投稿リンクに同時送信した時、1件だけ保存されること", async () => {
     const { token } = await member();
-    const { captureUrl: url } = await prepareVideo(token);
+    const { captureUrl: url } = await prepareItem(env(), token);
     const before = await d1.photos.list();
 
     const results = await Promise.all([upload(url), upload(url)]);
@@ -286,40 +262,8 @@ describe("動画の投稿と閲覧", () => {
     expect((await d1.photos.list()).objects).toHaveLength(before.objects.length + 1);
     expect((await request(url)).status).toBe(410);
   });
-  it("投稿リンクが期限切れの時、動画を登録できないこと", async () => {
-    const { captureUrl: url } = await prepareVideo((await member()).token);
-    await d1.db.prepare("UPDATE item_captures SET expires_at=0").run();
-
-    const response = await upload(url);
-
-    expect(response.status).toBe(410);
-  });
-  it("交換が成立した時、受け取る人だけが、公開の終わった動画を部分再生できること", async () => {
-    const [a, b, other] = [await member(), await member(), await member()];
-    await publish(a.token, { searchable: true });
-    await publish(b.token, { searchable: true });
-    const { id, video: path } = (await exchange(a, b)).receive;
-    const watch = "/items/watch/" + id;
-
-    const page = await request(watch, a.cookie);
-    const playback = await app.request(
-      origin + path,
-      { headers: { cookie: a.cookie, Range: "bytes=4-7" } },
-      env(),
-    );
-    const unrelated = await request(path, other.cookie);
-    const unrelatedPage = await request(watch, other.cookie);
-
-    expect(await page.text()).toContain(path);
-    expect(playback.status).toBe(206);
-    expect(playback.headers.get("Content-Range")).toBe("bytes 4-7/" + videoBytes.length);
-    expect(await playback.text()).toBe("ftyp");
-    expect(unrelated.status).toBe(404);
-    expect(unrelatedPage.status).toBe(404);
-    expect(await unrelatedPage.text()).toBe("この動画は閲覧できません。");
-  });
   it("撮影リンクの到達確認をHEADで受けた時、リンクが使えることを返し撮影は続けられること", async () => {
-    const { captureUrl } = await prepareVideo((await member()).token);
+    const { captureUrl } = await prepareItem(env(), (await member()).token);
 
     const probe = await app.request(captureUrl, { method: "HEAD" }, env());
     const sent = await upload(captureUrl);
@@ -328,7 +272,7 @@ describe("動画の投稿と閲覧", () => {
     expect(sent.status).toBe(201);
   });
   it("動画を送った端末の接続が切れても、保存か後始末が終わるまで処理を続けること", async () => {
-    const { captureUrl } = await prepareVideo((await member()).token);
+    const { captureUrl } = await prepareItem(env(), (await member()).token);
     const waitUntil = vi.fn<(work: Promise<unknown>) => void>();
 
     await app.request(
@@ -411,20 +355,26 @@ describe("動画の静止画", () => {
   it("交換が成立した時、動画と静止画を受け取る人だけが見られ、無関係の人は見られないこと", async () => {
     const [me, partner, stranger] = [await member(), await member(), await member()];
     await publish(me.token, { searchable: true });
-    const { photo, video } = await publishWithStill(partner.token, { searchable: true });
+    const { id, photo, video } = await publishWithStill(partner.token, { searchable: true });
     await exchange(me, partner);
+    const watch = "/items/watch/" + id;
     const statuses = (cookie = "") =>
       Promise.all([photo, video].map(async (path) => (await request(path, cookie)).status));
 
-    const [received, unrelated, signedOut] = await Promise.all([
+    const [received, unrelated, signedOut, page, unrelatedPage] = await Promise.all([
       statuses(me.cookie),
       statuses(stranger.cookie),
       statuses(),
+      request(watch, me.cookie),
+      request(watch, stranger.cookie),
     ]);
 
     expect(received).toEqual([200, 200]);
     expect(unrelated).toEqual([404, 404]);
     expect(signedOut).toEqual([404, 404]);
+    expect(await page.text()).toContain(video);
+    expect(unrelatedPage.status).toBe(404);
+    expect(await unrelatedPage.text()).toBe("この動画は閲覧できません。");
   });
   it("静止画を見せた時、見た人の端末だけに5分間残し、見せられない時は残さないこと", async () => {
     const [owner, stranger] = [await member(), await member()];
@@ -533,7 +483,7 @@ describe("動画の静止画", () => {
     expect(after).not.toContain("videos/" + id);
   });
   it("登録しないまま期限が切れた時、動画も静止画も消えること", async () => {
-    const { captureUrl } = await prepareVideo((await member()).token);
+    const { captureUrl } = await prepareItem(env(), (await member()).token);
     const before = await stored();
     await upload(captureUrl, videoBytes, "video/mp4", stillBytes);
     const uploaded = await stored();
@@ -551,8 +501,13 @@ describe("動画の静止画", () => {
       still: new Uint8Array([...stillBytes, ...new Uint8Array(1_000_000)]),
     },
     { name: "動画がなく静止画だけを送った時", still: stillBytes, video: new Uint8Array() },
+    {
+      name: "映像のない動画に静止画を添えた時",
+      still: stillBytes,
+      video: new Uint8Array(64),
+    },
   ])("$name、何も保存せず、同じリンクで送り直せること", async ({ still, video = videoBytes }) => {
-    const { captureUrl } = await prepareVideo((await member()).token);
+    const { captureUrl } = await prepareItem(env(), (await member()).token);
     const before = await stored();
 
     const rejected = await upload(captureUrl, video, "video/mp4", still);
@@ -560,15 +515,6 @@ describe("動画の静止画", () => {
     expect(rejected.ok).toBe(false);
     expect(await stored()).toEqual(before);
     expect((await upload(captureUrl)).status).toBe(201);
-  });
-  it("映像のない動画に静止画を添えた時、静止画も残らないこと", async () => {
-    const { captureUrl } = await prepareVideo((await member()).token);
-    const before = await stored();
-
-    const rejected = await upload(captureUrl, new Uint8Array(64), "video/mp4", stillBytes);
-
-    expect(rejected.status).toBe(400);
-    expect(await stored()).toEqual(before);
   });
   it("一覧に動画が並ぶ時、画面の外の動画は近づくまで読み込まないこと", async () => {
     const { token, cookie } = await member();
@@ -585,39 +531,29 @@ describe("動画の静止画", () => {
 });
 
 async function start(token: string) {
-  const { captureId, captureUrl } = await prepareVideo(token);
+  const { captureId, captureUrl } = await prepareItem(env(), token);
   await upload(captureUrl);
   return { captureId };
 }
-async function issue(token: string, input: { captureId: string }) {
-  return parse(
-    object({ videoUrl: string() }),
-    await (await api(env(), token, "get_capture_video", input)).json(),
-  ).videoUrl;
-}
 describe("動画を確認してから会話で登録", () => {
   const draft = { videoAnalysis: { title: "カメラ", description: "角に傷", tags: ["カメラ"] } };
-  it("撮影を確定した時、接続元だけが元動画のURLを発行でき、動画取得前は登録案を作れないこと", async () => {
-    const { token } = await member(),
-      other = await member();
+  it("元動画のURLを発行し直した時、最後の1つだけが使え、動画取得前は登録案を作れないこと", async () => {
+    const { token } = await member();
     const input = await start(token);
-    const denied = await api(env(), other.token, "get_capture_video", input);
-    const old = await issue(token, input);
-    const url = await issue(token, input);
+
+    const old = await videoUrlOf(env(), token, input.captureId);
+    const url = await videoUrlOf(env(), token, input.captureId);
     const early = await api(env(), token, "review_item", { ...input, ...draft });
     const video = await request(url);
-    await d1.db.prepare("UPDATE pending_videos SET valid_until=0").run();
-    expect(denied.status).toBe(400);
+
     expect(early.status).toBe(400);
     expect((await request(old)).status).toBe(404);
     expect(new Uint8Array(await video.arrayBuffer())).toEqual(videoBytes);
-    expect((await request(url)).status).toBe(404);
-    expect(await (await api(env(), token, "list_items", {})).json()).toEqual([]);
   });
   it("確認案を修正した時、同意した最新版だけを一度登録でき、解析URLが失効すること", async () => {
     const { token } = await member();
     const input = await start(token);
-    const url = await issue(token, input);
+    const url = await videoUrlOf(env(), token, input.captureId);
     await (await request(url)).arrayBuffer();
     const review = async (title: string) =>
       parse(

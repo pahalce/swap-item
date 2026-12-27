@@ -1,4 +1,4 @@
-import { array, boolean, nullable, object, parse, string } from "valibot";
+import { nullable, object, parse, string } from "valibot";
 import { describe, expect, it } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
 import { origin } from "../tests/google.ts";
@@ -8,7 +8,7 @@ import type { StoredState } from "../tests/stored-item.ts";
 import { api } from "../tests/video.ts";
 import app from "../tests/app.ts";
 import { disconnectBeforeFirstBatch } from "../tests/disconnect.ts";
-import { swipeData } from "../web/contract.ts";
+import { deck as deckData, swipeData } from "../web/contract.ts";
 
 const d1 = setupTestD1();
 const { env, member: signUp } = setupMembers(d1);
@@ -32,9 +32,7 @@ async function member() {
     ...connected,
     send,
     async deck(itemId: string) {
-      const card = object({ id: string() });
-      const shape = object({ cards: array(card), hasPassed: boolean(), likes: array(card) });
-      const deck = parse(shape, await (await send("/deck?item=" + itemId)).json());
+      const deck = parse(deckData, await (await send("/deck?item=" + itemId)).json());
       return {
         ...deck,
         cards: deck.cards.map(({ id }) => id),
@@ -67,16 +65,6 @@ const read = async ({ send }: Awaited<ReturnType<typeof member>>, query = "") =>
   parse(swipeData, await (await send(".json" + query)).json());
 
 describe("スワイプ画面", () => {
-  it("ログインしていない時、画面はログインを求め、APIは401を返すこと", async () => {
-    const paths = ["", "/deck?item=x"];
-
-    const [page, deck] = await Promise.all(
-      paths.map(async (path) => app.request("/items/swipe" + path, {}, env())),
-    );
-
-    expect(await page?.text()).toContain("Googleでログイン");
-    expect(deck?.status).toBe(401);
-  });
   it("ログインしている時、画面に付けた印のあるスクリプトだけを動かせること", async () => {
     const { send } = await member();
 
@@ -89,8 +77,8 @@ describe("スワイプ画面", () => {
 });
 
 describe("スワイプの情報", () => {
-  it("ログインしていない時、401を返すこと", async () => {
-    const response = await app.request("/items/swipe.json", {}, env());
+  it.each([".json", "/deck?item=x"])("ログインしていない時、%s は401を返すこと", async (path) => {
+    const response = await app.request("/items/swipe" + path, {}, env());
 
     expect(response.status).toBe(401);
   });
@@ -180,19 +168,16 @@ describe("カードに出る品", () => {
   ])(
     "候補が $count 件の時、20件まで渡し、続きの有無が $hasMore になること",
     async ({ count, hasMore }) => {
-      const { owner, send } = await member();
+      const { owner, deck } = await member();
       const mine = await add(owner, "本");
       for (let i = 0; i < count; i++) {
         await add("other", "品" + i);
       }
 
-      const deck = parse(
-        object({ cards: array(object({ id: string() })), hasMore: boolean() }),
-        await (await send("/deck?item=" + mine)).json(),
-      );
+      const dealt = await deck(mine);
 
-      expect(deck.cards).toHaveLength(20);
-      expect(deck.hasMore).toBe(hasMore);
+      expect(dealt.cards).toHaveLength(20);
+      expect(dealt.hasMore).toBe(hasMore);
     },
   );
   it("他人の品を渡す品に指定した時、404を返すこと", async () => {

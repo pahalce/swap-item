@@ -10,7 +10,6 @@ const referrerPolicyKeepingOriginOnFormPosts = "same-origin";
 export function protect(
   c: Context,
   nonce = "",
-  images = false,
   bundle = false,
   formAction = " form-action 'self';",
 ) {
@@ -22,6 +21,6 @@ export function protect(
   const scripts = [bundle && "'self'", nonce && `'nonce-${nonce}'`].filter(Boolean).join(" ");
   c.header(
     "Content-Security-Policy",
-    `default-src 'none'; ${images ? "img-src 'self' https:; media-src 'self' blob:; connect-src 'self'; font-src 'self';" : ""} style-src ${images ? "'self' " : ""}'unsafe-inline'; script-src ${scripts || "'none'"};${formAction} frame-ancestors 'none'; base-uri 'none'`,
+    `default-src 'none'; img-src 'self'; media-src 'self' blob:; connect-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src ${scripts || "'none'"};${formAction} frame-ancestors 'none'; base-uri 'none'`,
   );
 }

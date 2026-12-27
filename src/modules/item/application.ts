@@ -22,16 +22,13 @@ export function itemActions(
     async register(
       input: InferOutput<typeof registerItem>,
       source: { id: ItemId; video: string; photo: string | null; gate: CaptureGate },
-    ): Promise<Result<Item, "invalid_tags" | "item_limit_reached" | "stale_confirmation">> {
+    ): Promise<Result<Item, "item_limit_reached" | "stale_confirmation">> {
       const item = draftItem(input, source);
-      if (!item.ok) {
-        return item;
-      }
-      const outcome = await repository.add({ ...item.value, owner, createdAt: now() }, source.gate);
+      const outcome = await repository.add({ ...item, owner, createdAt: now() }, source.gate);
       if (outcome !== "added") {
         return err(outcome === "limit_reached" ? "item_limit_reached" : "stale_confirmation");
       }
-      return item;
+      return ok(item);
     },
     listItems: () => repository.inventory(owner),
     async setVisibility({ itemId, searchable }: InferOutput<typeof setVisibility>) {

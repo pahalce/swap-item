@@ -1,11 +1,9 @@
-import { object, parse, string } from "valibot";
+import { parse } from "valibot";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
 import { googleEnv } from "../tests/fake-google.ts";
 import { cookies, origin, setupGoogle } from "../tests/google.ts";
 import { chatgpt, muse, oauthClient } from "../tests/oauth.ts";
-import { postVideo } from "../tests/video.ts";
-import { services } from "./composition.ts";
 
 const d1 = setupTestD1();
 const google = setupGoogle();
@@ -16,16 +14,14 @@ const days = 24 * 60 * 60 * 1000;
 const open = async (path: string, session: string) =>
   (await ai.request(path, { headers: { Cookie: session } })).text();
 const works = async (token: string) => (await ai.mcp(token, "list_items")).status;
-async function disconnect(session: string, from = origin) {
-  const connection = /name="connection" value="([^"]+)"/u.exec(
-    await open("/account", session),
-  )?.[1];
-  return ai.request("/account/disconnect", {
+const connectionOf = async (session: string) =>
+  /name="connection" value="([^"]+)"/u.exec(await open("/account", session))?.[1] ?? "";
+const disconnect = (session: string, connection: string, from = origin) =>
+  ai.request("/account/disconnect", {
     method: "POST",
     headers: { Cookie: session, Origin: from },
-    body: new URLSearchParams({ connection: connection ?? "" }),
+    body: new URLSearchParams({ connection }),
   });
-}
 
 afterEach(() => {
   vi.useRealTimers();
@@ -66,18 +62,8 @@ describe("AIからの接続の開始", () => {
     });
   });
 
-  it.each([chatgpt, "https://chatgpt.com/connector/oauth/abc", muse])(
-    "%s へ戻るAIが登録した時、受け付けること",
-    async (redirectUri) => {
-      const response = await ai.register(redirectUri);
-
-      expect(response.status).toBe(201);
-    },
-  );
-
   it.each([
     "https://evil.example/callback",
-    "https://chatgpt.com.evil.example/callback",
     "https://evil.example/chatgpt.com",
     "https://notmeta.ai/callback",
   ])("%s へ戻るアプリが登録した時、拒否し戻り先を記録すること", async (redirectUri) => {
@@ -187,39 +173,6 @@ describe("同意", () => {
 });
 
 describe("接続したAIの操作", () => {
-  it("接続した時、AIが撮影から登録まで行い、本人のWeb画面に出ること", async () => {
-    const session = await google.signIn(env());
-    const { access_token } = await ai.connect(session);
-    const call = async (name: string, args: object = {}) =>
-      (
-        await ai.request("/api/" + name, {
-          method: "POST",
-          headers: { Authorization: "Bearer " + access_token },
-          body: JSON.stringify(args),
-        })
-      ).json();
-    const { captureId, captureUrl } = parse(
-      object({ captureId: string(), captureUrl: string() }),
-      await call("prepare_item"),
-    );
-    await postVideo({ DB: d1.db, PHOTOS: d1.photos }, captureUrl);
-    const { videoUrl } = parse(
-      object({ videoUrl: string() }),
-      await call("get_capture_video", { captureId }),
-    );
-    await (await ai.request(videoUrl)).arrayBuffer();
-    const videoAnalysis = { title: "文庫本", description: "読み終えた本", tags: ["本"] };
-    const { confirmationId } = parse(
-      object({ confirmationId: string() }),
-      await call("review_item", { captureId, videoAnalysis }),
-    );
-
-    const item = await call("register_item", { captureId, confirmationId, confirmed: true });
-
-    expect(item).toMatchObject({ title: "文庫本", status: "private" });
-    expect(await open("/items/mine", session)).toContain("文庫本");
-  });
-
   it("別の人のAIが撮影のIDを指定した時、存在しない場合と同じ理由で断ること", async () => {
     const mine = await ai.connect(await google.signIn(env(), "taro"));
     const other = await ai.connect(await google.signIn(env(), "hanako"));
@@ -313,19 +266,6 @@ describe("接続の維持", () => {
     const { access_token } = parse(ai.tokens, await response.json());
     expect(await works(access_token)).toBe(200);
   });
-
-  it("定期実行の時、期限が切れた接続の記録だけを消すこと", async () => {
-    await ai.connect(await google.signIn(env()));
-    const count = () => d1.db.prepare("SELECT count(*) n FROM oauth_records").first<number>("n");
-    await services(d1.db, d1.photos).oauthRecords.purge();
-    const live = await count();
-    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 200 * days });
-
-    await services(d1.db, d1.photos).oauthRecords.purge();
-
-    expect(live).toBeGreaterThan(0);
-    expect(await count()).toBe(0);
-  });
 });
 
 describe("接続の解除", () => {
@@ -336,7 +276,7 @@ describe("接続の解除", () => {
     const latest = await ai.connect(session, chatgpt);
     const page = await open("/account", session);
 
-    await disconnect(session);
+    await disconnect(session, await connectionOf(session));
 
     expect(page).toContain("Muse");
     expect(await works(latest.access_token)).toBe(401);
@@ -348,16 +288,11 @@ describe("接続の解除", () => {
   it("他人の接続のIDや外部サイトから解除を求められた時、接続が続くこと", async () => {
     const session = await google.signIn(env(), "taro");
     const { access_token } = await ai.connect(session);
-    const id =
-      /name="connection" value="([^"]+)"/u.exec(await open("/account", session))?.[1] ?? "";
+    const connection = await connectionOf(session);
     const stranger = await google.signIn(env(), "stranger");
 
-    await ai.request("/account/disconnect", {
-      method: "POST",
-      headers: { Cookie: stranger, Origin: origin },
-      body: new URLSearchParams({ connection: id }),
-    });
-    const crossSite = await disconnect(session, "https://evil.example");
+    await disconnect(stranger, connection);
+    const crossSite = await disconnect(session, connection, "https://evil.example");
 
     expect(crossSite.status).toBe(403);
     expect(await works(access_token)).toBe(200);

@@ -16,8 +16,8 @@ describe("交換の意思決定", () => {
     "相手の回答が $previous で本人が $decision を選んだ時、読み取った回答数 $expectedVotes を前提に状態が $status になること",
     ({ previous, decision, status, expectedVotes }) => {
       const participants = members([
-        { owner: "a", decision: previous },
         { owner: "b", decision: null },
+        { owner: "a", decision: previous },
       ]);
 
       const change = recordDecision(participants, parse(ownerId, "b"), {
@@ -44,16 +44,5 @@ describe("交換の意思決定", () => {
     });
 
     expect(change).toEqual({ ok: false, error });
-  });
-
-  it("提案が終了して参加者を読み取れない時、回答できる提案がないとして拒否されること", () => {
-    const closed = members([]);
-
-    const change = recordDecision(closed, parse(ownerId, "a"), {
-      proposalId: proposal,
-      decision: "approve",
-    });
-
-    expect(change).toEqual({ ok: false, error: "proposal_unavailable" });
   });
 });

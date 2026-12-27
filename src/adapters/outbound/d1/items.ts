@@ -22,7 +22,8 @@ export function d1Items(db: Database): ItemRepository {
       const insert = db.$client
         .prepare(`INSERT INTO items(id,owner,title,description,preference,photo,video,tags,search_text,created_at)
       SELECT ?,?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM items WHERE owner=? AND exchanged=0)<?
-      ${gate ? "AND EXISTS (SELECT 1 FROM item_captures c JOIN pending_videos v ON v.capture=c.digest WHERE c.digest=? AND c.owner=? AND c.expires_at>? AND v.approval=? AND v.id=?)" : ""}`)
+      AND EXISTS (SELECT 1 FROM item_captures c JOIN pending_videos v ON v.capture=c.digest
+        WHERE c.digest=? AND c.owner=? AND c.expires_at>? AND v.approval=? AND v.id=?)`)
         .bind(
           item.id,
           item.owner,
@@ -36,11 +37,12 @@ export function d1Items(db: Database): ItemRepository {
           item.createdAt,
           item.owner,
           maxActiveItems,
-          ...(gate ? [gate.capture, item.owner, item.createdAt, gate.approval, item.id] : []),
+          gate.capture,
+          item.owner,
+          item.createdAt,
+          gate.approval,
+          item.id,
         );
-      if (!gate) {
-        return (await insert.run()).meta.changes === 1 ? "added" : "limit_reached";
-      }
       const [result] = await db.$client.batch([
         insert,
         db.$client

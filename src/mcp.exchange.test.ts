@@ -21,7 +21,6 @@ describe("交換の提案と回答", () => {
     expect(mine).toMatchObject([
       {
         id,
-        size: 2,
         give: { description: "本" },
         receive: { description: "時計", videoUrl: expect.stringContaining("/items/watch/") },
       },

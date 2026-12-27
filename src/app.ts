@@ -97,7 +97,7 @@ export function createApp(screens: Screens) {
   app.get("/", (c) => c.redirect("/guide"));
   app.get("/guide", async (c) => {
     const nonce = crypto.randomUUID();
-    protect(c, nonce, true);
+    protect(c, nonce);
     const pages = await pagesOf(c);
     const reader = pages && { unanswered: await pages.proposals.unanswered() };
     return c.html(guidePage(new URL(c.req.url).origin, nonce, reader));
@@ -116,7 +116,7 @@ export function createApp(screens: Screens) {
 
   app.on(["GET", "POST"], "/capture/:token", async (c) => {
     const nonce = crypto.randomUUID();
-    protect(c, nonce, true);
+    protect(c, nonce);
     c.header("Referrer-Policy", "strict-origin");
     c.header("Permissions-Policy", "camera=(self), geolocation=(), microphone=(self)");
     if (c.req.method === "POST" && !sameOrigin(c)) {
@@ -140,7 +140,7 @@ export function createApp(screens: Screens) {
 
   const paths = ["/items", "/items/mine", "/items/watch/:id"];
   app.use("/items/*", async (c: Context, next) => {
-    protect(c, "", true);
+    protect(c);
     if (c.req.method === "POST" && !sameOrigin(c)) {
       return c.body(null, 403);
     }
@@ -169,7 +169,6 @@ export function createApp(screens: Screens) {
     c.header("ETag", entityTag);
     c.header("Cache-Control", `private, max-age=${photoCacheSeconds}`);
     c.header("Vary", "Cookie");
-    c.header("X-Content-Type-Options", "nosniff");
     c.header("Cross-Origin-Resource-Policy", "same-origin");
   }
   app.get("/items/photos/:id", async (c) => {
@@ -266,7 +265,7 @@ export function createApp(screens: Screens) {
       return c.html(loginPage(returnPathKeepingOffer(c)));
     }
     const nonce = crypto.randomUUID();
-    protect(c, nonce, true, true);
+    protect(c, nonce, true);
     const { matches, swipe } = screenSource(pages);
     const proposal = c.req.param("proposal");
     const found = proposal ? keepingReasonInLogs(matches()) : null;
@@ -301,7 +300,7 @@ export function createApp(screens: Screens) {
     }
     if (c.req.path === "/items/mine") {
       const nonce = crypto.randomUUID();
-      protect(c, nonce, true);
+      protect(c, nonce);
       const [items, report] = await Promise.all([pages.mine(), pages.report()]);
       return c.html(inventoryPage(items, nonce, report, report?.unanswered ?? 0));
     }

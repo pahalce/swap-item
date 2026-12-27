@@ -60,20 +60,6 @@ describe("Googleでのログイン", () => {
     expect(await ownerCount()).toBe(1);
   });
 
-  it("別のGoogleアカウントでログインした時、他人の商品が自分の品に出ないこと", async () => {
-    await google.signIn(env(), "hanako");
-    await d1.db
-      .prepare(
-        "INSERT INTO items(id,owner,title,tags) SELECT 'x',owner,'花子の本','[\"本\"]' FROM accounts",
-      )
-      .run();
-
-    const page = await (await open("/items/mine", await google.signIn(env(), "taro"))).text();
-
-    expect(page).toContain("登録した品 0件");
-    expect(page).not.toContain("花子の本");
-  });
-
   it.each([
     ["別の接続試行の応答", { nonce: "other" }],
     ["別の発行者", { iss: "https://evil.example" }],

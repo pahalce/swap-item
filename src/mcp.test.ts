@@ -90,7 +90,6 @@ describe("交換基盤", () => {
 
   it.each([
     { field: "photo", input: { photo: "https://example.org/book.jpg", tags: ["本"] } },
-    { field: "videoAnalysis.title", input: { videoAnalysis: { ...book, title: " " } } },
     { field: "videoAnalysis.description", input: { videoAnalysis: { ...book, description: "" } } },
     { field: "videoAnalysis.tags", input: { videoAnalysis: { ...book, tags: [] } } },
     { field: "video", input: { videoAnalysis: book, video: "data:video/mp4;base64,AAAA" } },

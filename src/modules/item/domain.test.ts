@@ -15,7 +15,7 @@ describe("登録する品の状態", () => {
 
     const item = draftItem(input, source);
 
-    expect(item).toMatchObject({ ok: true, value: { title: "文庫本", status } });
+    expect(item).toMatchObject({ title: "文庫本", status });
   });
 });
 
@@ -43,10 +43,7 @@ describe("登録する品の文面", () => {
 
     const item = draftItem(input, source);
 
-    expect(item).toMatchObject({
-      ok: true,
-      value: { description: "表紙に傷", preference: "靴がほしい" },
-    });
+    expect(item).toMatchObject({ description: "表紙に傷", preference: "靴がほしい" });
   });
 
   it("品名や説明がなく全角と大文字を含む時、検索用の文に表記をそろえて残る語だけを並べること", () => {
@@ -66,14 +63,6 @@ describe("タグの正規化", () => {
 
     const item = draftItem(input, source);
 
-    expect(item).toMatchObject({ ok: true, value: { tags: ["cd", "美品"] } });
-  });
-
-  it("正規化で64字を超えるタグを指定した時、不正なタグとして拒否されること", () => {
-    const input = { videoAnalysis: { ...videoAnalysis, tags: ["㍍".repeat(17)] } };
-
-    const item = draftItem(input, source);
-
-    expect(item).toEqual({ ok: false, error: "invalid_tags" });
+    expect(item).toMatchObject({ tags: ["cd", "美品"] });
   });
 });

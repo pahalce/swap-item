@@ -1,29 +1,22 @@
 import { parse } from "valibot";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
-import { googleEnv } from "../tests/fake-google.ts";
-import { origin, setupGoogle } from "../tests/google.ts";
+import { origin } from "../tests/google.ts";
+import { setupMembers } from "../tests/members.ts";
 import app from "../tests/app.ts";
 import { createApp } from "./app.ts";
 import { storeItem } from "../tests/stored-item.ts";
 import type { StoredState } from "../tests/stored-item.ts";
 import { itemIdInput } from "./modules/item/domain.ts";
-import { ownerId } from "./modules/shared/domain.ts";
 import { matchesData } from "../web/contract.ts";
 import { RequestError } from "../web/request-error.ts";
 import { services } from "./composition.ts";
 
 const d1 = setupTestD1();
-const google = setupGoogle();
-const env = () => ({ DB: d1.db, PHOTOS: d1.photos, ...googleEnv });
+const { env, member: signUp } = setupMembers(d1);
 
 async function member(name: string) {
-  const cookie = await google.signIn(env(), name);
-  const stored = await d1.db
-    .prepare("SELECT owner FROM accounts WHERE subject=?")
-    .bind(name)
-    .first("owner");
-  const owner = parse(ownerId, stored);
+  const { cookie, owner } = await signUp(name);
   const open = async (path: string) =>
     app.request(origin + path, { headers: { Cookie: cookie } }, env());
   return {
@@ -219,7 +212,7 @@ describe("マッチの情報", () => {
   );
 
   it("データベースが読めない時、画面には失敗とだけ伝わり、内部の理由が漏れないこと", async () => {
-    const cookie = await google.signIn(env(), "taro");
+    const { cookie } = await signUp("taro");
     const logged = vi.spyOn(console, "error").mockReturnValue(undefined);
     const tellingFailure = createApp(async (_, { source }) =>
       source.matches().then(

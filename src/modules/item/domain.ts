@@ -8,6 +8,7 @@ import {
   nullable,
   object,
   optional,
+  parse,
   picklist,
   pipe,
   regex,
@@ -75,19 +76,15 @@ export function searchText(description: string | null, values: Tags, title: stri
 export function draftItem(
   { videoAnalysis, preference, searchable }: InferOutput<typeof registerItem>,
   source: { id: ItemId; video: string; photo: string | null },
-): Result<Item, "invalid_tags"> {
-  const normalized = toTags(videoAnalysis.tags);
-  if (!normalized.ok) {
-    return normalized;
-  }
-  return ok({
+): Item {
+  return {
     id: source.id,
     title: videoAnalysis.title.trim(),
     description: videoAnalysis.description.trim(),
     preference: preference?.trim() ?? null,
     photo: source.photo,
     video: source.video,
-    tags: normalized.value,
+    tags: parse(tags, normalize(videoAnalysis.tags)),
     status: searchable ? "listed" : "private",
-  });
+  };
 }
