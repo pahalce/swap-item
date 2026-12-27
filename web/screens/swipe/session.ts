@@ -153,12 +153,35 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
     );
   };
 
-  const notUndone = (error: unknown, id: string, choice: number) => {
-    const nothingLeft = nothingLeftToUndo(error);
-    if (!nothingLeft) {
-      explain(error, null);
-    }
-    dispatch({ type: "settled", id, choice, delivered: nothingLeft ? "none" : "unchanged" });
+  const takeBack = (card: LikedCard, itemId: string, decision: Decision, choice: number) => {
+    inOrderPerCard(card.id, () => client.undo({ itemId, targetId: card.id, decision })).then(
+      (match) => {
+        onMatchesChanged();
+        const delivered = decision === "like" ? "none" : "unchanged";
+        dispatch({
+          type: "settled",
+          id: card.id,
+          choice,
+          delivered: match ? { ...card, match: { ...match, answered: false } } : delivered,
+        });
+        if (match) {
+          remains(card, match.proposalId);
+          setMade((all) => new Set(all).add(card.id));
+        }
+      },
+      (error: unknown) => {
+        const nothingLeft = nothingLeftToUndo(error);
+        if (!nothingLeft) {
+          explain(error, null);
+        }
+        dispatch({
+          type: "settled",
+          id: card.id,
+          choice,
+          delivered: nothingLeft ? "none" : "unchanged",
+        });
+      },
+    );
   };
 
   const undo = (key: string) => {
@@ -175,27 +198,7 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
       setMade((all) => new Set([...all].filter((id) => id !== card.id)));
     }
     announce(`${nameOf(card)}に戻しました`);
-    inOrderPerCard(card.id, () =>
-      client.undo({ itemId: offerId, targetId: card.id, decision }),
-    ).then(
-      (match) => {
-        onMatchesChanged();
-        const delivered = decision === "like" ? "none" : "unchanged";
-        dispatch({
-          type: "settled",
-          id: card.id,
-          choice,
-          delivered: match
-            ? { ...card, match: { ...match, answered: false }, ended: false }
-            : delivered,
-        });
-        if (match) {
-          remains(card, match.proposalId);
-          setMade((all) => new Set(all).add(card.id));
-        }
-      },
-      (error: unknown) => notUndone(error, card.id, choice),
-    );
+    takeBack({ ...card, match: null, ended: false }, offerId, decision, choice);
   };
 
   const unlike = (card: LikedCard) => {
@@ -205,24 +208,7 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
     }
     const choice = ++choices.current;
     dispatch({ type: "unliked", id: card.id, choice });
-    inOrderPerCard(card.id, () =>
-      client.undo({ itemId: offerId, targetId: card.id, decision: "like" }),
-    ).then(
-      (match) => {
-        onMatchesChanged();
-        dispatch({
-          type: "settled",
-          id: card.id,
-          choice,
-          delivered: match ? { ...card, match: { ...match, answered: false } } : "none",
-        });
-        if (match) {
-          remains(card, match.proposalId);
-          setMade((all) => new Set(all).add(card.id));
-        }
-      },
-      (error: unknown) => notUndone(error, card.id, choice),
-    );
+    takeBack(card, offerId, "like", choice);
   };
 
   const asked = useRef(0);

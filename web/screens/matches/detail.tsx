@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { MatchesData } from "../../contract.ts";
 import { buttonStyle } from "../../ui/button.ts";
 import { panelStyle } from "../../ui/frame-style.ts";
 import { BackIcon } from "../../ui/icons.tsx";
 import { announce } from "../../ui/announce.ts";
+import { useHydrated } from "../../ui/hydrated.ts";
 import { brief, nameOf } from "../../ui/item.ts";
 import { toaster } from "../../ui/toast.tsx";
 import { morph } from "../../ui/morph.ts";
@@ -26,14 +27,9 @@ const failedElsewhere = {
 };
 const never = () => false;
 
-const nothingToWatch = () => () => undefined;
-
 function useFirstSight(id: string, state: State | null) {
-  const first = useSyncExternalStore(
-    nothingToWatch,
-    () => state !== null && isFirstSight(id, state),
-    never,
-  );
+  const hydrated = useHydrated();
+  const first = hydrated && state !== null && isFirstSight(id, state);
   useEffect(() => {
     if (state) {
       return () => endFirstSight(id, state);

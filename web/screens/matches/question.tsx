@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import type { MatchesData, Offer } from "../../contract.ts";
 import { doubleTapMs } from "../../ui/double-tap.ts";
 import { Problem } from "../../ui/problem.tsx";
-import { Clauses, clausesOf } from "../../ui/clauses.tsx";
+import { Clauses } from "../../ui/clauses.tsx";
 import { PassIcon } from "../../ui/icons.tsx";
 import { detailsOf, nameOf, quoted } from "../../ui/item.ts";
 import { Letter, Showcase, Thumbnail } from "../../ui/picture.tsx";
@@ -217,7 +217,7 @@ export function Question({
             title: "この交換に決めますか？",
             notes: [
               [`${quoted(give)}を渡して`, `${quoted(receive)}を受け取ります。`],
-              clausesOf(consequence),
+              consequence,
               handover,
             ],
             button: "交換する",

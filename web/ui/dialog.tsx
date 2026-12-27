@@ -1,8 +1,7 @@
 import { Dialog, DialogBackdrop, DialogClose, DialogContent } from "@ui-sdk/react/dialog";
-import { useEffect, useRef } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { buttonStyle } from "./button.ts";
-import { doubleTapMs } from "./double-tap.ts";
+import { useNoDoubleTap } from "./double-tap.ts";
 
 export { DialogDescription, DialogTitle } from "@ui-sdk/react/dialog";
 
@@ -17,14 +16,9 @@ export function CelebrationDialog({
   later: string;
   children: ReactNode;
 }) {
-  const opened = useRef(-Infinity);
-  useEffect(() => {
-    if (open) {
-      opened.current = performance.now();
-    }
-  }, [open]);
+  const meantForThisDialog = useNoDoubleTap(open);
   const ignoreDoubleTap = (event: MouseEvent) => {
-    if (event.timeStamp - opened.current < doubleTapMs) {
+    if (!meantForThisDialog(event.timeStamp)) {
       event.preventDefault();
       event.stopPropagation();
     }
