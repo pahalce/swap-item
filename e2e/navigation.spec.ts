@@ -99,13 +99,11 @@ test("マッチを開く時も、一覧へ戻る時も、2つの品が動いて�
   await page.getByRole("link", { name: /ケトル/u }).click();
   await expect(question(page)).toBeVisible();
   await expect.poll(opening).toBe("give receive");
-  await page.waitForTimeout(500);
 
   await page.reload();
   await page.waitForLoadState("networkidle");
   await page.getByRole("main").getByRole("link", { name: "マッチ" }).click();
   await expect(list(page)).toBeVisible();
-  await page.waitForTimeout(500);
   await page.goBack();
   await expect(question(page)).toBeVisible();
   await page.waitForTimeout(500);
