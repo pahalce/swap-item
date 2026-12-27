@@ -167,7 +167,7 @@ export const 渡す品の連続変更: Story = {
   },
 };
 
-const matchAfterChange = Promise.withResolvers<{ proposalId: string }>();
+let matchAfterChange = Promise.withResolvers<{ proposalId: string }>();
 const deckAfterMatch = Promise.withResolvers<Deck>();
 export const 渡す品を変えた後のマッチ: Story = {
   name: "渡す品を変えた後で前の品のマッチが届いた時、マッチの画面に前の渡す品を出すこと",
@@ -176,6 +176,9 @@ export const 渡す品を変えた後のマッチ: Story = {
       decide: fn(() => matchAfterChange.promise),
       deck: fn(() => deckAfterMatch.promise),
     }),
+  },
+  beforeEach: () => {
+    matchAfterChange = Promise.withResolvers();
   },
   play: async ({ canvas }) => {
     await throwCard(160);
