@@ -1,7 +1,16 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fireEvent, userEvent, waitFor } from "storybook/test";
+import { expect, fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
 import { SwipeScreen } from "./screen.tsx";
-import { expectTop, hold, shiftOf, swipeStory, throwCard, topCard } from "./story-kit.ts";
+import {
+  expectTop,
+  hold,
+  pause,
+  shiftOf,
+  swipeStory,
+  throwCard,
+  topCard,
+  waitOutDoubleTap,
+} from "./story-kit.ts";
 
 const meta = {
   title: "スワイプ/カードの操作",
@@ -111,6 +120,25 @@ export const 途中でつかむ: Story = {
   },
 };
 
+const longerThanClickAfterDragMs = 120;
+export const つかみ直して離す: Story = {
+  name: "戻る途中のカードをつかみ直し、動かさずに離した時、詳細が開かないこと",
+  play: async () => {
+    const held = await hold(60);
+    held.rest();
+    held.up();
+    const again = await hold(0, 1);
+    await pause(longerThanClickAfterDragMs);
+
+    again.up();
+    await fireEvent.click(again.el);
+
+    await pause(longerThanClickAfterDragMs);
+    await expect(screen.queryByRole("dialog")).toBeNull();
+    await expectTop("フィルムカメラ");
+  },
+};
+
 export const 続けて投げる: Story = {
   name: "前のカードが飛んでいる間に次を投げた時、両方の選択が届くこと",
   play: async ({ args }) => {
@@ -171,5 +199,23 @@ export const 初めての人: Story = {
     await waitFor(() => expect(stamp("like")).toBeGreaterThan(0.3), { timeout: 3000 });
     await waitFor(() => expect(stamp("pass")).toBeGreaterThan(0.3), { timeout: 3000 });
     await waitFor(() => expect(shiftOf(topCard())).toBe(0), { timeout: 3000 });
+  },
+};
+
+export const 見本の途中で決める: Story = {
+  name: "見本の動きの途中で詳細から決めた時、カードが戻らずに画面の外へ消えること",
+  args: { hint: () => true },
+  play: async ({ canvas }) => {
+    const decided = topCard();
+    await waitFor(() => expect(stamp("like")).toBeGreaterThan(0), { timeout: 3000 });
+    await userEvent.click(canvas.getByRole("button", { name: "詳細" }));
+    const sheet = await screen.findByRole("dialog", { name: "フィルムカメラ" });
+    await waitOutDoubleTap();
+
+    await userEvent.click(within(sheet).getByRole("button", { name: "ほしい" }));
+
+    await expectTop("双眼鏡");
+    await waitFor(() => expect(decided.style.visibility).toBe("hidden"), { timeout: 5000 });
+    await expect(shiftOf(decided)).toBeGreaterThan(window.innerWidth / 2);
   },
 };

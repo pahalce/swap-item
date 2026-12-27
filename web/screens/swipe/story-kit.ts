@@ -62,10 +62,11 @@ export const lineHeightRatio = (el: HTMLElement) => {
 };
 
 const longerThanDoubleTapMs = 550;
-export const waitOutDoubleTap = () =>
+export const pause = (ms: number) =>
   new Promise((resolve) => {
-    setTimeout(resolve, longerThanDoubleTapMs);
+    setTimeout(resolve, ms);
   });
+export const waitOutDoubleTap = () => pause(longerThanDoubleTapMs);
 const untilNoSpeedIsLeftMs = 150;
 const frameMs = 16;
 export async function hold(x: number, steps = 10) {
