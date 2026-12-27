@@ -17,7 +17,7 @@ import { toaster } from "../../ui/toast.tsx";
 import type { SwipeClient } from "./client.ts";
 import { openDeck, reduce, stands } from "./session-state.ts";
 
-export type Match = { card: DealtCard; proposalId: string };
+export type Match = { card: DealtCard; offerId: string; proposalId: string };
 
 const refillBelow = 6;
 const throwVisibleMs = 320;
@@ -145,7 +145,7 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
           await flown;
           const listed = latest.current.likes.some(({ id }) => id === card.id);
           if (match && listed && stands(latest.current, key, choice)) {
-            setMatches((all) => [...all, { card, proposalId: match.proposalId }]);
+            setMatches((all) => [...all, { card, offerId, proposalId: match.proposalId }]);
             setMade((all) => new Set(all).add(card.id));
           }
         },

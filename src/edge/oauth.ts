@@ -57,7 +57,7 @@ function authorizationServer(origin: string) {
 }
 
 function withRecords(c: Context<App>) {
-  return { ...c.env, OAUTH_KV: services(c.env.DB).oauthRecords };
+  return { ...c.env, OAUTH_KV: services(c.env.DB, c.env.PHOTOS).oauthRecords };
 }
 export function oauthOf(c: Context<App>) {
   return authorizationServer(new URL(c.req.url).origin).getOAuthApi(withRecords(c));
@@ -142,7 +142,7 @@ oauth.get(authorizePath, async (c) => {
   for (const cookie of headers.getSetCookie()) {
     c.header("Set-Cookie", cookie, { append: true });
   }
-  const email = await services(c.env.DB).account.email(owner);
+  const email = await services(c.env.DB, c.env.PHOTOS).account.email(owner);
   return c.html(consentPage({ app, email, handle, returnTo }));
 });
 
