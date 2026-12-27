@@ -16,14 +16,15 @@ const caption =
 
 export function MatchDialog({
   match,
-  offer,
+  offers,
   onClose,
 }: {
   match: Match | null;
-  offer: Item | null;
+  offers: ReadonlyArray<Item>;
   onClose: () => void;
 }) {
   const shown = useLastWhileClosing(match);
+  const offer = offers.find(({ id }) => id === shown?.offerId);
   if (!shown || !offer) {
     return null;
   }

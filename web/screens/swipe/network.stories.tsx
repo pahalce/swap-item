@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, screen, userEvent, waitFor } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { SwipeScreen } from "./screen.tsx";
 import { RequestError } from "../../request-error.ts";
 import type { Deck } from "../../contract.ts";
@@ -164,5 +164,28 @@ export const 渡す品の連続変更: Story = {
 
     await expectTop("アコースティックギター");
     await expect(canvas.getByRole("combobox")).toHaveAccessibleName("渡す品 使わないカメラ");
+  },
+};
+
+const matchAfterChange = Promise.withResolvers<{ proposalId: string }>();
+const deckAfterMatch = Promise.withResolvers<Deck>();
+export const 渡す品を変えた後のマッチ: Story = {
+  name: "渡す品を変えた後で前の品のマッチが届いた時、マッチの画面に前の渡す品を出すこと",
+  args: {
+    client: fakeClient({
+      decide: fn(() => matchAfterChange.promise),
+      deck: fn(() => deckAfterMatch.promise),
+    }),
+  },
+  play: async ({ canvas }) => {
+    await throwCard(160);
+    await userEvent.click(canvas.getByRole("combobox"));
+    await userEvent.click(await screen.findByRole("option", { name: "ボードゲーム" }));
+
+    matchAfterChange.resolve({ proposalId: "p1" });
+
+    const dialog = await screen.findByRole("dialog", { name: "マッチしました" });
+    await expect(within(dialog).getByText("小説の文庫本セット")).toBeInTheDocument();
+    await expect(within(dialog).queryByText("ボードゲーム")).toBeNull();
   },
 };
