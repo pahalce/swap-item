@@ -59,7 +59,7 @@ describe("交換基盤", () => {
     const decision = await vote("c", id);
 
     expect(edit).toEqual(rejected("見つかりません"));
-    expect(decision).toEqual(rejected("返事のできるマッチがありません"));
+    expect(decision).toEqual(rejected("返事ができるマッチが見つかりません"));
     expect(await call("c", "list_items")).toEqual([]);
     expect(await call("c", "list_proposals")).toEqual([]);
     expect(await call("a", "list_proposals")).toMatchObject([{ status: "pending" }]);
@@ -269,17 +269,46 @@ describe("自由探索と、自分の品をほしい人", () => {
     expect(result).toEqual(rejected("見つかりません"));
   });
 
-  it("自分の品をほしい人がまだいない時、ほしい品を探して「ほしい」に入れるよう案内すること", async () => {
-    const itemId = await list("a", "文庫本");
-    await list("b", "時計");
+  it.each([
+    { condition: "ほしい人がまだいない", prepare: async () => ({}) },
+    {
+      condition: "ほしい人の品をすべて除外した",
+      prepare: async (itemId: string, watch: string) => {
+        await like("b", watch, itemId);
+        return { excludeItemIds: [watch] };
+      },
+    },
+    {
+      condition: "ほしい人とすでにマッチしている",
+      prepare: async (itemId: string, watch: string) => {
+        await match("a", itemId, "b", watch);
+        return {};
+      },
+    },
+    {
+      condition: "ほしい人に「交換しない」と返事をした",
+      prepare: async (itemId: string, watch: string) => {
+        await vote("a", await match("a", itemId, "b", watch), "decline");
+        return {};
+      },
+    },
+  ])(
+    "交換の候補が0件の時、ほしい人がいないと決めつけずに、次の手順を案内すること（$condition）",
+    async ({ prepare }) => {
+      const itemId = await list("a", "文庫本");
+      const input = await prepare(itemId, await list("b", "時計"));
 
-    const result = await call("a", "find_exchange_candidates", { itemId });
+      const result = await call("a", "find_exchange_candidates", { itemId, ...input });
 
-    expect(result).toMatchObject({
-      candidates: [],
-      hint: expect.stringContaining("register_interest"),
-    });
-  });
+      expect(result).toEqual({
+        candidates: [],
+        hasMore: false,
+        hint: expect.stringMatching(
+          /「ほしい人がいない」とは伝えないでください.*register_interest/u,
+        ),
+      });
+    },
+  );
 
   it("非公開の品をほしい人を探した時、先に公開するよう案内すること", async () => {
     const itemId = await register("a", { description: "文庫本", tags: ["文庫本"] });

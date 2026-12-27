@@ -72,7 +72,7 @@ describe("交換候補", () => {
 
     const result = await stranger.call("remove_interest", pair);
 
-    expect(result).toEqual(rejected("外せる品がありません"));
+    expect(result).toEqual(rejected("「ほしい」から外せません"));
     expect(targets(await me.call("list_interests"))).toEqual([pair.targetId]);
   });
 

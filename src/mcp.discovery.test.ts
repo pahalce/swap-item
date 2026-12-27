@@ -123,7 +123,7 @@ describe("検索結果がない時の案内", () => {
 
     expect(result).toMatchObject({
       items: [],
-      hint: expect.stringContaining("公開中の品はありません"),
+      hint: expect.stringContaining("公開している品は、まだありません"),
     });
   });
 });
