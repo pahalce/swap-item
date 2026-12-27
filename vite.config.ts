@@ -23,7 +23,7 @@ const frameworkFreeScreens = {
   group: ["@tanstack/*", "**/routes/**", "**/router*"],
   message: "Screens must move to another framework unchanged. Use web/ui/navigation.tsx.",
 };
-const titleReadingTextAsKey = String.raw`\$[\w$.]*[\w&&[:^ascii:]]`;
+const titleReadingTextAsKey = String.raw`\$[$\p{ID_Continue}.]*[\p{ID_Continue}&&[:^ascii:]]`;
 const wrappedUiSdk = { group: ["@ui-sdk/*"], message: "Wrap the UI SDK in web/ui." };
 
 export default defineConfig({
@@ -48,7 +48,6 @@ export default defineConfig({
     overrides: [
       {
         files: ["**/*.test.ts"],
-        plugins: ["vitest"],
         rules: {
           "vitest/valid-title": [
             "error",

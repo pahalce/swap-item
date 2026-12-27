@@ -137,12 +137,12 @@ describe("検索と候補の並び", () => {
     expect(found(result)).toEqual([two, one]);
   });
 
-  it("品名が大文字でタグが全角の品がある時、同じ表記の言葉とタグで見つかること", async () => {
+  it("テスト用の品を大文字の品名と全角のタグで保存した時、登録した品と同じく、その表記で見つかること", async () => {
     const me = await connected();
-    const cd = await storeItem(d1.db, { owner: "other", title: "CD", tags: ["ＣＤ"] });
+    const cd = await storeItem(d1.db, { owner: "other", title: "CD", tags: ["ＤＶＤ"] });
 
     const byWord = await me.call("search_items", { keywords: ["CD"] });
-    const byTag = await me.call("search_items", { tags: ["ＣＤ"] });
+    const byTag = await me.call("search_items", { tags: ["ＤＶＤ"] });
 
     expect(found(byWord)).toEqual([cd]);
     expect(found(byTag)).toEqual([cd]);
