@@ -9,11 +9,12 @@ import type { Database } from "./client.ts";
 import { published } from "./items.ts";
 
 const wantsMine = "EXISTS (SELECT 1 FROM interests w WHERE w.give=i.id AND w.target=?)";
-const undecided = `i.owner<>? AND ${published("i")}
-       AND NOT EXISTS (SELECT 1 FROM passes WHERE owner=? AND target=i.id)
+const dealable = `i.owner<>? AND ${published("i")}
        AND NOT EXISTS (SELECT 1 FROM interests WHERE give=? AND target=i.id)
        AND NOT EXISTS (SELECT 1 FROM participants m JOIN proposals p ON p.id=m.proposal
          WHERE m.give=? AND m.receive=i.id AND p.status='declined')`;
+const undecided = `${dealable}
+       AND NOT EXISTS (SELECT 1 FROM passes WHERE owner=? AND target=i.id)`;
 const withTags = (row: { tags: string }) => ({ ...row, tags: JSON.parse(row.tags) as unknown });
 const openMatchId = (id: unknown) => parse(nullable(proposalId), id ?? null);
 
@@ -105,7 +106,7 @@ export function d1Discovery(db: Database): DiscoveryRepository {
         .prepare(`SELECT i.id,i.title,i.description,i.photo,i.video,i.tags,
        ${wantsMine} wantsYours FROM items i WHERE ${undecided}
        ORDER BY wantsYours DESC,i.created_at DESC,i.id DESC LIMIT ?`)
-        .bind(itemId, owner, owner, itemId, itemId, limit + 1)
+        .bind(itemId, owner, itemId, itemId, owner, limit + 1)
         .all<{ tags: string }>();
       return parse(array(card), results.map(withTags));
     },
@@ -114,7 +115,7 @@ export function d1Discovery(db: Database): DiscoveryRepository {
         .prepare(`SELECT i.id,i.title,i.description,i.tags FROM items i WHERE ${undecided}
        AND ${wantsMine} AND i.id NOT IN (SELECT value FROM json_each(?))
        ORDER BY i.created_at DESC,i.id DESC LIMIT ?`)
-        .bind(owner, owner, itemId, itemId, itemId, JSON.stringify(exclude), limit + 1)
+        .bind(owner, itemId, itemId, owner, itemId, JSON.stringify(exclude), limit + 1)
         .all<{ tags: string }>();
       return parse(array(resultItem), results.map(withTags));
     },
@@ -135,11 +136,11 @@ export function d1Discovery(db: Database): DiscoveryRepository {
         .all();
       return parse(array(liked), results);
     },
-    async hasPassed(owner) {
+    async hasPassed(owner, itemId) {
       const row = await client
         .prepare(`SELECT 1 FROM passes p JOIN items i ON i.id=p.target
-       WHERE p.owner=? AND ${published("i")} LIMIT 1`)
-        .bind(owner)
+       WHERE p.owner=? AND ${dealable} LIMIT 1`)
+        .bind(owner, owner, itemId, itemId)
         .first();
       return row !== null;
     },

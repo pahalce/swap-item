@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { SwipeScreen } from "./screen.tsx";
 import type { DealtCard } from "../../contract.ts";
+import type { SwipeClient } from "./client.ts";
 import {
   book,
   card,
@@ -398,16 +399,65 @@ export const 続きが届く: Story = {
   },
 };
 
+const seeAgain = "見送った品をもう一度見る";
+const clientSeeingAgain = (hasPassed: boolean, changes: Partial<SwipeClient> = {}) => {
+  const reset = fn(async () => undefined);
+  return fakeClient({
+    reset,
+    deck: fn(async () =>
+      reset.mock.calls.length ? deck : { cards: [], hasMore: false, hasPassed, likes: [] },
+    ),
+    ...changes,
+  });
+};
+
+export const 見送ってもマッチが残る: Story = {
+  name: "最後の品を見送ってもマッチが残り、もう一度見られる品がない時、見直すボタンを出さないこと",
+  args: {
+    data: { ...meta.args.data, deck: { ...deck, cards: cards.slice(0, 1) } },
+    client: clientSeeingAgain(false, { decide: fn(async () => ({ proposalId: "p1" })) }),
+  },
+  play: async ({ canvas }) => {
+    await throwCard(-160);
+
+    await screen.findByText("「フィルムカメラ」とのマッチは残っています");
+    await expect(canvas.getByRole("heading", { name: "全部見ました" })).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: seeAgain })).toBeNull();
+  },
+};
+
+export const 見送り済みの品を外す: Story = {
+  name: "ほかの渡す品で見送った品を「ほしい」から外し、もう一度見られるようになった時、見直すボタンが出ること",
+  args: {
+    data: {
+      ...meta.args.data,
+      deck: { ...deck, cards: [], likes: [{ ...game, match: null, ended: false }] },
+    },
+    client: clientSeeingAgain(true),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole("button", { name: seeAgain })).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: "ほしい 1件" }));
+
+    await userEvent.click(await screen.findByRole("button", { name: /から外す/u }));
+
+    await expect(
+      await canvas.findByRole("button", { name: seeAgain, hidden: true }),
+    ).toBeInTheDocument();
+  },
+};
+
 export const 全部見た: Story = {
   name: "全部見た後に見直しを選んだ時、見送った品がまた出ること",
   args: {
     data: { ...meta.args.data, deck: { ...deck, cards: cards.slice(0, 1) } },
+    client: clientSeeingAgain(true),
   },
   play: async ({ args, canvas }) => {
     await throwCard(-160);
     await canvas.findByRole("heading", { name: "全部見ました" });
 
-    await userEvent.click(canvas.getByRole("button", { name: "見送った品をもう一度見る" }));
+    await userEvent.click(await canvas.findByRole("button", { name: seeAgain }));
 
     await expectTop("フィルムカメラ");
     await expect(args.client.reset).toHaveBeenCalledOnce();

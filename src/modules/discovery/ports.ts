@@ -39,7 +39,7 @@ export type DiscoveryRepository = {
     pair: InterestInput,
     now: number,
   ) => Promise<{ passed: boolean; openMatch: ProposalId | null }>;
-  hasPassed: (owner: OwnerId) => Promise<boolean>;
+  hasPassed: (owner: OwnerId, itemId: ItemId) => Promise<boolean>;
   forgetPasses: (owner: OwnerId, targetId: ItemId | "all") => Promise<void>;
   interests: (owner: OwnerId) => Promise<Array<InferOutput<typeof interest>>>;
 };
