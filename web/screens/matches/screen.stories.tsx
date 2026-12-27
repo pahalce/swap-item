@@ -222,19 +222,18 @@ export const 送れなかった: Story = {
   },
 };
 
-const failing = Promise.withResolvers<MatchesData>();
 export const 確認を閉じた後の失敗: Story = {
   name: "送っている間に確認を閉じ、その後で送れなかった時、画面でそのことが分かること",
-  args: {
-    opened: undecided.id,
-    answer: fn(() => failing.promise),
-  },
-  play: async ({ canvas, canvasElement }) => {
+  args: { opened: undecided.id },
+  play: async ({ args, canvas, canvasElement, mount }) => {
+    const slowAnswer = Promise.withResolvers<MatchesData>();
+    await mount(<Matches {...args} answer={fn(() => slowAnswer.promise)} />);
+
     await confirm(canvasElement, approve);
     screen.getByRole("dialog").hidePopover();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-    failing.reject(new RequestError("offline"));
+    slowAnswer.reject(new RequestError("offline"));
 
     const told = await canvas.findByText(/^送れませんでした/u);
     await expect(told).toBeVisible();
