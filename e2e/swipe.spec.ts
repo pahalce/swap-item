@@ -130,6 +130,35 @@ test("「ほしい」の件数を二度押しした時、一覧が開いたま�
   await expect(list).toBeHidden();
 });
 
+test("「ほしい」の件数を二度押しし、2回目の処理が遅れた時も、一覧が開いたままになること", async ({
+  page,
+  world,
+  swipe,
+}) => {
+  await world.login();
+  await world.item({ title: "文庫本" });
+  await world.item({ title: "ケトル", owner: "b" });
+  await swipe.open();
+  const count = await page.getByRole("button", candidates(0)).boundingBox();
+  const at = [(count?.x ?? 0) + 20, (count?.y ?? 0) + 20] as const;
+
+  await page.mouse.click(...at);
+  await page.waitForTimeout(150);
+  await page.evaluate(() => {
+    setTimeout(() => {
+      const start = performance.now();
+      let now = start;
+      while (now - start < 700) {
+        now = performance.now();
+      }
+    });
+  });
+  await page.mouse.click(...at);
+
+  await page.waitForTimeout(600);
+  await expect(page.getByRole("dialog", { name: "ほしい品" })).toBeVisible();
+});
+
 for (const { how, close } of [
   {
     how: "閉じるボタンで",

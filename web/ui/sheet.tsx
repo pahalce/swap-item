@@ -7,8 +7,8 @@ import {
   DrawerTrigger,
 } from "@ui-sdk/react/drawer";
 import { useSyncExternalStore } from "react";
-import type { MouseEvent, ReactNode } from "react";
-import { useNoDoubleTap } from "./double-tap.ts";
+import type { ReactNode } from "react";
+import { ignoreUnless, useNoDoubleTap } from "./double-tap.ts";
 import { PassIcon } from "./icons.tsx";
 
 export { DrawerDescription as SheetDescription } from "@ui-sdk/react/drawer";
@@ -44,18 +44,16 @@ export function Sheet({
 }) {
   const side = useSheetSide();
   const meantForThisSheet = useNoDoubleTap(open);
-  const ignoreDoubleTap = (event: MouseEvent) => {
-    if (!meantForThisSheet(event.timeStamp)) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
-  };
   return (
     <Drawer
       side={side}
       open={open}
       onOpenChange={(next, details) => {
-        if (!next && details.reason === "outside-press" && !meantForThisSheet(performance.now())) {
+        if (
+          details.reason === "outside-press" &&
+          details.event &&
+          !meantForThisSheet(details.event.timeStamp)
+        ) {
           details.cancel();
           return;
         }
@@ -69,7 +67,7 @@ export function Sheet({
       ) : null}
       <DrawerBackdrop className="before:fixed before:inset-0 before:bg-shade data-closed:size-0! data-closed:duration-200!" />
       <DrawerContent
-        onClickCapture={ignoreDoubleTap}
+        onClickCapture={ignoreUnless(meantForThisSheet)}
         initialFocus="content"
         data-surface
         className="group/sheet mx-auto flex max-h-[min(90dvh,800px)] w-[min(100%,480px)] flex-col rounded-t-card bg-card px-20 pb-[calc(16px+env(safe-area-inset-bottom,0px))] outline-none data-closed:duration-200! after:absolute after:inset-x-0 after:top-full after:h-[50vh] after:bg-inherit data-[side=right]:my-12 data-[side=right]:mr-12 data-[side=right]:ml-auto data-[side=right]:h-[calc(100dvh-24px)] data-[side=right]:max-h-none data-[side=right]:w-440 data-[side=right]:rounded-card data-[side=right]:after:hidden"
