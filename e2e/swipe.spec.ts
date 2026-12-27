@@ -229,4 +229,21 @@ test.describe("横向きのスマホのように高さが低い時", () => {
 
     await expect.poll(() => page.evaluate(() => visualViewport?.scale)).toBeGreaterThan(1);
   });
+
+  test("画面がスクロールしない高さでは、縦寄りの斜めに投げても決められること", async ({
+    page,
+    world,
+    swipe,
+  }) => {
+    await page.setViewportSize({ width: 740, height: 400 });
+    await world.login();
+    await world.item({ title: "文庫本" });
+    await world.item({ title: "ケトル", owner: "b" });
+    await swipe.open();
+
+    const held = await swipe.hold(170, { y: 190 });
+    await held.up();
+
+    await expect.poll(world.likes).toEqual(["ケトル"]);
+  });
 });
