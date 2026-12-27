@@ -1,7 +1,7 @@
 import { RequestError } from "../web/request-error.ts";
 import { streamVideo, uploadVideo } from "./edge/video.ts";
 import { photoKey } from "./edge/media-keys.ts";
-import { handleApi, handleMcp, specification } from "./adapters/inbound/tools.ts";
+import { handleMcp } from "./adapters/inbound/tools.ts";
 import { guidePage } from "./adapters/inbound/guide.ts";
 import {
   watchPage,
@@ -48,9 +48,6 @@ function unauthorized(c: Context<{ Bindings: Env }>, missing: boolean) {
       ", ",
     ),
   );
-  if (c.req.param("operation")) {
-    return c.json({ error: message, guide }, 401);
-  }
   return c.json(
     { jsonrpc: "2.0", error: { code: -32_001, message, data: { guide } }, id: null },
     401,
@@ -317,7 +314,6 @@ export function createApp(screens: Screens) {
     return c.html(catalogPage(rows, { query, offset, limit }, unanswered));
   });
 
-  app.get("/openapi.json", (c) => c.json(specification(new URL(c.req.url).origin)));
   app.on(["GET", "DELETE"], "/mcp", (c) => {
     const looksForSignIn = !c.req.header("Authorization");
     if (looksForSignIn) {
@@ -327,7 +323,7 @@ export function createApp(screens: Screens) {
     c.header("Cache-Control", "no-store");
     return c.body(null, 405);
   });
-  app.on("POST", ["/mcp", "/api/:operation"], async (c) => {
+  app.post("/mcp", async (c) => {
     c.header("Cache-Control", "no-store");
     if (!sameOrigin(c)) {
       return c.body(null, 403);
@@ -341,11 +337,7 @@ export function createApp(screens: Screens) {
       ...services(c.env.DB, c.env.PHOTOS).agent(owner),
       origin: new URL(c.req.url).origin,
     };
-    const operation = c.req.param("operation");
-    const response = await finishingEvenIfClientLeaves(
-      c,
-      operation ? handleApi(operation, c.req.raw, actions) : handleMcp(c.req.raw, actions),
-    );
+    const response = await finishingEvenIfClientLeaves(c, handleMcp(c.req.raw, actions));
     response.headers.set("Cache-Control", "no-store");
     return response;
   });

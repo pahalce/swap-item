@@ -32,7 +32,6 @@ describe("AIからの接続の開始", () => {
     const responses = await Promise.all([
       ai.request("/mcp", { method: "POST" }),
       ai.request("/mcp"),
-      ai.request("/api/list_items", { method: "POST" }),
     ]);
 
     for (const response of responses) {

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
 import { origin } from "../tests/google.ts";
 import { setupMembers } from "../tests/members.ts";
+import { mcpRequest } from "../tests/oauth.ts";
 import app from "../tests/app.ts";
 
 const d1 = setupTestD1();
@@ -29,22 +30,18 @@ describe("GET /health", () => {
 });
 
 describe("本人の情報を返す応答のキャッシュ", () => {
-  it.each(["/api/list_items", "/api/unknown", "/mcp"])(
-    "%s をつないだAIが呼んだ時、応答の保存を禁止すること",
-    async (path) => {
-      const { token } = await member();
-      const init = {
-        method: "POST",
-        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-        body: "{}",
-      };
+  it.each([
+    { condition: "操作", params: { name: "list_items", arguments: {} } },
+    { condition: "存在しない操作", params: { name: "unknown", arguments: {} } },
+    { condition: "入力の誤った操作", params: { name: "remove_item", arguments: {} } },
+  ])("つないだAIが$conditionを呼んだ時、応答の保存を禁止すること", async ({ params }) => {
+    const { token } = await member();
 
-      const response = await app.request(origin + path, init, env());
+    const response = await mcpRequest(env(), token, "tools/call", params);
 
-      expect(response.status).not.toBe(401);
-      expect(response.headers.get("Cache-Control")).toBe("no-store");
-    },
-  );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+  });
 });
 
 describe("ステートレスMCPの未対応メソッド", () => {
