@@ -192,3 +192,41 @@ test("カードを上下に動かしても、ページが動いたり更新さ�
   expect(content).toBe(width);
   await expect(swipe.title()).toHaveText("ケトル");
 });
+
+test.describe("横向きのスマホのように高さが低い時", () => {
+  test.skip(
+    ({ browserName }) => browserName !== "chromium",
+    "指の操作をブラウザに送れるのはChromiumだけ",
+  );
+  test.use({ viewport: { width: 740, height: 300 }, isMobile: true, hasTouch: true });
+
+  test("カードの上から縦にスクロールして操作を出し、横へ投げて決められること", async ({
+    page,
+    world,
+    swipe,
+  }) => {
+    await world.login();
+    await world.item({ title: "文庫本" });
+    await world.item({ title: "ケトル", owner: "b" });
+    await swipe.open();
+    const like = page.getByRole("button", { name: "ほしい", exact: true });
+    await expect(like).not.toBeInViewport({ ratio: 1 });
+
+    await swipe.scrollFromCard(80);
+    await expect(like).toBeInViewport({ ratio: 1 });
+
+    await swipe.throwCard(170);
+    await expect.poll(world.likes).toEqual(["ケトル"]);
+  });
+
+  test("カードの上で2本の指を広げた時、画面が拡大されること", async ({ page, world, swipe }) => {
+    await world.login();
+    await world.item({ title: "文庫本" });
+    await world.item({ title: "ケトル", owner: "b" });
+    await swipe.open();
+
+    await swipe.spreadFingersOnCard();
+
+    await expect.poll(() => page.evaluate(() => visualViewport?.scale)).toBeGreaterThan(1);
+  });
+});
