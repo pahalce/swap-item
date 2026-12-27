@@ -44,8 +44,6 @@
   --font-display: "LINE Seed JP", system-ui, "Hiragino Sans", sans-serif;
   --font-weight-bold: 700;
 
-  --text-dock: 0.6875rem;
-  --text-dock--line-height: 1rem;
   --text-label: 0.75rem;
   --text-label--line-height: 1.5;
   --text-note: 0.8125rem;
@@ -72,7 +70,6 @@
   --radius-photo: 22px;
   --radius-track: 24px;
   --radius-card: 30px;
-  --radius-full: 999px;
 
   --shadow-key: 0 6px 14px -8px #14161c59;
   --shadow-photo: 0 6px 16px -10px #14161c73;

@@ -4,8 +4,6 @@
     background: var(--color-paper);
     scrollbar-gutter: stable;
     font-family: var(--font-body);
-    -webkit-tap-highlight-color: transparent;
-    -webkit-text-size-adjust: 100%;
   }
   body {
     font-size: var(--text-base);

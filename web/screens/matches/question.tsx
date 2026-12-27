@@ -163,7 +163,7 @@ export function Question({
       >
         <Between
           live
-          className="absolute -top-21 right-28 size-36 rotate-90 text-[min(1.25rem,26px)] ring-4 ring-card tablet:top-1/2 tablet:right-auto tablet:-left-36 tablet:-mt-18 tablet:rotate-0 tablet:ring-4 tablet:ring-paper"
+          className="absolute -top-21 right-28 size-36 rotate-90 text-[min(1.25rem,26px)] ring-4 ring-card tablet:top-1/2 tablet:right-auto tablet:-left-36 tablet:-mt-18 tablet:rotate-0 tablet:ring-paper"
         />
         <span
           data-give
