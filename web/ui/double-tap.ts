@@ -2,12 +2,12 @@ import { useCallback, useEffect, useRef } from "react";
 
 export const doubleTapMs = 500;
 
-export function useNoDoubleTap(open = true) {
+export function useNoDoubleTap(showing: string | boolean = true) {
   const shown = useRef(-Infinity);
   useEffect(() => {
-    if (open) {
+    if (showing) {
       shown.current = performance.now();
     }
-  }, [open]);
+  }, [showing]);
   return useCallback((pressedAt: number) => pressedAt - shown.current >= doubleTapMs, []);
 }

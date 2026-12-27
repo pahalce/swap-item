@@ -76,6 +76,43 @@ export const 連打中のマッチ: Story = {
   },
 };
 
+const pressLater = async () =>
+  userEvent.click(await screen.findByRole("button", { name: "あとで決める" }));
+let bothThrown = Promise.withResolvers<void>();
+export const 続けて届いたマッチ: Story = {
+  name: "マッチの知らせが2件続く時、1件目の「あとで決める」を二度押ししても2件目が残り、その後は閉じられること",
+  args: {
+    client: fakeClient({
+      decide: fn(async ({ targetId }) => {
+        await bothThrown.promise;
+        return { proposalId: `with-${targetId}` };
+      }),
+    }),
+  },
+  beforeEach: () => {
+    bothThrown = Promise.withResolvers();
+  },
+  play: async () => {
+    await throwCard(160);
+    await expectTop("双眼鏡");
+    await throwCard(160);
+    await expectTop("ステンレスケトル");
+    bothThrown.resolve();
+    await expect(await screen.findByRole("dialog")).toHaveTextContent("フィルムカメラ");
+    await waitOutDoubleTap();
+
+    await pressLater();
+    await pressLater();
+
+    await waitOutDoubleTap();
+    const second = screen.getByRole("dialog", { name: "マッチしました" });
+    await expect(second).toHaveTextContent("双眼鏡");
+    await expect(second).toBeVisible();
+    await pressLater();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  },
+};
+
 export const マッチを後で決める: Story = {
   name: "マッチを後で決めることにした時、メニューの件数と「ほしい品」の両方から戻れること",
   args: {

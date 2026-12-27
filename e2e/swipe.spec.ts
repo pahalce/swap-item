@@ -105,6 +105,29 @@ test("「詳細」を二度押しした時、2回目で「ほしい」が決ま�
   expect(await world.likes()).toEqual([]);
 });
 
+test("「ほしい」の件数を二度押しした時、一覧が開いたままになり、その後は外側を押して閉じられること", async ({
+  page,
+  world,
+  swipe,
+}) => {
+  await world.login();
+  await world.item({ title: "文庫本" });
+  await world.item({ title: "ケトル", owner: "b" });
+  await swipe.open();
+  const count = await page.getByRole("button", candidates(0)).boundingBox();
+  const at = [(count?.x ?? 0) + 20, (count?.y ?? 0) + 20] as const;
+  const list = page.getByRole("dialog", { name: "ほしい品" });
+
+  await page.mouse.click(...at);
+  await page.waitForTimeout(300);
+  await page.mouse.click(...at);
+
+  await page.waitForTimeout(600);
+  await expect(list).toBeVisible();
+  await page.mouse.click(8, 8);
+  await expect(list).toBeHidden();
+});
+
 for (const { how, close } of [
   {
     how: "閉じるボタンで",

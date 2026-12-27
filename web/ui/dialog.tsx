@@ -6,17 +6,19 @@ import { useNoDoubleTap } from "./double-tap.ts";
 export { DialogDescription, DialogTitle } from "@ui-sdk/react/dialog";
 
 export function CelebrationDialog({
+  subject,
   open,
   onClose,
   later,
   children,
 }: {
+  subject: string;
   open: boolean;
   onClose: () => void;
   later: string;
   children: ReactNode;
 }) {
-  const meantForThisDialog = useNoDoubleTap(open);
+  const meantForThisDialog = useNoDoubleTap(open && subject);
   const ignoreDoubleTap = (event: MouseEvent) => {
     if (!meantForThisDialog(event.timeStamp)) {
       event.preventDefault();

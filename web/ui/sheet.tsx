@@ -6,7 +6,7 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@ui-sdk/react/drawer";
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useNoDoubleTap } from "./double-tap.ts";
 import { PassIcon } from "./icons.tsx";
@@ -60,14 +60,20 @@ export function Sheet({
   children: ReactNode;
 }) {
   const side = useSheetSide();
-  const meantForThisSheet = useNoDoubleTap(Boolean(open));
+  const [openedByTrigger, setOpenedByTrigger] = useState(false);
+  const shown = open ?? openedByTrigger;
+  const meantForThisSheet = useNoDoubleTap(shown);
   return (
     <Drawer
       side={side}
-      open={open}
-      onOpenChange={(next, { reason }) => {
-        const secondTap = reason === "outside-press" && !meantForThisSheet(performance.now());
-        if (!next && !secondTap) {
+      open={shown}
+      onOpenChange={(next, details) => {
+        if (!next && details.reason === "outside-press" && !meantForThisSheet(performance.now())) {
+          details.cancel();
+          return;
+        }
+        setOpenedByTrigger(next);
+        if (!next) {
           onClose?.();
         }
       }}

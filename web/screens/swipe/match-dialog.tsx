@@ -29,7 +29,12 @@ export function MatchDialog({
     return null;
   }
   return (
-    <CelebrationDialog open={match !== null} onClose={onClose} later="あとで決める">
+    <CelebrationDialog
+      subject={shown.proposalId}
+      open={match !== null}
+      onClose={onClose}
+      later="あとで決める"
+    >
       <div className="relative grid max-w-full grid-cols-[repeat(2,minmax(0,150px))] gap-20 short:grid-cols-[repeat(2,minmax(0,max(96px,4rem)))] flat:row-span-4 flat:self-center">
         <figure className="z-1 min-w-0">
           <span
