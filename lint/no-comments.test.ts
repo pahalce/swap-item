@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
@@ -21,29 +21,28 @@ const patterns = [
 
 const root = join(import.meta.dirname, "..");
 const git = (directory: string, ...args: Array<string>) =>
-  execFileSync("git", args, { cwd: directory, encoding: "utf8" }).split("\n").filter(Boolean);
+  execFileSync("git", args, { cwd: directory, encoding: "utf8" });
 
-function commentsIn(directory: string, files: Array<string>, comment: RegExp) {
-  const deleted = new Set(git(directory, "ls-files", "--deleted"));
-  return git(directory, "ls-files", "--cached", "--others", "--exclude-standard", "--", ...files)
-    .filter((file) => !deleted.has(file))
+const commentsIn = (directory: string, files: Array<string>, comment: RegExp) =>
+  git(directory, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...files)
+    .split("\0")
+    .filter((file) => file && existsSync(join(directory, file)))
     .flatMap((file) =>
       readFileSync(join(directory, file), "utf8")
         .split("\n")
         .flatMap((line, index) => (comment.test(line) ? [`${file}:${index + 1}: ${line}`] : [])),
     );
-}
 
 function emptyRepository() {
   const directory = mkdtempSync(join(tmpdir(), "no-comments-"));
-  for (const name of git(root, "rev-parse", "--local-env-vars")) {
+  for (const name of git(root, "rev-parse", "--local-env-vars").trim().split("\n")) {
     vi.stubEnv(name, undefined);
   }
   onTestFinished(() => {
     vi.unstubAllEnvs();
     rmSync(directory, { recursive: true });
   });
-  git(directory, "init");
+  git(directory, "init", "--initial-branch=main");
   return directory;
 }
 
@@ -57,12 +56,12 @@ describe("コメントの禁止", () => {
   it("gitで管理するファイルを消し、まだ `git add` していない時、残りのファイルのコメントを見つけること", () => {
     const directory = emptyRepository();
     writeFileSync(join(directory, "deleted.sh"), "# 消したファイル\n");
-    writeFileSync(join(directory, "kept.sh"), "# 残したファイル\n");
+    writeFileSync(join(directory, "残り.sh"), "# 残したファイル\n");
     git(directory, "add", ".");
     rmSync(join(directory, "deleted.sh"));
 
     const found = commentsIn(directory, ["*.sh"], /^#/u);
 
-    expect(found).toEqual(["kept.sh:1: # 残したファイル"]);
+    expect(found).toEqual(["残り.sh:1: # 残したファイル"]);
   });
 });
