@@ -117,8 +117,7 @@ export const 途中で戻す: Story = {
   },
 };
 
-const undoAfterStop = (length: string, video: string): Story => ({
-  name: `${length}動画が止まったカードを戻した時、もう一度動かないこと`,
+const undoAfterStop = (video: string) => ({
   args: dealt({ ...camera, video }, card("lamp", "ランプ")),
   play: async () => {
     await untilMoved("フィルムカメラ", 500);
@@ -136,8 +135,14 @@ const undoAfterStop = (length: string, video: string): Story => ({
     await expect(movedMs("フィルムカメラ")).toBe(beforeUndo);
   },
 });
-export const 止まった長い動画へ戻す = undoAfterStop("長い", eightSeconds);
-export const 止まった短い動画へ戻す = undoAfterStop("短い", oneSecond);
+export const 止まった長い動画へ戻す: Story = {
+  name: "5秒より長い動画が止まったカードを戻した時、もう一度動かないこと",
+  ...undoAfterStop(eightSeconds),
+};
+export const 止まった短い動画へ戻す: Story = {
+  name: "5秒より短い動画が止まったカードを戻した時、もう一度動かないこと",
+  ...undoAfterStop(oneSecond),
+};
 
 export const ブラウザによる中断: Story = {
   name: "タブの切り替えなどでブラウザが動画を中断して再開した時、合計5秒以内に止まること",
@@ -147,7 +152,7 @@ export const ブラウザによる中断: Story = {
     video?.pause();
     await untilStill();
 
-    await video?.play();
+    video?.play().catch(() => undefined);
 
     await untilMoved("フィルムカメラ", 3000);
     await untilStill();
@@ -171,5 +176,25 @@ export const 渡す品の変更: Story = {
     await untilMoved("フィルムカメラ", beforeChange + 3000);
     await untilStill();
     await expect(movedMs("フィルムカメラ") - beforeChange).toBeLessThanOrEqual(allowedMs);
+  },
+};
+
+export const 見送った品をもう一度見る: Story = {
+  name: "見送った品をもう一度見る時、動画が最初から動き、5秒以内に止まること",
+  args: {
+    ...dealt(camera),
+    client: fakeClient({ deck: fn(async () => ({ ...deck, cards: [camera] })) }),
+  },
+  play: async ({ canvas }) => {
+    await untilMoved("フィルムカメラ", 500);
+    await untilStill();
+    const beforePass = movedMs("フィルムカメラ");
+    await userEvent.keyboard("{ArrowLeft}");
+
+    await userEvent.click(await canvas.findByRole("button", { name: "見送った品をもう一度見る" }));
+
+    await untilMoved("フィルムカメラ", beforePass + 3000);
+    await untilStill();
+    await expect(movedMs("フィルムカメラ") - beforePass).toBeLessThanOrEqual(allowedMs);
   },
 };
