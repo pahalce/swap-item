@@ -1,28 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor } from "storybook/test";
 import { SwipeScreen } from "./screen.tsx";
-import { toaster } from "../../ui/toast.tsx";
-import {
-  book,
-  deck,
-  expectTop,
-  fakeClient,
-  game,
-  hold,
-  shiftOf,
-  throwCard,
-  topCard,
-} from "./story-kit.ts";
+import { expectTop, hold, shiftOf, swipeStory, throwCard, topCard } from "./story-kit.ts";
 
 const meta = {
   title: "スワイプ/カードの操作",
   component: SwipeScreen,
-  beforeEach: () => () => toaster.dismiss(),
-  args: {
-    data: { offers: [book, game], unpublished: 0, unanswered: 0, offerId: book.id, deck },
-    client: fakeClient(),
-    hint: (): boolean => false,
-  },
+  ...swipeStory,
 } satisfies Meta<typeof SwipeScreen>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -45,7 +29,6 @@ export const 指への追従: Story = {
 
 export const 右へ投げる: Story = {
   name: "右へ投げた時、「ほしい」に入り次のカードが出ること",
-  args: { client: fakeClient() },
   play: async ({ args, canvas }) => {
     await throwCard(160);
 
@@ -61,7 +44,6 @@ export const 右へ投げる: Story = {
 
 export const 左へ投げる: Story = {
   name: "左へ投げた時、見送って次のカードが出ること",
-  args: { client: fakeClient() },
   play: async ({ args, canvas }) => {
     await throwCard(-160);
 
@@ -87,7 +69,6 @@ export const 軽くはじく: Story = {
 
 export const 思い直す: Story = {
   name: "しきい値の手前で止めて離した時、何も決めずに元の位置へ戻ること",
-  args: { client: fakeClient() },
   play: async ({ args }) => {
     const held = await hold(60);
     held.rest();
@@ -132,7 +113,6 @@ export const 途中でつかむ: Story = {
 
 export const 続けて投げる: Story = {
   name: "前のカードが飛んでいる間に次を投げた時、両方の選択が届くこと",
-  args: { client: fakeClient() },
   play: async ({ args }) => {
     await throwCard(160);
     await throwCard(-160);
@@ -144,7 +124,6 @@ export const 続けて投げる: Story = {
 
 export const ひとつ戻す: Story = {
   name: "戻すボタンを押した時、直前のカードが戻り「ほしい」からも外れること",
-  args: { client: fakeClient() },
   play: async ({ args, canvas }) => {
     await userEvent.click(canvas.getByRole("button", { name: "ほしい" }));
     await canvas.findByRole("button", { name: "ほしい 1件" });
@@ -171,7 +150,6 @@ export const キーボード: Story = {
 
 export const 押さえたまま: Story = {
   name: "カードを押さえている間、キーやボタンで別のカードが動かないこと",
-  args: { client: fakeClient() },
   play: async ({ args }) => {
     const held = await hold(0, 1);
 

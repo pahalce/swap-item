@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { SwipeScreen } from "./screen.tsx";
 import type { DealtCard } from "../../contract.ts";
-import { toaster } from "../../ui/toast.tsx";
 import {
   book,
   card,
@@ -11,6 +10,7 @@ import {
   expectTop,
   fakeClient,
   game,
+  swipeStory,
   throwCard,
   topCard,
   waitOutDoubleTap,
@@ -19,12 +19,7 @@ import {
 const meta = {
   title: "スワイプ/表示と案内",
   component: SwipeScreen,
-  beforeEach: () => () => toaster.dismiss(),
-  args: {
-    data: { offers: [book, game], unpublished: 0, unanswered: 0, offerId: book.id, deck },
-    client: fakeClient(),
-    hint: (): boolean => false,
-  },
+  ...swipeStory,
 } satisfies Meta<typeof SwipeScreen>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -86,10 +81,8 @@ export const マッチを後で決める: Story = {
   args: {
     client: fakeClient({ decide: fn(async () => ({ proposalId: "p1" })) }),
     data: {
-      offers: [book],
-      unpublished: 0,
+      ...meta.args.data,
       unanswered: 1,
-      offerId: book.id,
       deck: { ...deck, cards: cards.slice(1) },
     },
   },
@@ -117,13 +110,7 @@ export const 戻してもマッチが残る: Story = {
       decide: fn(async () => ({ proposalId: "p1" })),
       undo: fn(async () => ({ proposalId: "p1" })),
     }),
-    data: {
-      offers: [book],
-      unpublished: 0,
-      unanswered: 0,
-      offerId: book.id,
-      deck: { ...deck, cards: cards.slice(1) },
-    },
+    data: { ...meta.args.data, deck: { ...deck, cards: cards.slice(1) } },
   },
   play: async ({ canvas }) => {
     await throwCard(160);
@@ -172,7 +159,7 @@ export const 戻した品を見送り直す: Story = {
 };
 
 export const 外してもマッチが残る: Story = {
-  name: "「ほしい」から外す間に相手とマッチしていた時、残ったマッチが件数に入ること",
+  name: "「ほしい」から外す間に相手とマッチしていた時、残ったマッチが件数に入り、一覧に戻ること",
   args: {
     client: fakeClient({ undo: fn(async () => ({ proposalId: "p1" })) }),
     data: {
@@ -189,6 +176,7 @@ export const 外してもマッチが残る: Story = {
     await userEvent.click(await screen.findByRole("button", { name: /から外す/u }));
 
     await screen.findByText("「ボードゲーム」とのマッチは残っています");
+    await screen.findByRole("link", { name: "ボードゲームとのマッチを見る" });
     await waitFor(() =>
       expect(
         canvas.getByRole("link", { name: /マッチ.*あなたが決めるマッチ1件/u, hidden: true }),
@@ -207,13 +195,7 @@ export const ページの見出し: Story = {
 export const フォーカスの行き先: Story = {
   name: "キーボードで選び終えた時、フォーカスが消えずに案内へ移ること",
   args: {
-    data: {
-      offers: [book],
-      unpublished: 0,
-      unanswered: 0,
-      offerId: book.id,
-      deck: { ...deck, cards: cards.slice(0, 1) },
-    },
+    data: { ...meta.args.data, deck: { ...deck, cards: cards.slice(0, 1) } },
   },
   play: async ({ canvas }) => {
     canvas.getByRole("button", { name: "詳細" }).focus();
@@ -271,13 +253,7 @@ export const 最初のカードまで戻す: Story = {
 export const 見送りがない: Story = {
   name: "見送った品がないまま全部見た時、見直すボタンを出さないこと",
   args: {
-    data: {
-      offers: [book],
-      unpublished: 0,
-      unanswered: 0,
-      offerId: book.id,
-      deck: { ...deck, cards: cards.slice(0, 1) },
-    },
+    data: { ...meta.args.data, deck: { ...deck, cards: cards.slice(0, 1) } },
   },
   play: async ({ canvas }) => {
     await throwCard(160);
@@ -352,13 +328,7 @@ export const 静止画のある品: Story = {
 export const 再生できない動画: Story = {
   name: "カードの動画を再生できない時、静止画が出ること",
   args: {
-    data: {
-      offers: [book],
-      unpublished: 0,
-      unanswered: 0,
-      offerId: book.id,
-      deck: { ...deck, cards: [filmedCamera] },
-    },
+    data: { ...meta.args.data, deck: { ...deck, cards: [filmedCamera] } },
   },
   play: async () => {
     await waitFor(() =>
@@ -372,10 +342,7 @@ export const 動画も静止画も読めない品: Story = {
   name: "動画も静止画も読めない時、カードと「ほしい」の一覧に頭文字が出ること",
   args: {
     data: {
-      offers: [book],
-      unpublished: 0,
-      unanswered: 0,
-      offerId: book.id,
+      ...meta.args.data,
       deck: {
         ...deck,
         cards: [unreadable],
@@ -421,14 +388,7 @@ export const 渡す品を変える: Story = {
 export const 続きが届く: Story = {
   name: "カードが残り少ない時、出したカードを重ねずに続きが足されること",
   args: {
-    data: {
-      offers: [book],
-      unpublished: 0,
-      unanswered: 0,
-      offerId: book.id,
-      deck: { cards: cards.slice(0, 2), hasMore: true, hasPassed: false, likes: [] },
-    },
-    client: fakeClient(),
+    data: { ...meta.args.data, deck: { ...deck, cards: cards.slice(0, 2), hasMore: true } },
   },
   play: async ({ args }) => {
     await waitFor(() => expect(args.client.deck).toHaveBeenCalled());
@@ -442,14 +402,7 @@ export const 続きが届く: Story = {
 export const 全部見た: Story = {
   name: "全部見た後に見直しを選んだ時、見送った品がまた出ること",
   args: {
-    data: {
-      offers: [book],
-      unpublished: 0,
-      unanswered: 0,
-      offerId: book.id,
-      deck: { ...deck, cards: cards.slice(0, 1) },
-    },
-    client: fakeClient(),
+    data: { ...meta.args.data, deck: { ...deck, cards: cards.slice(0, 1) } },
   },
   play: async ({ args, canvas }) => {
     await throwCard(-160);
