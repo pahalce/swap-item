@@ -4,7 +4,7 @@ import type { MatchesData, Offer } from "../../contract.ts";
 import { RequestError } from "../../request-error.ts";
 import type { Failure } from "../../request-error.ts";
 import { NavigationProvider } from "../../ui/navigation.tsx";
-import { waitOutDoubleTap } from "../swipe/story-kit.ts";
+import { lineHeightRatio, waitOutDoubleTap } from "../swipe/story-kit.ts";
 import { book, item, offer } from "./fixture.ts";
 import { MatchesScreen } from "./screen.tsx";
 import { createMatchesStore } from "./store.ts";
@@ -278,6 +278,17 @@ export const 終わったマッチ: Story = {
       "href",
       "/items/proposals/accepted",
     );
+  },
+};
+
+export const 結果の品名の行の高さ: Story = {
+  name: "返事の結果を開いた時、2つの品名の行の高さが、文字の1.5倍であること",
+  args: { data: having(accepted), opened: accepted.id },
+  play: async ({ canvas }) => {
+    const nameUnderPhoto = (name: string) => canvas.getByText(name, { selector: "figcaption" });
+
+    await expect(lineHeightRatio(nameUnderPhoto("フィルムカメラ"))).toBeCloseTo(1.5);
+    await expect(lineHeightRatio(nameUnderPhoto("小説の文庫本セット"))).toBeCloseTo(1.5);
   },
 };
 

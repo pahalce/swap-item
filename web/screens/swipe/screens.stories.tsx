@@ -10,6 +10,7 @@ import {
   expectTop,
   fakeClient,
   game,
+  lineHeightRatio,
   swipeStory,
   throwCard,
   topCard,
@@ -59,6 +60,18 @@ export const 直接の相手: Story = {
     await userEvent.click(within(dialog).getByRole("button", { name: "あとで決める" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await expectTop("双眼鏡");
+  },
+};
+
+export const マッチした品名の行の高さ: Story = {
+  name: "マッチした時、2つの品名の行の高さが、文字の1.5倍であること",
+  args: { client: fakeClient({ decide: fn(async () => ({ proposalId: "p1" })) }) },
+  play: async () => {
+    await throwCard(160);
+
+    const dialog = within(await screen.findByRole("dialog", { name: "マッチしました" }));
+    await expect(lineHeightRatio(dialog.getByText("フィルムカメラ"))).toBeCloseTo(1.5);
+    await expect(lineHeightRatio(dialog.getByText("小説の文庫本セット"))).toBeCloseTo(1.5);
   },
 };
 
@@ -219,6 +232,15 @@ export const 相手がほしいカード: Story = {
 
     await expectTop("ステンレスケトル");
     await expect(within(topCard()).queryByText(wantsYours)).toBeNull();
+  },
+};
+
+export const 相手がほしい印の行の高さ: Story = {
+  name: "相手が自分の品をほしい時、そのことを伝える印の行の高さが、文字の1.5倍であること",
+  play: async () => {
+    const mark = within(topCard()).getByText("相手はあなたの品がほしい");
+
+    await expect(lineHeightRatio(mark)).toBeCloseTo(1.5);
   },
 };
 

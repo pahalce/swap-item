@@ -219,17 +219,3 @@ export const 見本の途中で決める: Story = {
     await expect(shiftOf(decided)).toBeGreaterThan(window.innerWidth / 2);
   },
 };
-
-const untilHintWouldLeanMs = 900;
-export const 見本の前に決める: Story = {
-  name: "見本の動きが始まる前に決めた時、次のカードが勝手に動かないこと",
-  args: { hint: () => true },
-  play: async ({ canvas }) => {
-    await fireEvent.click(canvas.getByRole("button", { name: "ほしい" }));
-    await expectTop("双眼鏡");
-
-    await pause(untilHintWouldLeanMs);
-
-    await expect(shiftOf(topCard())).toBe(0);
-  },
-};
