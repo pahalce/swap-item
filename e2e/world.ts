@@ -152,6 +152,9 @@ function createWorld({ db, origin, google }: Server, page: Page) {
       const { results } = await db.prepare("SELECT id FROM pending_videos").all<{ id: string }>();
       return results.length;
     },
+    async expireCaptureLinks() {
+      await db.prepare("UPDATE item_captures SET expires_at=0").run();
+    },
     async login() {
       const session = randomBytes(32).toString("hex");
       await db.batch([

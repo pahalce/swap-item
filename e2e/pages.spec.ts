@@ -34,6 +34,21 @@ test("自分の品を開いたままの時、件数が変わった時だけ読�
   });
 });
 
+test("自分の品を開いている間にログインの期限が切れた時、そのことが読み上げられること", async ({
+  page,
+  world,
+}) => {
+  await page.clock.install();
+  await world.login();
+  await world.item({ title: "本" });
+  await page.goto(world.origin + "/items/mine");
+  await world.endSessions();
+
+  await page.clock.runFor(60_000);
+
+  await expect(page.locator("[aria-live]")).toContainText("ログインの有効期限が切れました");
+});
+
 for (const { condition, copies, message } of [
   { condition: "できた", copies: true, message: "コピーしました。" },
   { condition: "できなかった", copies: false, message: "コピーできませんでした。" },
