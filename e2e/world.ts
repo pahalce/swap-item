@@ -31,6 +31,11 @@ export const redThenBlue: FilePayload = {
   mimeType: "video/webm",
   buffer: readFileSync(new URL("red-then-blue.webm", import.meta.url)),
 };
+export const eightSeconds: FilePayload = {
+  name: "film.webm",
+  mimeType: "video/webm",
+  buffer: readFileSync(new URL("../web/screens/swipe/eight-seconds.webm", import.meta.url)),
+};
 export const headerOnlyVideo: FilePayload = {
   name: "film.mp4",
   mimeType: "video/mp4",
