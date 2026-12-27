@@ -65,7 +65,10 @@ test("録画が止まりきる前に「停止」をもう一度押した時、�
   await expect(page.getByText("/ 30 秒")).toBeHidden();
 });
 
-test("30秒撮り続けた時、自動で止まり、確認の画面になること", async ({ page, world }) => {
+test("30秒撮り続けた時、自動で止まり、確認の画面の見出しから続けられること", async ({
+  page,
+  world,
+}) => {
   await page.clock.install({ time: 0 });
   await page.goto(await world.captureLink());
   await expect(page.getByRole("button", { name: "撮影を開始" })).toBeVisible();
@@ -77,6 +80,35 @@ test("30秒撮り続けた時、自動で止まり、確認の画面になるこ
   await expect(page.getByRole("button", { name: "停止" })).toBeEnabled();
   await page.clock.runFor(1000);
 
-  await expect(page.getByRole("heading", { name: "この動画で送りますか？" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "この動画で送りますか？" })).toBeFocused();
   await expect(page.getByRole("button", { name: "停止" })).toBeHidden();
+});
+
+test("キーボードで録画を止めた時、確認の画面の見出しから続けられること", async ({
+  page,
+  world,
+}) => {
+  await page.goto(await world.captureLink());
+  await page.getByRole("button", { name: "撮影を開始" }).press("Enter");
+  await expect(page.getByRole("status")).toContainText("1 / 30 秒");
+
+  await page.getByRole("button", { name: "停止" }).press("Enter");
+
+  await expect(page.getByRole("heading", { name: "この動画で送りますか？" })).toBeFocused();
+});
+
+test("録画を始められなかった時、端末のカメラのボタンから続けられること", async ({
+  page,
+  world,
+}) => {
+  await page.addInitScript(() => {
+    MediaRecorder.prototype.start = () => {
+      throw new DOMException("denied", "NotSupportedError");
+    };
+  });
+  await page.goto(await world.captureLink());
+
+  await page.getByRole("button", { name: "撮影を開始" }).press("Enter");
+
+  await expect(page.getByRole("button", { name: "端末のカメラで撮る" })).toBeFocused();
 });

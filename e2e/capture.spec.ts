@@ -198,3 +198,55 @@ test("ほかのページを開いていたタブにリンクを貼り付けて�
   await expect(page.getByText("チャットに戻って「撮影したよ」と送ってください。")).toBeVisible();
   await expect(page.getByRole("button", { name: "チャットに戻る" })).toBeHidden();
 });
+
+test("動画を選んで送った時、画面が変わるたびに、その見出しから続けられること", async ({
+  page,
+  world,
+}) => {
+  await pauseClock(page);
+  await page.goto(await world.captureLink());
+  await expect(page.getByRole("button", { name: "端末のカメラで撮る" })).toBeVisible();
+
+  await page.locator("input[type=file]").setInputFiles(headerOnlyVideo);
+  await expect(page.getByRole("heading", { name: "この動画で送りますか？" })).toBeFocused();
+  await page.getByRole("button", { name: "送る" }).press("Enter");
+
+  await expect(page.getByRole("heading", { name: "撮影できました" })).toBeFocused();
+});
+
+test("送れなかった時、「送る」から続けて送り直せること", async ({ page, world }) => {
+  const link = await world.captureLink();
+  await page.goto(link);
+  await expect(page.getByRole("button", { name: "端末のカメラで撮る" })).toBeVisible();
+  await page.locator("input[type=file]").setInputFiles(headerOnlyVideo);
+  await page.route(link, (route) => route.abort(), { times: 1 });
+  const send = page.getByRole("button", { name: "送る" });
+
+  await send.press("Enter");
+  await expect(page.getByRole("status")).toContainText("送れませんでした");
+  await expect(send).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByRole("heading", { name: "撮影できました" })).toBeVisible();
+  expect(await world.uploadedVideos()).toBe(1);
+});
+
+test("送信中に「送る」をもう一度押した時、二重に送らないこと", async ({ page, world }) => {
+  const link = await world.captureLink();
+  await page.goto(link);
+  await expect(page.getByRole("button", { name: "端末のカメラで撮る" })).toBeVisible();
+  await page.locator("input[type=file]").setInputFiles(headerOnlyVideo);
+  let sent = 0;
+  await page.route(link, (route) => {
+    sent += 1;
+    return route.continue();
+  });
+
+  await page.getByRole("button", { name: "送る" }).evaluate((button: HTMLButtonElement) => {
+    button.click();
+    button.click();
+  });
+  await expect(page.getByRole("heading", { name: "撮影できました" })).toBeVisible();
+
+  expect(sent).toBe(1);
+});
