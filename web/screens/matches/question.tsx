@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { MatchesData, Offer } from "../../contract.ts";
 import { doubleTapMs } from "../../ui/double-tap.ts";
 import { Problem } from "../../ui/problem.tsx";
-import { Clauses, clausesOf } from "../../ui/clauses.tsx";
+import { Clauses } from "../../ui/clauses.tsx";
 import { PassIcon } from "../../ui/icons.tsx";
 import { detailsOf, nameOf, quoted } from "../../ui/item.ts";
 import { Letter, Showcase, Thumbnail } from "../../ui/picture.tsx";
@@ -72,28 +72,25 @@ export function Question({
     }
   }, [fresh]);
 
-  const send = useCallback(
-    async (decision: Decision, from: "slide" | "dialog") => {
-      if (inFlight.current) {
-        return;
-      }
-      inFlight.current = true;
-      flushSync(() => {
-        setSending(from);
-        setProblem(null);
-      });
-      const reply = await onAnswer(decision);
-      if (reply === "arrived" || reply === "leaving") {
-        return;
-      }
-      inFlight.current = false;
-      const confirming = document.getElementById(decision)?.matches(":popover-open");
-      setSending(null);
-      setProblem({ text: problems[reply], at: confirming ? decision : "page" });
-      slide.current?.reset();
-    },
-    [onAnswer],
-  );
+  const send = async (decision: Decision, from: "slide" | "dialog") => {
+    if (inFlight.current) {
+      return;
+    }
+    inFlight.current = true;
+    flushSync(() => {
+      setSending(from);
+      setProblem(null);
+    });
+    const reply = await onAnswer(decision);
+    if (reply === "arrived" || reply === "leaving") {
+      return;
+    }
+    inFlight.current = false;
+    const confirming = document.getElementById(decision)?.matches(":popover-open");
+    setSending(null);
+    setProblem({ text: problems[reply], at: confirming ? decision : "page" });
+    slide.current?.reset();
+  };
   const onLookingChange = (open: boolean) => {
     looking.current = open;
   };
@@ -163,7 +160,7 @@ export function Question({
       >
         <Between
           live
-          className="absolute -top-21 right-28 size-36 rotate-90 text-[min(1.25rem,26px)] ring-4 ring-card tablet:top-1/2 tablet:right-auto tablet:-left-36 tablet:-mt-18 tablet:rotate-0 tablet:ring-4 tablet:ring-paper"
+          className="absolute -top-21 right-28 size-36 rotate-90 text-[min(1.25rem,26px)] ring-4 ring-card tablet:top-1/2 tablet:right-auto tablet:-left-36 tablet:-mt-18 tablet:rotate-0 tablet:ring-paper"
         />
         <span
           data-give
@@ -220,7 +217,7 @@ export function Question({
             title: "この交換に決めますか？",
             notes: [
               [`${quoted(give)}を渡して`, `${quoted(receive)}を受け取ります。`],
-              clausesOf(consequence),
+              consequence,
               handover,
             ],
             button: "交換する",

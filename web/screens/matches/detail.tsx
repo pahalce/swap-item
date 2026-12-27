@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { MatchesData } from "../../contract.ts";
 import { buttonStyle } from "../../ui/button.ts";
 import { panelStyle } from "../../ui/frame-style.ts";
 import { BackIcon } from "../../ui/icons.tsx";
 import { announce } from "../../ui/announce.ts";
+import { useHydrated } from "../../ui/hydrated.ts";
 import { brief, nameOf } from "../../ui/item.ts";
 import { toaster } from "../../ui/toast.tsx";
 import { morph } from "../../ui/morph.ts";
@@ -26,14 +27,9 @@ const failedElsewhere = {
 };
 const never = () => false;
 
-const nothingToWatch = () => () => undefined;
-
 function useFirstSight(id: string, state: State | null) {
-  const first = useSyncExternalStore(
-    nothingToWatch,
-    () => state !== null && isFirstSight(id, state),
-    never,
-  );
+  const hydrated = useHydrated();
+  const first = hydrated && state !== null && isFirstSight(id, state);
   useEffect(() => {
     if (state) {
       return () => endFirstSight(id, state);
@@ -101,48 +97,45 @@ export function MatchDetail({
 
   const approvals = offer?.approvals;
   const name = offer ? brief(nameOf(offer.receive), 20) : "";
-  const answer = useCallback(
-    async (decision: Decision): Promise<Reply> => {
-      const unanswered = (reply: keyof typeof failedElsewhere) => {
-        if (!here.current) {
-          toaster.error(`「${name}」${failedElsewhere[reply]}`, {
-            id: `answer-${id}`,
-            duration: Infinity,
-            action: { label: "開く", onAction: () => go(`/items/proposals/${id}`) },
-          });
-        }
-        return reply;
-      };
-      toaster.dismiss(`answer-${id}`);
-      const sent = await store.answer(id, decision).catch(failureOf);
-      if (sent === "signed_out" && here.current) {
-        reload();
-        return "leaving";
-      }
-      const shown = typeof sent === "string" ? await store.peek().catch(() => null) : sent;
-      const now = shown?.data.offers.find((candidate) => candidate.id === id);
-      if (!shown || !now) {
-        return unanswered("unconfirmed");
-      }
-      const next = stateOf(now);
-      if (next === "unanswered") {
-        shown.show();
-        return unanswered(now.approvals === approvals ? "unsent" : "overtaken");
-      }
-      onAnswered();
+  const answer = async (decision: Decision): Promise<Reply> => {
+    const unanswered = (reply: keyof typeof failedElsewhere) => {
       if (!here.current) {
-        shown.show();
-        return "arrived";
+        toaster.error(`「${name}」${failedElsewhere[reply]}`, {
+          id: `answer-${id}`,
+          duration: Infinity,
+          action: { label: "開く", onAction: () => go(`/items/proposals/${id}`) },
+        });
       }
-      morph(() => {
-        shown.show();
-        setAnswered(next);
-        document.documentElement.scrollTop = 0;
-      });
+      return reply;
+    };
+    toaster.dismiss(`answer-${id}`);
+    const sent = await store.answer(id, decision).catch(failureOf);
+    if (sent === "signed_out" && here.current) {
+      reload();
+      return "leaving";
+    }
+    const shown = typeof sent === "string" ? await store.peek().catch(() => null) : sent;
+    const now = shown?.data.offers.find((candidate) => candidate.id === id);
+    if (!shown || !now) {
+      return unanswered("unconfirmed");
+    }
+    const next = stateOf(now);
+    if (next === "unanswered") {
+      shown.show();
+      return unanswered(now.approvals === approvals ? "unsent" : "overtaken");
+    }
+    onAnswered();
+    if (!here.current) {
+      shown.show();
       return "arrived";
-    },
-    [approvals, go, id, name, onAnswered, reload, setAnswered, store],
-  );
+    }
+    morph(() => {
+      shown.show();
+      setAnswered(next);
+      document.documentElement.scrollTop = 0;
+    });
+    return "arrived";
+  };
   const onBusyChange = useCallback((next: () => boolean) => {
     busy.current = next;
   }, []);

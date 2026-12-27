@@ -1,17 +1,5 @@
 import type { Page } from "@playwright/test";
-import { readFileSync } from "node:fs";
-import { expect, me, test } from "./world.ts";
-
-const redThenBlue = {
-  name: "film.webm",
-  mimeType: "video/webm",
-  buffer: readFileSync(new URL("red-then-blue.webm", import.meta.url)),
-};
-const unplayable = {
-  name: "film.mp4",
-  mimeType: "video/mp4",
-  buffer: Buffer.from("\0\0\0\u0018ftypisom00000000moovtrakmdiahdlr00000000vide"),
-};
+import { expect, headerOnlyVideo, redThenBlue, test } from "./world.ts";
 
 const middleColor = (page: Page, src: string) =>
   page.evaluate(async (path) => {
@@ -85,15 +73,12 @@ test("ブラウザで再生できない動画を送った時、静止画なし�
 }) => {
   await world.login();
 
-  const filmed = await world.film(unplayable);
+  const filmed = await world.film(headerOnlyVideo);
 
   expect(filmed.still).toBe(false);
   const book = await world.item({ title: "文庫本", filmed });
   const kettle = await world.item({ title: "ケトル", owner: "b", photo: "/seed/kettle.jpg" });
-  const id = await world.proposal([
-    { owner: me, give: book, receive: kettle },
-    { owner: "b", give: kettle, receive: book },
-  ]);
+  const id = await world.match(book, kettle);
   await page.goto(`${world.origin}/items/proposals/${id}`);
   await expect(page.locator("[data-give]")).toHaveText("文");
 });

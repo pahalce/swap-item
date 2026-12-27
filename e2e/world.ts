@@ -2,7 +2,7 @@ import { test as base, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { createServer } from "node:http";
 import { connect } from "node:net";
 import { migrate } from "drizzle-orm/d1/migrator";
@@ -10,7 +10,7 @@ import { Miniflare, Response, convertV4MiniflareOptions } from "miniflare";
 import { array, number, object, parse, string, unknown } from "valibot";
 import { fakeGoogle, googleEnv } from "../tests/fake-google.ts";
 import { storeItem } from "../tests/stored-item.ts";
-import type { StoredState } from "../tests/stored-item.ts";
+import { videoBytes } from "../tests/video-bytes.ts";
 import { createDb } from "../src/adapters/outbound/d1/client.ts";
 
 const output = ".cloudflare/output/v1/workers/default";
@@ -21,12 +21,21 @@ type ItemSeed = {
   title: string;
   owner?: string;
   photo?: string | null;
-  tags?: Array<string>;
-  state?: StoredState;
   filmed?: Filmed | null;
 };
 type FilePayload = { name: string; mimeType: string; buffer: Buffer };
 type Filmed = { id: string; still: boolean };
+
+export const redThenBlue: FilePayload = {
+  name: "film.webm",
+  mimeType: "video/webm",
+  buffer: readFileSync(new URL("red-then-blue.webm", import.meta.url)),
+};
+export const headerOnlyVideo: FilePayload = {
+  name: "film.mp4",
+  mimeType: "video/mp4",
+  buffer: Buffer.from(videoBytes),
+};
 
 function bundledModules() {
   const entry = "index.js";
@@ -115,8 +124,6 @@ function createWorld({ db, origin, google }: Server, page: Page) {
       owner = me,
       filmed = null,
       photo = filmed?.still ? `/items/photos/${filmed.id}` : null,
-      tags = ["雑貨"],
-      state = "listed",
     }: ItemSeed) {
       const row = await db.prepare("SELECT count(*) AS n FROM items").first<number>("n");
       return storeItem(db, {
@@ -125,8 +132,7 @@ function createWorld({ db, origin, google }: Server, page: Page) {
         title,
         description: `${title}の説明`,
         photo,
-        tags,
-        state,
+        tags: ["雑貨"],
         createdAt: row ?? 0,
       });
     },
@@ -214,10 +220,11 @@ function createWorld({ db, origin, google }: Server, page: Page) {
         },
       };
     },
-    async proposal(
-      members: Array<{ owner: string; give: string; receive: string }>,
-      approved: Array<string> = [],
-    ) {
+    async match(give: string, receive: string, approved: Array<string> = []) {
+      const members = [
+        { owner: me, give, receive },
+        { owner: "b", give: receive, receive: give },
+      ];
       const id = randomBytes(32).toString("hex");
       const vote = db.prepare(
         "INSERT INTO participants(proposal,owner,give,receive,decision) VALUES (?,?,?,?,?)",
@@ -269,10 +276,7 @@ export async function matchesAndLikes(world: World, { unanswered, likes }: Heade
   const book = await world.item({ title: "文庫本" });
   const kettle = await world.item({ title: "ケトル", owner: "b" });
   for (let match = 0; match < unanswered; match++) {
-    await world.proposal([
-      { owner: me, give: book, receive: kettle },
-      { owner: "b", give: kettle, receive: book },
-    ]);
+    await world.match(book, kettle);
   }
   for (let like = 0; like < likes; like++) {
     await world.like(book, await world.item({ title: `品${like}`, owner: "b" }));
@@ -403,10 +407,6 @@ function createHands(page: Page, origin: string, hasTouch: boolean) {
       await page.waitForTimeout(12);
     }
     return {
-      async moveTo(next: number) {
-        await hand.move({ x: from.x + next, y: from.y + y });
-        await page.waitForTimeout(16);
-      },
       async rest() {
         await page.waitForTimeout(untilNoSpeedIsLeftMs);
       },
@@ -416,13 +416,13 @@ function createHands(page: Page, origin: string, hasTouch: boolean) {
   return {
     top,
     hold,
-    async open(item?: string) {
-      await page.goto(`${origin}/items/swipe${item ? `?item=${item}` : ""}`);
-      await expect(page.locator("[data-place=top]")).toBeVisible();
+    async open() {
+      await page.goto(`${origin}/items/swipe`);
+      await expect(top).toBeVisible();
       await expect(page.locator("[aria-label='ほしい品を選ぶカード']:not([inert])")).toBeVisible();
     },
-    async throwCard(x: number, options = {}) {
-      const held = await hold(x, options);
+    async throwCard(x: number) {
+      const held = await hold(x);
       await held.up();
     },
     title: () => top.getByRole("heading"),

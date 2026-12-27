@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as ItemsProposalsRouteImport } from './routes/items.proposals'
 import { Route as ItemsSwipeRouteImport } from './routes/items.swipe'
-import { Route as ItemsProposalsIndexRouteImport } from './routes/items.proposals.index'
 import { Route as ItemsProposalsProposalRouteImport } from './routes/items.proposals.$proposal'
 
 const ItemsProposalsRoute = ItemsProposalsRouteImport.update({
@@ -24,11 +23,6 @@ const ItemsSwipeRoute = ItemsSwipeRouteImport.update({
   path: '/items/swipe',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ItemsProposalsIndexRoute = ItemsProposalsIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => ItemsProposalsRoute,
-} as any)
 const ItemsProposalsProposalRoute = ItemsProposalsProposalRouteImport.update({
   id: '/$proposal',
   path: '/$proposal',
@@ -39,35 +33,28 @@ export interface FileRoutesByFullPath {
   '/items/proposals': typeof ItemsProposalsRouteWithChildren
   '/items/swipe': typeof ItemsSwipeRoute
   '/items/proposals/$proposal': typeof ItemsProposalsProposalRoute
-  '/items/proposals/': typeof ItemsProposalsIndexRoute
 }
 export interface FileRoutesByTo {
+  '/items/proposals': typeof ItemsProposalsRouteWithChildren
   '/items/swipe': typeof ItemsSwipeRoute
   '/items/proposals/$proposal': typeof ItemsProposalsProposalRoute
-  '/items/proposals': typeof ItemsProposalsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/items/proposals': typeof ItemsProposalsRouteWithChildren
   '/items/swipe': typeof ItemsSwipeRoute
   '/items/proposals/$proposal': typeof ItemsProposalsProposalRoute
-  '/items/proposals/': typeof ItemsProposalsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths:
-    | '/items/proposals'
-    | '/items/swipe'
-    | '/items/proposals/$proposal'
-    | '/items/proposals/'
+  fullPaths: '/items/proposals' | '/items/swipe' | '/items/proposals/$proposal'
   fileRoutesByTo: FileRoutesByTo
-  to: '/items/swipe' | '/items/proposals/$proposal' | '/items/proposals'
+  to: '/items/proposals' | '/items/swipe' | '/items/proposals/$proposal'
   id:
     | '__root__'
     | '/items/proposals'
     | '/items/swipe'
     | '/items/proposals/$proposal'
-    | '/items/proposals/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -91,13 +78,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ItemsSwipeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/items/proposals/': {
-      id: '/items/proposals/'
-      path: '/'
-      fullPath: '/items/proposals/'
-      preLoaderRoute: typeof ItemsProposalsIndexRouteImport
-      parentRoute: typeof ItemsProposalsRoute
-    }
     '/items/proposals/$proposal': {
       id: '/items/proposals/$proposal'
       path: '/$proposal'
@@ -110,12 +90,10 @@ declare module '@tanstack/react-router' {
 
 interface ItemsProposalsRouteChildren {
   ItemsProposalsProposalRoute: typeof ItemsProposalsProposalRoute
-  ItemsProposalsIndexRoute: typeof ItemsProposalsIndexRoute
 }
 
 const ItemsProposalsRouteChildren: ItemsProposalsRouteChildren = {
   ItemsProposalsProposalRoute: ItemsProposalsProposalRoute,
-  ItemsProposalsIndexRoute: ItemsProposalsIndexRoute,
 }
 
 const ItemsProposalsRouteWithChildren = ItemsProposalsRoute._addFileChildren(

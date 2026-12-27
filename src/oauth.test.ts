@@ -247,7 +247,23 @@ describe("接続の維持", () => {
     const unused = await ai.refresh(connection, latest.refresh_token);
 
     expect(used.status).toBe(200);
-    expect(unused.status).toBeGreaterThanOrEqual(400);
+    expect(await unused.json()).toMatchObject({ error: "invalid_grant" });
+  });
+
+  it("40日目に更新してから89日使わなかった時、更新して使い続けられること", async () => {
+    const connection = await ai.connect(await google.signIn(env()));
+    const start = Date.now();
+    vi.useFakeTimers({ toFake: ["Date"], now: start + 40 * days });
+    const renewed = parse(
+      ai.tokens,
+      await (await ai.refresh(connection, connection.refresh_token)).json(),
+    );
+    vi.setSystemTime(start + 129 * days);
+
+    const response = await ai.refresh(connection, renewed.refresh_token);
+
+    const { access_token } = parse(ai.tokens, await response.json());
+    expect(await works(access_token)).toBe(200);
   });
 });
 

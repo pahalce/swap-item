@@ -240,15 +240,7 @@ const swipeDeck = definePrimitive({
       focusMessageNext =
         last && context.element("root")?.contains(body.el.ownerDocument.activeElement) === true;
       thrownLiftSpeed = lift() < 1 ? Math.max(0, vx * side) / (size.width * liftWidth) : 0;
-      const canceled = dispatch(
-        context,
-        "onDecide",
-        { key: entry.key, decision },
-        { reason, event },
-      );
-      if (canceled) {
-        return false;
-      }
+      dispatch(context, "onDecide", { key: entry.key, decision }, { reason, event });
       if (!skipAnimation) {
         fillOf(decision)?.animate([{ opacity: 1 }, { opacity: 0 }], fillFade);
       }

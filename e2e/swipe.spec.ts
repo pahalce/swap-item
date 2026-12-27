@@ -57,25 +57,6 @@ test("品を次々に投げて相手とつながり、思い直した品は戻�
   });
 });
 
-test("マッチした時、そのまま交換するか決めに行けること", async ({ page, world, swipe }) => {
-  await world.login();
-  const book = await world.item({ title: "文庫本" });
-  await world.like(
-    await world.item({ title: "カメラ", owner: "c", photo: "/seed/camera.jpg" }),
-    book,
-  );
-  await swipe.open();
-
-  await swipe.throwCard(170);
-  const decide = page.getByRole("link", { name: "交換するか決める" });
-  await expect(decide).toBeVisible();
-  await page.waitForTimeout(600);
-  await decide.click();
-
-  await expect(page.getByRole("heading", { name: "この交換でどうですか？" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /交換する/u })).toBeVisible();
-});
-
 test("詳細を読んでから決め、「ほしい」から外せること", async ({ page, world, swipe }) => {
   await world.login();
   await world.item({ title: "文庫本" });
@@ -196,13 +177,14 @@ test("カードを上下に動かしても、ページが動いたり更新さ�
   await world.item({ title: "ケトル", owner: "b" });
   await swipe.open();
   await expect(swipe.title()).toHaveText("ケトル");
+  const before = await swipe.top.boundingBox();
 
   const held = await swipe.hold(0, { y: 160 });
-  const scrolled = await page.evaluate(() => [scrollX, scrollY]);
+  const during = await swipe.top.boundingBox();
   await held.rest();
   await held.up();
 
-  expect(scrolled).toEqual([0, 0]);
+  expect((during?.y ?? 0) - (before?.y ?? 0)).toBeCloseTo(160);
   const { width, content } = await page.evaluate(() => ({
     width: document.body.getBoundingClientRect().width,
     content: document.documentElement.scrollWidth,

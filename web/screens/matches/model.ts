@@ -34,9 +34,9 @@ export const rivalsOf = (offer: Offer, offers: Offers) =>
 export const anyCompeting = (offers: Offers) =>
   offers.some((offer) => offer.status === "pending" && rivalsOf(offer, offers) > 0);
 
-function progressOf({ status, decision, approvals }: Offer) {
+function progressOf({ status, approvals }: Offer) {
   const settled = status === "pending" ? 0 : 1000;
-  return settled + approvals * 2 + Number(decision !== null);
+  return settled + approvals;
 }
 
 export function withoutGoingBack(known: MatchesData | null, next: MatchesData): MatchesData {

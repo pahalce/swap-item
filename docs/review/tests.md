@@ -7,7 +7,7 @@ applies_to:
 
 # テストのチェックリスト
 
-テストの観点は [テストの書き方](../../.agents/skills/test-writing/SKILL.md) と、同じ場所の `TEST-DESIGN.md` にまとめてある。テストを含む変更では、その2つを読んで次を確認する。
+テストの観点は [テストの書き方](../../.agents/skills/test-writing/SKILL.md) にまとめてある。テストを含む変更では、それを読んで次を確認する。
 
 ## T1. テストの書き方に沿っている
 

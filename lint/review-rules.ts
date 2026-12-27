@@ -1,14 +1,8 @@
 import { definePlugin, defineRule } from "vite-plus/lint/plugins";
 import type { ESTree } from "vite-plus/lint/plugins";
 
-type Expression = { type: string };
-const calls = (node: Expression | undefined, name: string) =>
-  node?.type === "CallExpression" &&
-  "callee" in node &&
-  typeof node.callee === "object" &&
-  node.callee !== null &&
-  "name" in node.callee &&
-  node.callee.name === name;
+const calls = (node: ESTree.Argument | undefined, name: string) =>
+  node?.type === "CallExpression" && node.callee.type === "Identifier" && node.callee.name === name;
 
 const japanese = /[぀-ヿ一-鿿]/u;
 
