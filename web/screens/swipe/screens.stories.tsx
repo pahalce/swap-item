@@ -615,6 +615,7 @@ export const 見送り済みの品を外す: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.queryByRole("button", { name: seeAgain })).toBeNull();
     await userEvent.click(canvas.getByRole("button", { name: "ほしい 1件" }));
+    await waitOutDoubleTap();
 
     await userEvent.click(await screen.findByRole("button", { name: /から外す/u }));
 
