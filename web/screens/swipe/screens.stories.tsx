@@ -43,6 +43,44 @@ export const 詳細: Story = {
   },
 };
 
+const inSheet = (name: string) =>
+  within(screen.getByRole("dialog", { name: "フィルムカメラ" })).getByRole("button", { name });
+export const 開き直した詳細: Story = {
+  name: "詳細を閉じてすぐ開き直した時、続きの押下で「ほしい」が決まらず、その後は決められること",
+  play: async ({ canvas }) => {
+    const details = canvas.getByRole("button", { name: "詳細" });
+    await userEvent.click(details);
+    await waitOutDoubleTap();
+    await userEvent.click(inSheet("閉じる"));
+    await userEvent.click(details);
+
+    await userEvent.click(inSheet("ほしい"));
+
+    await waitOutDoubleTap();
+    await expectTop("フィルムカメラ");
+    await userEvent.click(inSheet("ほしい"));
+    await expectTop("双眼鏡");
+  },
+};
+
+export const 開いた直後の一覧: Story = {
+  name: "「ほしい」の件数を押した続きで一覧の「閉じる」を押した時、一覧が閉じず、その後は閉じられること",
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "ほしい 0件" }));
+    const close = within(await screen.findByRole("dialog", { name: "ほしい品" })).getByRole(
+      "button",
+      { name: "閉じる" },
+    );
+
+    await userEvent.click(close);
+
+    await waitOutDoubleTap();
+    await expect(screen.getByRole("dialog", { name: "ほしい品" })).toBeVisible();
+    await userEvent.click(close);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  },
+};
+
 export const 直接の相手: Story = {
   name: "相手も自分の品をほしい時、2つの品が入れ替わる画面が出て、交換するか決めに行くか、あとで決めるか選べること",
   args: { client: fakeClient({ decide: fn(async () => ({ proposalId: "p1" })) }) },
@@ -209,6 +247,7 @@ export const 外してもマッチが残る: Story = {
   },
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole("button", { name: "ほしい 1件" }));
+    await waitOutDoubleTap();
 
     await userEvent.click(await screen.findByRole("button", { name: /から外す/u }));
 

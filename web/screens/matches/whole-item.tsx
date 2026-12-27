@@ -35,7 +35,7 @@ export function WholeItemButton({
         くわしく
         <NextIcon />
       </button>
-      <Sheet title={nameOf(item)} open={open} onClose={() => change(false)}>
+      <Sheet title={nameOf(item)} open={open} onOpenChange={change}>
         <Showcase
           item={item}
           fit="contain"

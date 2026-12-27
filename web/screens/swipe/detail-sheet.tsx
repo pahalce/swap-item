@@ -24,7 +24,7 @@ export function DetailSheet({
     <Sheet
       title={shown && nameOf(shown)}
       open={card !== null}
-      onClose={onClose}
+      onOpenChange={(next) => !next && onClose()}
       footer={
         <div className="grid grid-cols-[1fr_1.6fr] gap-10 pt-12">
           <button

@@ -67,6 +67,7 @@ test("詳細を読んでから決め、「ほしい」から外せること", as
     await swipe.top.click({ position: { x: 90, y: 90 } });
     const detail = page.getByRole("dialog", { name: "ケトル" });
     await expect(detail).toContainText("ケトルの説明");
+    await page.waitForTimeout(600);
     await detail.getByRole("button", { name: "閉じる" }).click();
     await expect(detail).toBeHidden();
   });
@@ -79,6 +80,7 @@ test("詳細を読んでから決め、「ほしい」から外せること", as
 
   await test.step("「ほしい」の一覧から外す", async () => {
     await page.getByRole("button", candidates(1)).click();
+    await page.waitForTimeout(600);
     await page.getByRole("button", { name: "ケトルを「ほしい」から外す" }).click();
     await expect.poll(world.likes).toEqual([]);
   });

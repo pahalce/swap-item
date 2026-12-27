@@ -7,18 +7,16 @@ export { DialogDescription, DialogTitle } from "@ui-sdk/react/dialog";
 
 export function CelebrationDialog({
   subject,
-  open,
   onClose,
   later,
   children,
 }: {
-  subject: string;
-  open: boolean;
+  subject: string | null;
   onClose: () => void;
   later: string;
   children: ReactNode;
 }) {
-  const meantForThisDialog = useNoDoubleTap(open && subject);
+  const meantForThisDialog = useNoDoubleTap(subject);
   const ignoreDoubleTap = (event: MouseEvent) => {
     if (!meantForThisDialog(event.timeStamp)) {
       event.preventDefault();
@@ -26,7 +24,11 @@ export function CelebrationDialog({
     }
   };
   return (
-    <Dialog open={open} closeOnOutsidePress={false} onOpenChange={(next) => !next && onClose()}>
+    <Dialog
+      open={subject !== null}
+      closeOnOutsidePress={false}
+      onOpenChange={(next) => !next && onClose()}
+    >
       <DialogBackdrop className="bg-trade transition-opacity duration-220 data-ending-style:opacity-0 data-starting-style:opacity-0" />
       <DialogContent
         onClickCapture={ignoreDoubleTap}

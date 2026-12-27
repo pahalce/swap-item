@@ -189,6 +189,7 @@ export const くわしく: Story = {
     await expect(sheet).toHaveTextContent("動作を確認しました");
     await expect(within(sheet).getByRole("list", { name: "タグ" })).toBeVisible();
 
+    await waitOutDoubleTap();
     await userEvent.click(within(sheet).getByRole("button", { name: "閉じる" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   },

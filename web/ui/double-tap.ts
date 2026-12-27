@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 
 export const doubleTapMs = 500;
 
-export function useNoDoubleTap(showing: string | boolean = true) {
+export function useNoDoubleTap(showing: string | boolean | null = true) {
   const shown = useRef(-Infinity);
   useEffect(() => {
     if (showing) {
