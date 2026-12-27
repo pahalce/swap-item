@@ -32,7 +32,7 @@ export function setupMcp() {
         },
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
       },
-      { DB: d1.db },
+      { DB: d1.db, PHOTOS: d1.photos },
     );
   }
   async function call(user: string, name: string, args: unknown = {}) {

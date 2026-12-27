@@ -1,9 +1,10 @@
 import { finishVideo, api, postVideo, stillBytes, videoBytes } from "../tests/video.ts";
 import { parse, object, string } from "valibot";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
 import { origin } from "../tests/google.ts";
 import { setupMembers } from "../tests/members.ts";
+import { runSchedule } from "../tests/schedule.ts";
 import { storeItem } from "../tests/stored-item.ts";
 import type { StoredState } from "../tests/stored-item.ts";
 import { services } from "./composition.ts";
@@ -146,7 +147,7 @@ function upload(
 
 type Member = Awaited<ReturnType<typeof member>>;
 async function exchange(me: Member, partner: Member) {
-  const [mine, theirs] = [me, partner].map(({ owner }) => services(d1.db).agent(owner));
+  const [mine, theirs] = [me, partner].map(({ owner }) => services(d1.db, d1.photos).agent(owner));
   const [give] = await mine!.listItems();
   const [receive] = await theirs!.listItems();
   await mine!.registerInterest({ itemId: give!.id, targetId: receive!.id });
@@ -242,7 +243,7 @@ describe("動画の投稿と閲覧", () => {
     const owner = await member();
     const other = await member();
     await legacyPhoto(owner.owner);
-    const actions = services(d1.db).agent(owner.owner);
+    const actions = services(d1.db, d1.photos).agent(owner.owner);
     const item = (await actions.listItems())[0]!;
     await actions.setVisibility({ itemId: item.id, searchable: true });
 
@@ -254,7 +255,7 @@ describe("動画の投稿と閲覧", () => {
   it("写真付きの商品をAIから削除した時、R2の写真も削除され閲覧できなくなること", async () => {
     const owner = await member();
     await legacyPhoto(owner.owner);
-    const item = (await services(d1.db).agent(owner.owner).listItems())[0]!;
+    const item = (await services(d1.db, d1.photos).agent(owner.owner).listItems())[0]!;
 
     const response = await api(env(), owner.token, "remove_item", { itemId: item.id });
 
@@ -367,7 +368,15 @@ async function shownStill(terms: object = {}) {
   return { owner, id, photo, tag };
 }
 
+const failingDelete = async () => {
+  throw new Error("R2 is unavailable");
+};
+
 describe("動画の静止画", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("静止画を添えて撮影した時、動画と静止画が別々に保存され、自分の品では再生まで動画を読み込まないこと", async () => {
     const { token, cookie } = await member();
 
@@ -495,6 +504,30 @@ describe("動画の静止画", () => {
     await api(env(), token, "remove_item", { itemId: id });
 
     expect(before).toEqual(expect.arrayContaining([id, "videos/" + id]));
+    const after = await stored();
+    expect(after).not.toContain(id);
+    expect(after).not.toContain("videos/" + id);
+  });
+  it("品の削除中にR2の削除が失敗した時、削除は成功と返し、次の定期実行で動画も静止画も消えること", async () => {
+    const { token } = await member();
+    const { id } = await publishWithStill(token);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const response = await app.request(
+      origin + "/api/remove_item",
+      {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({ itemId: id }),
+      },
+      { ...env(), PHOTOS: { delete: failingDelete } },
+    );
+    const left = await stored();
+    await runSchedule(env());
+
+    expect(await response.json()).toEqual({ id, removed: true });
+    expect(log).toHaveBeenCalledWith("Media removal failed", expect.any(Error));
+    expect(left).toEqual(expect.arrayContaining([id, "videos/" + id]));
     const after = await stored();
     expect(after).not.toContain(id);
     expect(after).not.toContain("videos/" + id);

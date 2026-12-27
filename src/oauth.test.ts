@@ -301,11 +301,11 @@ describe("接続の維持", () => {
   it("定期実行の時、期限が切れた接続の記録だけを消すこと", async () => {
     await ai.connect(await google.signIn(env()));
     const count = () => d1.db.prepare("SELECT count(*) n FROM oauth_records").first<number>("n");
-    await services(d1.db).oauthRecords.purge();
+    await services(d1.db, d1.photos).oauthRecords.purge();
     const live = await count();
     vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 200 * days });
 
-    await services(d1.db).oauthRecords.purge();
+    await services(d1.db, d1.photos).oauthRecords.purge();
 
     expect(live).toBeGreaterThan(0);
     expect(await count()).toBe(0);
