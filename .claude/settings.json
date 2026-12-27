@@ -7,7 +7,7 @@
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/scripts/prepare-shell.sh\"",
             "timeout": 120,
-            "statusMessage": "シェルとNode.jsを準備中"
+            "statusMessage": "シェル、gh、Node.jsを準備中"
           }
         ]
       }
