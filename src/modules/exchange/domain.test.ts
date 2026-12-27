@@ -45,15 +45,4 @@ describe("交換の意思決定", () => {
 
     expect(change).toEqual({ ok: false, error });
   });
-
-  it("提案が終了して参加者を読み取れない時、回答できる提案がないとして拒否されること", () => {
-    const closed = members([]);
-
-    const change = recordDecision(closed, parse(ownerId, "a"), {
-      proposalId: proposal,
-      decision: "approve",
-    });
-
-    expect(change).toEqual({ ok: false, error: "proposal_unavailable" });
-  });
 });

@@ -142,6 +142,7 @@ describe("動画の部分再生", () => {
     { range: "bytes=8-99", body: "89", contentRange: "bytes 8-9/10" },
     { range: "bytes=0-", body: "0123456789", contentRange: "bytes 0-9/10" },
     { range: "bytes=0-1", body: "01", contentRange: "bytes 0-1/10" },
+    { range: "bytes=4-7", body: "4567", contentRange: "bytes 4-7/10" },
     { range: "bytes=-99", body: "0123456789", contentRange: "bytes 0-9/10" },
     { range: "bytes=8-" + "9".repeat(30), body: "89", contentRange: "bytes 8-9/10" },
     { range: "bytes=-" + "9".repeat(30), body: "0123456789", contentRange: "bytes 0-9/10" },

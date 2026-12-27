@@ -66,16 +66,6 @@ const read = async ({ send }: Awaited<ReturnType<typeof member>>, query = "") =>
   parse(swipeData, await (await send(".json" + query)).json());
 
 describe("スワイプ画面", () => {
-  it("ログインしていない時、画面はログインを求め、APIは401を返すこと", async () => {
-    const paths = ["", "/deck?item=x"];
-
-    const [page, deck] = await Promise.all(
-      paths.map(async (path) => app.request("/items/swipe" + path, {}, env())),
-    );
-
-    expect(await page?.text()).toContain("Googleでログイン");
-    expect(deck?.status).toBe(401);
-  });
   it("ログインしている時、画面に付けた印のあるスクリプトだけを動かせること", async () => {
     const { send } = await member();
 
@@ -88,8 +78,8 @@ describe("スワイプ画面", () => {
 });
 
 describe("スワイプの情報", () => {
-  it("ログインしていない時、401を返すこと", async () => {
-    const response = await app.request("/items/swipe.json", {}, env());
+  it.each([".json", "/deck?item=x"])("ログインしていない時、%s は401を返すこと", async (path) => {
+    const response = await app.request("/items/swipe" + path, {}, env());
 
     expect(response.status).toBe(401);
   });

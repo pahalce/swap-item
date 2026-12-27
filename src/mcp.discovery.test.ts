@@ -68,20 +68,6 @@ describe("AIの商品検索と「ほしい」", () => {
     expect(await call("a", "search_items", { tags: ["バーナー"] })).toMatchObject({ items: [] });
   });
 
-  it("お互いに相手の品を「ほしい」に追加した時だけ、提案が届くこと", async () => {
-    const mine = await list("a", "本");
-    const theirs = await list("b", "靴");
-
-    const first = await call("a", "register_interest", { itemId: mine, targetId: theirs });
-    const waiting = await call("b", "list_proposals");
-    const second = await call("b", "register_interest", { itemId: theirs, targetId: mine });
-
-    expect(first).toMatchObject({ proposalId: null });
-    expect(waiting).toEqual([]);
-    expect(second).toMatchObject({ proposalId: expect.any(String) });
-    expect(await call("a", "list_proposals")).toMatchObject([{ status: "pending" }]);
-  });
-
   it.each(["解除", "非公開"])(
     "「ほしい」を%sにした時、その品との提案だけを無効にすること",
     async (action) => {

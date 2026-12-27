@@ -41,6 +41,7 @@ describe("定期実行", () => {
 
   it("AIとの接続が期限を過ぎた時、接続の記録を消すこと", async () => {
     await member();
+    await runSchedule(env());
     const before = await countConnections();
     vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 200 * days });
 
