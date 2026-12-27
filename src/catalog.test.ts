@@ -1,4 +1,12 @@
-import { finishVideo, api, postVideo, stillBytes, videoBytes } from "../tests/video.ts";
+import {
+  api,
+  finishVideo,
+  postVideo,
+  prepareItem,
+  stillBytes,
+  videoBytes,
+  videoUrlOf,
+} from "../tests/video.ts";
 import { parse, object, string } from "valibot";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
@@ -107,12 +115,6 @@ describe("商品の閲覧", () => {
   });
 });
 
-async function prepareVideo(token: string) {
-  return parse(
-    object({ captureId: string(), captureUrl: string() }),
-    await (await api(env(), token, "prepare_item", {})).json(),
-  );
-}
 function publish(token: string, terms: object = {}, still: Uint8Array | null = null) {
   const input = {
     videoAnalysis: { title: "文庫本", description: "表紙に傷", tags: ["本"] },
@@ -144,7 +146,7 @@ async function exchange(me: Member, partner: Member) {
 
 describe("撮影ページ", () => {
   it("撮影リンクを開いた時、そのページだけがカメラとマイクを使えること", async () => {
-    const { captureUrl } = await prepareVideo((await member()).token);
+    const { captureUrl } = await prepareItem(env(), (await member()).token);
 
     const response = await app.request(captureUrl, {}, env());
 
@@ -248,7 +250,7 @@ describe("動画の投稿と閲覧", () => {
   });
   it("写真や映像のないファイルを送った時、登録せずに同じリンクで再試行できること", async () => {
     const { token } = await member();
-    const { captureUrl: url } = await prepareVideo(token);
+    const { captureUrl: url } = await prepareItem(env(), token);
 
     const image = await upload(url, png, "image/png");
     const invalid = await upload(url, png);
@@ -260,7 +262,7 @@ describe("動画の投稿と閲覧", () => {
   });
   it("同じ動画投稿リンクに同時送信した時、1件だけ保存されること", async () => {
     const { token } = await member();
-    const { captureUrl: url } = await prepareVideo(token);
+    const { captureUrl: url } = await prepareItem(env(), token);
     const before = await d1.photos.list();
 
     const results = await Promise.all([upload(url), upload(url)]);
@@ -270,7 +272,7 @@ describe("動画の投稿と閲覧", () => {
     expect((await request(url)).status).toBe(410);
   });
   it("撮影リンクの到達確認をHEADで受けた時、リンクが使えることを返し撮影は続けられること", async () => {
-    const { captureUrl } = await prepareVideo((await member()).token);
+    const { captureUrl } = await prepareItem(env(), (await member()).token);
 
     const probe = await app.request(captureUrl, { method: "HEAD" }, env());
     const sent = await upload(captureUrl);
@@ -279,7 +281,7 @@ describe("動画の投稿と閲覧", () => {
     expect(sent.status).toBe(201);
   });
   it("動画を送った端末の接続が切れても、保存か後始末が終わるまで処理を続けること", async () => {
-    const { captureUrl } = await prepareVideo((await member()).token);
+    const { captureUrl } = await prepareItem(env(), (await member()).token);
     const waitUntil = vi.fn<(work: Promise<unknown>) => void>();
 
     await app.request(
@@ -458,7 +460,7 @@ describe("動画の静止画", () => {
     expect(after).not.toContain("videos/" + id);
   });
   it("登録しないまま期限が切れた時、動画も静止画も消えること", async () => {
-    const { captureUrl } = await prepareVideo((await member()).token);
+    const { captureUrl } = await prepareItem(env(), (await member()).token);
     const before = await stored();
     await upload(captureUrl, videoBytes, "video/mp4", stillBytes);
     const uploaded = await stored();
@@ -482,7 +484,7 @@ describe("動画の静止画", () => {
       video: new Uint8Array(64),
     },
   ])("$name、何も保存せず、同じリンクで送り直せること", async ({ still, video = videoBytes }) => {
-    const { captureUrl } = await prepareVideo((await member()).token);
+    const { captureUrl } = await prepareItem(env(), (await member()).token);
     const before = await stored();
 
     const rejected = await upload(captureUrl, video, "video/mp4", still);
@@ -506,15 +508,9 @@ describe("動画の静止画", () => {
 });
 
 async function start(token: string) {
-  const { captureId, captureUrl } = await prepareVideo(token);
+  const { captureId, captureUrl } = await prepareItem(env(), token);
   await upload(captureUrl);
   return { captureId };
-}
-async function issue(token: string, input: { captureId: string }) {
-  return parse(
-    object({ videoUrl: string() }),
-    await (await api(env(), token, "get_capture_video", input)).json(),
-  ).videoUrl;
 }
 describe("動画を確認してから会話で登録", () => {
   const draft = { videoAnalysis: { title: "カメラ", description: "角に傷", tags: ["カメラ"] } };
@@ -522,8 +518,8 @@ describe("動画を確認してから会話で登録", () => {
     const { token } = await member();
     const input = await start(token);
 
-    const old = await issue(token, input);
-    const url = await issue(token, input);
+    const old = await videoUrlOf(env(), token, input.captureId);
+    const url = await videoUrlOf(env(), token, input.captureId);
     const early = await api(env(), token, "review_item", { ...input, ...draft });
     const video = await request(url);
 
@@ -534,7 +530,7 @@ describe("動画を確認してから会話で登録", () => {
   it("確認案を修正した時、同意した最新版だけを一度登録でき、解析URLが失効すること", async () => {
     const { token } = await member();
     const input = await start(token);
-    const url = await issue(token, input);
+    const url = await videoUrlOf(env(), token, input.captureId);
     await (await request(url)).arrayBuffer();
     const review = async (title: string) =>
       parse(

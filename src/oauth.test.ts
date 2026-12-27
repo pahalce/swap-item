@@ -14,16 +14,14 @@ const days = 24 * 60 * 60 * 1000;
 const open = async (path: string, session: string) =>
   (await ai.request(path, { headers: { Cookie: session } })).text();
 const works = async (token: string) => (await ai.mcp(token, "list_items")).status;
-async function disconnect(session: string, from = origin) {
-  const connection = /name="connection" value="([^"]+)"/u.exec(
-    await open("/account", session),
-  )?.[1];
-  return ai.request("/account/disconnect", {
+const connectionOf = async (session: string) =>
+  /name="connection" value="([^"]+)"/u.exec(await open("/account", session))?.[1] ?? "";
+const disconnect = (session: string, connection: string, from = origin) =>
+  ai.request("/account/disconnect", {
     method: "POST",
     headers: { Cookie: session, Origin: from },
-    body: new URLSearchParams({ connection: connection ?? "" }),
+    body: new URLSearchParams({ connection }),
   });
-}
 
 afterEach(() => {
   vi.useRealTimers();
@@ -262,7 +260,7 @@ describe("接続の解除", () => {
     const latest = await ai.connect(session, chatgpt);
     const page = await open("/account", session);
 
-    await disconnect(session);
+    await disconnect(session, await connectionOf(session));
 
     expect(page).toContain("Muse");
     expect(await works(latest.access_token)).toBe(401);
@@ -274,16 +272,11 @@ describe("接続の解除", () => {
   it("他人の接続のIDや外部サイトから解除を求められた時、接続が続くこと", async () => {
     const session = await google.signIn(env(), "taro");
     const { access_token } = await ai.connect(session);
-    const id =
-      /name="connection" value="([^"]+)"/u.exec(await open("/account", session))?.[1] ?? "";
+    const connection = await connectionOf(session);
     const stranger = await google.signIn(env(), "stranger");
 
-    await ai.request("/account/disconnect", {
-      method: "POST",
-      headers: { Cookie: stranger, Origin: origin },
-      body: new URLSearchParams({ connection: id }),
-    });
-    const crossSite = await disconnect(session, "https://evil.example");
+    await disconnect(stranger, connection);
+    const crossSite = await disconnect(session, connection, "https://evil.example");
 
     expect(crossSite.status).toBe(403);
     expect(await works(access_token)).toBe(200);

@@ -61,21 +61,23 @@ export function api(env: TestEnv, token: string, method: string, input: object) 
     env,
   );
 }
+export async function prepareItem(env: TestEnv, token: string) {
+  const answer = await api(env, token, "prepare_item", {});
+  return parse(object({ captureId: string(), captureUrl: string() }), await answer.json());
+}
+export async function videoUrlOf(env: TestEnv, token: string, captureId: string) {
+  const answer = await api(env, token, "get_capture_video", { captureId });
+  return parse(object({ videoUrl: string() }), await answer.json()).videoUrl;
+}
 export async function finishVideo(
   env: TestEnv,
   token: string,
   input: object,
   still: Uint8Array | null = null,
 ) {
-  const { captureId, captureUrl } = parse(
-    object({ captureId: string(), captureUrl: string() }),
-    await (await api(env, token, "prepare_item", {})).json(),
-  );
+  const { captureId, captureUrl } = await prepareItem(env, token);
   await postVideo(env, captureUrl, videoBytes, "video/mp4", undefined, still);
-  const { videoUrl } = parse(
-    object({ videoUrl: string() }),
-    await (await api(env, token, "get_capture_video", { captureId })).json(),
-  );
+  const videoUrl = await videoUrlOf(env, token, captureId);
   await (await app.request(videoUrl, {}, env)).arrayBuffer();
   const { confirmationId } = parse(
     object({ confirmationId: string() }),

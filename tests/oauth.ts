@@ -6,6 +6,22 @@ export const chatgpt = "https://chatgpt.com/connector_platform_oauth_redirect";
 export const muse = "https://agent.meta.ai/api/hatch/oauth/callback";
 const tokens = object({ access_token: string(), refresh_token: string() });
 
+export function mcpRequest(env: object, token: string, method: string, params: unknown) {
+  return app.request(
+    origin + "/mcp",
+    {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    },
+    env,
+  );
+}
+
 export function oauthClient(env: () => object) {
   const context = { waitUntil: () => {}, passThroughOnException: () => {}, props: {} };
   const request = (path: string, init: RequestInit = {}) =>
@@ -73,20 +89,7 @@ export function oauthClient(env: () => object) {
     });
   }
   function mcp(accessToken: string, name: string, args: object = {}) {
-    return request("/mcp", {
-      method: "POST",
-      headers: {
-        Authorization: "Bearer " + accessToken,
-        "Content-Type": "application/json",
-        Accept: "application/json, text/event-stream",
-      },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "tools/call",
-        params: { name, arguments: args },
-      }),
-    });
+    return mcpRequest(env(), accessToken, "tools/call", { name, arguments: args });
   }
   return { request, register, authorizePath, answer, token, connect, refresh, mcp, tokens };
 }

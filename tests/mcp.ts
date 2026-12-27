@@ -3,8 +3,8 @@ import { beforeEach, expect } from "vite-plus/test";
 
 import app from "./app.ts";
 import { setupTestD1 } from "./d1.ts";
-import { origin } from "./google.ts";
 import { setupMembers } from "./members.ts";
+import { mcpRequest } from "./oauth.ts";
 import { api, postVideo } from "./video.ts";
 
 export function setupMcp() {
@@ -21,19 +21,7 @@ export function setupMcp() {
   }
 
   async function rpc(user: string, method: string, params: unknown) {
-    return app.request(
-      origin + "/mcp",
-      {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer " + (await tokenOf(user)),
-          "Content-Type": "application/json",
-          Accept: "application/json, text/event-stream",
-        },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-      },
-      { DB: d1.db },
-    );
+    return mcpRequest({ DB: d1.db }, await tokenOf(user), method, params);
   }
   async function call(user: string, name: string, args: unknown = {}) {
     const res = await rpc(user, "tools/call", { name, arguments: args });
