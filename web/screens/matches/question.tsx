@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { MatchesData, Offer } from "../../contract.ts";
 import { doubleTapMs } from "../../ui/double-tap.ts";
@@ -72,28 +72,25 @@ export function Question({
     }
   }, [fresh]);
 
-  const send = useCallback(
-    async (decision: Decision, from: "slide" | "dialog") => {
-      if (inFlight.current) {
-        return;
-      }
-      inFlight.current = true;
-      flushSync(() => {
-        setSending(from);
-        setProblem(null);
-      });
-      const reply = await onAnswer(decision);
-      if (reply === "arrived" || reply === "leaving") {
-        return;
-      }
-      inFlight.current = false;
-      const confirming = document.getElementById(decision)?.matches(":popover-open");
-      setSending(null);
-      setProblem({ text: problems[reply], at: confirming ? decision : "page" });
-      slide.current?.reset();
-    },
-    [onAnswer],
-  );
+  const send = async (decision: Decision, from: "slide" | "dialog") => {
+    if (inFlight.current) {
+      return;
+    }
+    inFlight.current = true;
+    flushSync(() => {
+      setSending(from);
+      setProblem(null);
+    });
+    const reply = await onAnswer(decision);
+    if (reply === "arrived" || reply === "leaving") {
+      return;
+    }
+    inFlight.current = false;
+    const confirming = document.getElementById(decision)?.matches(":popover-open");
+    setSending(null);
+    setProblem({ text: problems[reply], at: confirming ? decision : "page" });
+    slide.current?.reset();
+  };
   const onLookingChange = (open: boolean) => {
     looking.current = open;
   };
