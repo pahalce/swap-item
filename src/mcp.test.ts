@@ -269,16 +269,32 @@ describe("自由探索と、自分の品をほしい人", () => {
     expect(result).toEqual(rejected("見つかりません"));
   });
 
-  it("自分の品をほしい人がまだいない時、ほしい品を探して「ほしい」に入れるよう案内すること", async () => {
+  it.each([
+    { condition: "除外する品を指定せずに", input: {} },
+    { condition: "除外する品を空にして", input: { excludeItemIds: [] } },
+  ])(
+    "自分の品をほしい人がまだいない時に$condition探すと、ほしい品を探して「ほしい」に入れるよう案内すること",
+    async ({ input }) => {
+      const itemId = await list("a", "文庫本");
+      await list("b", "時計");
+
+      const result = await call("a", "find_exchange_candidates", { itemId, ...input });
+
+      expect(result).toMatchObject({
+        candidates: [],
+        hint: expect.stringContaining("register_interest"),
+      });
+    },
+  );
+
+  it("自分の品をほしい人の品をすべて除外した時、ほしい人がいないという案内を返さないこと", async () => {
     const itemId = await list("a", "文庫本");
-    await list("b", "時計");
+    const watch = await list("b", "時計");
+    await like("b", watch, itemId);
 
-    const result = await call("a", "find_exchange_candidates", { itemId });
+    const result = await call("a", "find_exchange_candidates", { itemId, excludeItemIds: [watch] });
 
-    expect(result).toMatchObject({
-      candidates: [],
-      hint: expect.stringContaining("register_interest"),
-    });
+    expect(result).toEqual({ candidates: [], hasMore: false });
   });
 
   it("非公開の品をほしい人を探した時、先に公開するよう案内すること", async () => {
