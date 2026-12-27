@@ -368,7 +368,7 @@ async function shownStill(terms: object = {}) {
 }
 
 describe("動画の静止画", () => {
-  it("静止画を添えて撮影した時、動画と静止画が別々に保存され、動画の前に静止画が出ること", async () => {
+  it("静止画を添えて撮影した時、動画と静止画が別々に保存され、自分の品では再生まで動画を読み込まないこと", async () => {
     const { token, cookie } = await member();
 
     const item = await publishWithStill(token);
@@ -382,8 +382,11 @@ describe("動画の静止画", () => {
     expect(new Uint8Array(await video.arrayBuffer())).toEqual(videoBytes);
     expect(new Uint8Array(await photo.arrayBuffer())).toEqual(stillBytes);
     expect(photo.headers.get("Content-Type")).toBe("image/jpeg");
-    expect(await mine.text()).toContain(`poster="${item.photo}"`);
-    expect(await watch.text()).toContain(`poster="${item.photo}"`);
+    const [list, player] = [await mine.text(), await watch.text()];
+    expect(list).toContain(`poster="${item.photo}"`);
+    expect(list).toContain('preload="none"');
+    expect(player).toContain(`poster="${item.photo}"`);
+    expect(player).toContain('preload="metadata"');
   });
   it("静止画なしで撮影した時、今までどおり動画だけの品として登録されること", async () => {
     const { token, cookie } = await member();
@@ -393,6 +396,7 @@ describe("動画の静止画", () => {
     expect(await response.json()).toMatchObject({ photo: null, video: expect.any(String) });
     const page = await (await request("/items/mine", cookie)).text();
     expect(page).toContain("<video");
+    expect(page).toContain('preload="metadata"');
     expect(page).not.toContain("poster=");
   });
   it("交換が成立した時、動画と静止画を受け取る人だけが見られ、無関係の人は見られないこと", async () => {
