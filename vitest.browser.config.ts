@@ -18,7 +18,9 @@ const target = (
   return {
     name,
     browser,
-    ...(viewport && { viewport }),
+    ...(viewport && {
+      env: { STORY_WIDTH: `${viewport.width}px`, STORY_HEIGHT: `${viewport.height}px` },
+    }),
     provider: playwright({ contextOptions }),
   };
 };

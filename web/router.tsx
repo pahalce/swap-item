@@ -56,7 +56,6 @@ export function getRouter() {
     routeTree,
     context: { screens: screenData(request.source) },
     ssr: { nonce: request.nonce },
-    defaultPreload: "intent",
     defaultPreloadDelay: 0,
     defaultPendingMs: feelsInstantMs,
     defaultPendingMinMs: longEnoughToReadMs,

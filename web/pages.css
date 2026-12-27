@@ -36,7 +36,6 @@
     font-weight: 700;
   }
   summary {
-    display: list-item;
     min-height: 44px;
     padding-block: 10px;
   }
@@ -342,7 +341,6 @@
     align-items: center;
     gap: 12px;
     margin-bottom: 12px;
-    white-space: normal;
   }
   .number {
     display: grid;

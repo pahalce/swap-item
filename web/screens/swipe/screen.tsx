@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import type { DealtCard, Item, SwipeData } from "../../contract.ts";
 import { buttonStyle } from "../../ui/button.ts";
+import { firstTime } from "../../ui/first-time.ts";
 import { safeArea } from "../../ui/frame-style.ts";
 import { Header, Shortcuts } from "../../ui/header.tsx";
 import { Clauses } from "../../ui/clauses.tsx";
@@ -21,16 +22,7 @@ import { MatchDialog } from "./match-dialog.tsx";
 import { useSwipeSession } from "./session.ts";
 import { outlookOf } from "./words.ts";
 
-const hintKey = "swipe-hint";
-function firstVisit() {
-  try {
-    const first = localStorage.getItem(hintKey) === null;
-    localStorage.setItem(hintKey, "shown");
-    return first;
-  } catch {
-    return false;
-  }
-}
+const firstVisit = () => firstTime("swipe-hint", "shown");
 
 const seat =
   "relative col-start-1 row-start-1 grid w-72 justify-items-center gap-5 self-end justify-self-center font-display text-[min(0.6875rem,6vw)] leading-[1rem] font-bold whitespace-nowrap";
@@ -274,7 +266,6 @@ export function SwipeScreen({
               empty={empty}
             />
             <div inert={!hydrated} className="contents inert:*:opacity-60">
-              {" "}
               <OfferPicker
                 offers={data.offers}
                 offer={offer}

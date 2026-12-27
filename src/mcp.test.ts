@@ -261,6 +261,11 @@ it("定期報告を準備した時、指定時刻と読み取り専用の依頼�
 
   expect(result).toMatchObject({
     scheduled: false,
-    task: { schedule, prompt: expect.stringContaining("matching_report") },
+    task: {
+      schedule,
+      prompt: expect.stringMatching(
+        /matching_report.*登録・変更、「ほしい」への追加、マッチへの返事はしない/su,
+      ),
+    },
   });
 });

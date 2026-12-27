@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef } from "react";
+import { useEffect, useEffectEvent, useImperativeHandle, useRef } from "react";
 import type { Ref } from "react";
 import type { Offer } from "../../contract.ts";
 import { Thumbnail } from "../../ui/picture.tsx";
@@ -28,16 +28,13 @@ export function Slide({
 }) {
   const button = useRef<HTMLButtonElement>(null);
   const engine = useRef<ReturnType<typeof createSlide>>(null);
-  const arrive = useRef(onArrive);
-  useEffect(() => {
-    arrive.current = onArrive;
-  }, [onArrive]);
+  const arrive = useEffectEvent(onArrive);
   useEffect(() => {
     const parts = button.current && partsOf(button.current);
     if (!parts) {
       return;
     }
-    const slide = createSlide(parts, () => arrive.current());
+    const slide = createSlide(parts, () => arrive());
     engine.current = slide;
     return () => {
       engine.current = null;

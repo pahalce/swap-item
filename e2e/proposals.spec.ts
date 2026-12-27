@@ -25,13 +25,7 @@ test("マッチに気づき、品をスライドして渡すと、交換が成�
   await world.login();
   const book = await world.item({ title: "文庫本" });
   const kettle = await world.item({ title: "ケトル", owner: "b" });
-  await world.proposal(
-    [
-      { owner: me, give: book, receive: kettle },
-      { owner: "b", give: kettle, receive: book },
-    ],
-    ["b"],
-  );
+  await world.match(book, kettle, ["b"]);
 
   await test.step("メニューの件数から、相手が先に決めたマッチを開く", async () => {
     await page.goto(world.origin + "/items");
@@ -56,14 +50,7 @@ test("マッチに気づき、品をスライドして渡すと、交換が成�
 });
 
 test("押して決める時、確認を読む前の続けた押下では決まらないこと", async ({ page, world }) => {
-  await world.login();
-  const book = await world.item({ title: "文庫本" });
-  const kettle = await world.item({ title: "ケトル", owner: "b" });
-  const id = await world.proposal([
-    { owner: me, give: book, receive: kettle },
-    { owner: "b", give: kettle, receive: book },
-  ]);
-  await page.goto(`${world.origin}/items/proposals/${id}`);
+  await openMatch(page, world);
   const dialog = page.getByRole("dialog", { name: "この交換に決めますか？" });
 
   await test.step("開いた直後の押下は、確認を閉じず何も送らない", async () => {
@@ -88,15 +75,7 @@ test("返事を送れなかった時、品が手元に戻り、理由が分か�
   page,
   world,
 }) => {
-  await world.login();
-  const book = await world.item({ title: "文庫本" });
-  const kettle = await world.item({ title: "ケトル", owner: "b" });
-  const id = await world.proposal([
-    { owner: me, give: book, receive: kettle },
-    { owner: "b", give: kettle, receive: book },
-  ]);
-  await page.goto(`${world.origin}/items/proposals/${id}`);
-  await page.waitForLoadState("networkidle");
+  await openMatch(page, world);
   await page.route("**/answer", (route) => route.abort(), { times: 1 });
 
   await carry(page, 1);
@@ -124,13 +103,7 @@ test("相手が先に決めていて、名前と説明が長い時、動かさ�
     title: "とても長い名前のステンレスのケトル".repeat(3),
     owner: "b",
   });
-  const id = await world.proposal(
-    [
-      { owner: me, give: book, receive: kettle },
-      { owner: "b", give: kettle, receive: book },
-    ],
-    ["b"],
-  );
+  const id = await world.match(book, kettle, ["b"]);
   await page.goto(`${world.origin}/items/proposals/${id}`);
   await page.waitForLoadState("networkidle");
   const given = page.getByRole("heading", { name: /文庫本/u });
@@ -151,13 +124,7 @@ test("低い画面で、相手が先に決めている時も、動かさずに�
   await world.login();
   const book = await world.item({ title: "文庫本" });
   const kettle = await world.item({ title: "ステンレスのケトル", owner: "b" });
-  const id = await world.proposal(
-    [
-      { owner: me, give: book, receive: kettle },
-      { owner: "b", give: kettle, receive: book },
-    ],
-    ["b"],
-  );
+  const id = await world.match(book, kettle, ["b"]);
 
   await page.goto(`${world.origin}/items/proposals/${id}`);
   await page.waitForLoadState("networkidle");
@@ -166,15 +133,8 @@ test("低い画面で、相手が先に決めている時も、動かさずに�
 });
 
 test("交換をやめた時、終了したマッチとして後からも見られること", async ({ page, world }) => {
-  await world.login();
-  const book = await world.item({ title: "文庫本" });
-  const kettle = await world.item({ title: "ケトル", owner: "b" });
-  const id = await world.proposal([
-    { owner: me, give: book, receive: kettle },
-    { owner: "b", give: kettle, receive: book },
-  ]);
+  await openMatch(page, world);
 
-  await page.goto(`${world.origin}/items/proposals/${id}`);
   await page.getByRole("button", { name: "交換しない" }).click();
   const dialog = page.getByRole("dialog", { name: "交換しないと決めますか？" });
   await expect(dialog).toContainText("取り消せません");
@@ -195,13 +155,7 @@ async function openMatch(
   await world.login();
   const book = await world.item({ title: "文庫本" });
   const kettle = await world.item({ title: "ケトル", owner: "b", photo });
-  const id = await world.proposal(
-    [
-      { owner: me, give: book, receive: kettle },
-      { owner: "b", give: kettle, receive: book },
-    ],
-    approved,
-  );
+  const id = await world.match(book, kettle, approved);
   await page.goto(`${world.origin}/items/proposals/${id}`);
   await page.waitForLoadState("networkidle");
   return id;
@@ -241,12 +195,11 @@ test("返事が届かない間に相手が先に決めた時、返事がまだ�
 test("返事を待つ画面に戻ってきた時、終わったマッチの結果に変わること", async ({ page, world }) => {
   const id = await openMatch(page, world, { approved: [me] });
   await expect(page.getByRole("heading", { name: "相手の返事待ちです" })).toBeVisible();
-  await page.waitForLoadState("networkidle");
   await world.cancel(id);
 
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
 
-  await expect(page.getByRole("heading", { name: "相手の返事待ちです" })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "このマッチは終わりました" })).toBeVisible();
 });
 
 test("品の写真が読めない時、壊れた画像の代わりに頭文字が出ること", async ({ page, world }) => {

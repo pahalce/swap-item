@@ -1,4 +1,4 @@
-export const clausesOf = (text: string) => text.split(/(?<=[。、])/u);
+const clausesOf = (text: string) => text.split(/(?<=[。、])/u);
 
 export function Clauses({ of }: { of: string | ReadonlyArray<string> }) {
   const clauses = typeof of === "string" ? clausesOf(of) : of;

@@ -56,7 +56,7 @@ describe("飛んでいく先", () => {
     const exit = exitFor("like", size, { y: 10, vx: 1, vy: -0.4 });
 
     expect(exit.x).toBeGreaterThan(size.viewport / 2 + width / 2);
-    expect(exit.y).toBeLessThan(10);
+    expect((exit.y - 10) / exit.x).toBeCloseTo(-0.4);
   });
 });
 
@@ -64,17 +64,16 @@ describe("ばね", () => {
   it("動いている途中で行き先を変えた時、位置が飛ばず速さを保ったまま向かい、着いたら止まること", () => {
     const value = createValue(0, 0.3);
     value.to(100, springs.stack, 0);
-    value.tick(84);
-    const before = value.get();
     value.tick(100);
     const at = value.get();
+    const speed = value.speed();
 
     value.to(-50, springs.stack, 100);
     value.tick(101);
     const after = value.get();
     const moving = value.tick(5000);
 
-    expect(after - at).toBeCloseTo((at - before) / 16, 0);
+    expect(after - at).toBeCloseTo(speed, 1);
     expect(after).toBeGreaterThan(at);
     expect(moving).toBe(false);
     expect(value.get()).toBe(-50);

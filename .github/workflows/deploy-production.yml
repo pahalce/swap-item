@@ -37,7 +37,6 @@ jobs:
     uses: ./.github/workflows/deploy.yml
     with:
       environment: production
-      mode: production
       database-id: 79f97450-7cea-4b31-9721-43ca7fb31830
       url: https://swap-item.peaceee-programming.workers.dev
       version-tag: ${{ github.ref_name }}

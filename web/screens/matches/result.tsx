@@ -62,9 +62,7 @@ export function Result({
         className={`${sealPlaces.receive} ${sealMotion("receive", accepted, scene)}`}
       />
     ) : state === "waiting" ? (
-      <EmptySeal
-        className={`${sealPlaces.receive} ${scene === "answered" ? `animate-appear-late ${calm}` : ""}`}
-      />
+      <EmptySeal className={`${sealPlaces.receive} ${sealMotion("receive", accepted, scene)}`} />
     ) : null,
     give:
       state === "closed" ? null : (

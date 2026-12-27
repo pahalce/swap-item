@@ -7,10 +7,6 @@ on:
         description: GitHub Environment 名（staging / production）
         required: true
         type: string
-      mode:
-        description: cloudflare.config.ts を評価する mode
-        required: true
-        type: string
       database-id:
         description: マイグレーションを適用する D1 の ID
         required: true
@@ -58,7 +54,7 @@ jobs:
       - name: Build
         run: vp build --mode "$MODE"
         env:
-          MODE: ${{ inputs.mode }}
+          MODE: ${{ inputs.environment }}
 
       - name: Check the build
         run: vp exec cf deploy --prebuilt --dry-run

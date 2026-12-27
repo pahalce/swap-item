@@ -22,8 +22,9 @@ async function member(name: string) {
   return {
     add(title: string, state: StoredState = "listed") {
       const id = crypto.randomUUID();
+      const photo = "/items/photos/" + id;
       const video = "/items/videos/" + id;
-      return storeItem(d1.db, { id, owner, title, video, tags: [title], state });
+      return storeItem(d1.db, { id, owner, title, photo, video, tags: [title], state });
     },
     async like(give: string, target: string) {
       const pair = { itemId: parse(itemIdInput, give), targetId: parse(itemIdInput, target) };

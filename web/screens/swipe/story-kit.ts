@@ -1,14 +1,13 @@
 import { expect, fn, waitFor, within } from "storybook/test";
 import type { SwipeClient } from "./client.ts";
 import type { DealtCard } from "../../contract.ts";
+import { RequestError } from "../../request-error.ts";
+import type { Failure } from "../../request-error.ts";
+import { toaster } from "../../ui/toast.tsx";
+import { item } from "../matches/fixture.ts";
 
-export const card = (id: string, title: string, photo: string | null = null): DealtCard => ({
-  id,
-  title,
-  description: `${title}です。動作を確認しました。`,
-  tags: ["雑貨", "美品"],
-  photo,
-  video: null,
+export const card = (...of: Parameters<typeof item>): DealtCard => ({
+  ...item(...of),
   wantsYours: false,
 });
 export const book = card("book", "小説の文庫本セット");
@@ -30,6 +29,19 @@ export function fakeClient(changes: Partial<SwipeClient> = {}) {
     ...changes,
   };
 }
+export const refuse = (failure: Failure) =>
+  fn(async () => {
+    throw new RequestError(failure);
+  });
+
+export const swipeStory = {
+  beforeEach: () => () => toaster.dismiss(),
+  args: {
+    data: { offers: [book, game], unpublished: 0, unanswered: 0, offerId: book.id, deck },
+    client: fakeClient(),
+    hint: (): boolean => false,
+  },
+};
 
 export const topCard = () => {
   const el = document.querySelector<HTMLElement>("[data-place=top]");
