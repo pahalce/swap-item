@@ -466,6 +466,7 @@ export const 前の渡す品から外した返事: Story = {
     await userEvent.click(await screen.findByRole("option", { name: "ボードゲーム" }));
     await waitFor(() => expect(args.client.deck).toHaveBeenCalledOnce());
     await userEvent.click(await canvas.findByRole("button", { name: "ほしい 1件" }));
+    await waitOutDoubleTap();
     await removeCamera();
     await waitFor(() => expect(removals.answers).toHaveLength(1));
     deckOfGame.resolve({ ...deck, cards: deck.cards.slice(2), likes: cameraLiked });
