@@ -29,6 +29,8 @@ export const errorMessages = {
   proposal_unavailable: "返事のできるマッチがありません。",
   already_answered: "このマッチには返事済みです。返事は変更できません。",
 } as const;
+export const unexpectedFailure = "処理できませんでした。少し待ってからもう一度お試しください。";
+
 export type ErrorCode = keyof typeof errorMessages;
 
 export function describeItem(item: Item) {
