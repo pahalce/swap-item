@@ -33,6 +33,7 @@ const config = {
     ".storybook/*.ts",
   ],
   include: [...defaultIssueTypes, "cycles"],
+  rules: { cycles: "error" },
   ignoreDependencies: importedOnlyByCss,
   ignoreIssues: { "web/routeTree.gen.ts": ["types"] },
   project: [
