@@ -154,7 +154,7 @@ export function d1Discovery(db: Database): DiscoveryRepository {
       const { results } = await client
         .prepare(`SELECT g.id itemId,t.id targetId,t.title,t.description,t.tags
        FROM interests f JOIN items g ON g.id=f.give JOIN items t ON t.id=f.target
-       WHERE g.owner=? AND g.exchanged=0 AND t.exchanged=0 AND t.search_text IS NOT NULL ORDER BY g.id,t.id`)
+       WHERE g.owner=? AND g.exchanged=0 AND ${published("t")} ORDER BY g.id,t.id`)
         .bind(owner)
         .all<{ tags: string }>();
       return parse(array(interest), results.map(withTags));

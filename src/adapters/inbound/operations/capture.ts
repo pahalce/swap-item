@@ -1,4 +1,5 @@
 import { brand, literal, pipe, regex, strictObject, string } from "valibot";
+import { captureLifetimeMs, videoAccessLifetimeMs } from "../../../modules/capture/domain.ts";
 import { registerItem } from "../../../modules/item/domain.ts";
 import { ok } from "../../../modules/shared/domain.ts";
 import { describeItem, draftVisibility } from "../messages.ts";
@@ -27,8 +28,7 @@ export const captureOperations = [
         captureId,
         expiresAt,
         captureUrl: new URL("/capture/" + token, actions.origin).href,
-        instructions:
-          "リンクは30分間有効で、撮影から内容の確認・登録までをこの時間内に終える必要があります。専用リンクで全体、型番、傷、動く様子を10〜20秒ほど撮影してください。映像と音声は仮保存され、AIが確認します。撮影を確定したらこの会話で「撮影したよ」と伝えてください。登録は内容に同意した後です。期限を過ぎると動画は破棄され、撮り直しになります。",
+        instructions: `リンクは${captureLifetimeMs / 60_000}分間有効で、撮影から内容の確認・登録までをこの時間内に終える必要があります。専用リンクで全体、型番、傷、動く様子を10〜20秒ほど撮影してください。映像と音声は仮保存され、AIが確認します。撮影を確定したらこの会話で「撮影したよ」と伝えてください。登録は内容に同意した後です。期限を過ぎると動画は破棄され、撮り直しになります。`,
         next: videoInstructions,
       });
     },
@@ -36,9 +36,7 @@ export const captureOperations = [
   operation(
     "get_capture_video",
     {
-      description:
-        "撮影確定後にcaptureIdで元動画の一時URLを発行。再発行すると旧URLは失効する。" +
-        videoInstructions,
+      description: "撮影確定後にcaptureIdで元動画の一時URLを発行。再発行すると旧URLは失効する。",
       inputSchema: strictObject({ captureId }),
       annotations: writeHint,
     },
@@ -50,7 +48,7 @@ export const captureOperations = [
       return ok({
         videoUrl: new URL("/analysis-video/" + token.value, actions.origin).href,
         next:
-          "URLは本人のAI専用で最長10分間有効。共有・転載せず動画全体を読み込む。品名・読めるメーカーと型番をtitle、外観・付属品・傷・観察した動きをdescription、特徴を日本語のtagsに整理。" +
+          `URLは本人のAI専用で最長${videoAccessLifetimeMs / 60_000}分間有効。共有・転載せず動画全体を読み込む。品名・読めるメーカーと型番をtitle、外観・付属品・傷・観察した動きをdescription、特徴を日本語のtagsに整理。` +
           videoInstructions,
       });
     },
