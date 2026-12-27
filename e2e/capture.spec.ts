@@ -104,7 +104,10 @@ test("「送る」を押している間に動画の大きさが分かった時�
   expect(await world.uploadedVideos()).toBe(1);
 });
 
-test("空の動画を選んだ時、記録できなかったことが示され、送れないこと", async ({ page, world }) => {
+test("空の動画を選んだ時、記録できなかったことが読み上げでも分かり、送れないこと", async ({
+  page,
+  world,
+}) => {
   await page.goto(await world.captureLink());
   await expect(page.getByRole("button", { name: "端末のカメラで撮る" })).toBeVisible();
 
@@ -113,17 +116,22 @@ test("空の動画を選んだ時、記録できなかったことが示され�
     .setInputFiles({ ...headerOnlyVideo, buffer: Buffer.alloc(0) });
 
   await expect(page.getByRole("status")).toContainText("動画を記録できませんでした");
+  await expect(page.locator(":focus")).toHaveAccessibleDescription(/動画を記録できませんでした/);
   await expect(page.getByRole("button", { name: "撮り直す" })).toBeVisible();
   await expect(page.getByRole("button", { name: "送る" })).toBeHidden();
 });
 
-test("80 MBを超える動画を選んだ時、長すぎることが示され、送れないこと", async ({ page, world }) => {
+test("80 MBを超える動画を選んだ時、長すぎることが読み上げでも分かり、送れないこと", async ({
+  page,
+  world,
+}) => {
   await page.goto(await world.captureLink());
   await expect(page.getByRole("button", { name: "端末のカメラで撮る" })).toBeVisible();
 
   await chooseVideoOfSize(page, 80_000_001);
 
   await expect(page.getByRole("status")).toContainText("動画が長すぎます");
+  await expect(page.locator(":focus")).toHaveAccessibleDescription(/動画が長すぎます/);
   await expect(page.getByRole("button", { name: "撮り直す" })).toBeVisible();
   await expect(page.getByRole("button", { name: "送る" })).toBeHidden();
 });

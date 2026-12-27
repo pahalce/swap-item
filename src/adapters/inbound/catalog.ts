@@ -98,7 +98,7 @@ export function capturePage(nonce: string) {
     "品の撮影",
     html`<section class="panel media ${panelStyle}">
         <div id="camera">
-          <h1 id="heading" tabindex="-1">品を撮影</h1>
+          <h1 id="heading" tabindex="-1" aria-describedby="message">品を撮影</h1>
           <p id="hint">全体・型番・傷・動く様子をゆっくり映してください。</p>
           <video playsinline muted autoplay hidden></video>
           <p id="message" role="status">カメラを許可してください。</p>
