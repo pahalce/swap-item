@@ -64,3 +64,19 @@ test("録画が止まりきる前に「停止」をもう一度押した時、�
 
   await expect(page.getByText("/ 30 秒")).toBeHidden();
 });
+
+test("30秒撮り続けた時、自動で止まり、確認の画面になること", async ({ page, world }) => {
+  await page.clock.install({ time: 0 });
+  await page.goto(await world.captureLink());
+  await expect(page.getByRole("button", { name: "撮影を開始" })).toBeVisible();
+  await page.clock.pauseAt(60_000);
+  await page.getByRole("button", { name: "撮影を開始" }).click();
+
+  await page.clock.runFor(29_000);
+  await expect(page.getByRole("status")).toContainText("29 / 30 秒");
+  await expect(page.getByRole("button", { name: "停止" })).toBeEnabled();
+  await page.clock.runFor(1000);
+
+  await expect(page.getByRole("heading", { name: "この動画で送りますか？" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "停止" })).toBeHidden();
+});
