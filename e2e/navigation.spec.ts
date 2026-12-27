@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, me, test } from "./world.ts";
+import { expect, test } from "./world.ts";
 import type { World } from "./world.ts";
 
 const question = (page: Page) => page.getByRole("heading", { name: "この交換でどうですか？" });
@@ -11,10 +11,7 @@ async function twoItemsMatched(world: World) {
   const book = await world.item({ title: "文庫本", photo: "/seed/binoculars.jpg" });
   const kettle = await world.item({ title: "ケトル", owner: "b", photo: "/seed/kettle.jpg" });
   await world.item({ title: "ギター", owner: "c", photo: "/seed/guitar.jpg" });
-  return world.proposal([
-    { owner: me, give: book, receive: kettle },
-    { owner: "b", give: kettle, receive: book },
-  ]);
+  return world.match(book, kettle);
 }
 
 async function openList(page: Page, world: World) {
