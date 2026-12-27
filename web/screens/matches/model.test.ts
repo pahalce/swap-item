@@ -18,7 +18,7 @@ describe("遅れて届いた情報", () => {
     { name: "相手が決める前の状態が後から届いた", known: invited, late: undecided },
     { name: "成立する前の状態が後から届いた", known: accepted, late: approved },
     { name: "終わる前の状態が後から届いた", known: cancelled, late: invited },
-  ])("$name時、進んだ状態を保つこと", ({ known, late }) => {
+  ])("$name 時、進んだ状態を保つこと", ({ known, late }) => {
     const shown = withoutGoingBack(data(known), data(late));
 
     expect(shown.offers).toEqual([known]);

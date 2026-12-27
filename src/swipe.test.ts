@@ -305,6 +305,35 @@ describe("スワイプの記録", () => {
       false,
     ]);
   });
+  it.each([
+    { answer: "交換する", decision: "approve" },
+    { answer: "交換しない", decision: "decline" },
+  ])(
+    "相手が先に「$answer」と返事をした品を見送った時、見直せると伝えないこと",
+    async ({ decision }) => {
+      const { me, someone, mine, camera, match } = await matched();
+      await callTool(env(), someone.token, "respond_to_proposal", {
+        proposalId: match?.proposalId,
+        decision,
+      });
+
+      await me.send("/decisions", { itemId: mine, targetId: camera, decision: "pass" });
+
+      expect((await me.deck(mine)).hasPassed).toBe(false);
+    },
+  );
+  it("ある渡す品で「ほしい」に入れた品を別の渡す品で見送った時、「ほしい」に入れていない渡す品でだけ見直せると伝えること", async () => {
+    const { owner, send, like, deck } = await member();
+    const book = await add(owner, "本");
+    const game = await add(owner, "ゲーム");
+    const camera = await add("other", "カメラ");
+    await like(book, camera);
+
+    await send("/decisions", { itemId: game, targetId: camera, decision: "pass" });
+
+    expect((await deck(book)).hasPassed).toBe(false);
+    expect((await deck(game)).hasPassed).toBe(true);
+  });
   it("「ほしい」に入れた品を左にスワイプし直した時、「ほしい」と、まだ返事のないマッチが消えること", async () => {
     const { me, mine, camera } = await matched();
 

@@ -7,13 +7,17 @@ import { createServer } from "node:http";
 import { connect } from "node:net";
 import { migrate } from "drizzle-orm/d1/migrator";
 import { Miniflare, Response, convertV4MiniflareOptions } from "miniflare";
-import { array, number, object, parse, string, unknown } from "valibot";
+import { array, number, object, optional, parse, string, unknown } from "valibot";
 import { fakeGoogle, googleEnv } from "../tests/fake-google.ts";
 import { storeItem } from "../tests/stored-item.ts";
 import { videoBytes } from "../tests/video-bytes.ts";
 import { createDb } from "../src/adapters/outbound/d1/client.ts";
 
 const output = ".cloudflare/output/v1/workers/default";
+const compatibility = object({
+  compatibilityDate: string(),
+  compatibilityFlags: optional(array(string()), []),
+});
 export const me = "owner-me";
 const email = "taro@example.com";
 
@@ -30,6 +34,11 @@ export const redThenBlue: FilePayload = {
   name: "film.webm",
   mimeType: "video/webm",
   buffer: readFileSync(new URL("red-then-blue.webm", import.meta.url)),
+};
+export const eightSeconds: FilePayload = {
+  name: "film.webm",
+  mimeType: "video/webm",
+  buffer: readFileSync(new URL("../web/screens/swipe/eight-seconds.webm", import.meta.url)),
 };
 export const headerOnlyVideo: FilePayload = {
   name: "film.mp4",
@@ -48,6 +57,10 @@ function bundledModules() {
   }));
 }
 
+function builtCompatibility() {
+  return parse(compatibility, JSON.parse(readFileSync(`${output}/worker.config.json`, "utf8")));
+}
+
 async function startWorker() {
   const google = await fakeGoogle();
   const miniflare = new Miniflare(
@@ -57,8 +70,7 @@ async function startWorker() {
       https: true,
       modulesRoot: `${output}/bundle`,
       modules: bundledModules(),
-      compatibilityDate: "2026-12-08",
-      compatibilityFlags: ["nodejs_compat"],
+      ...builtCompatibility(),
       d1Databases: { DB: "e2e" },
       r2Buckets: ["PHOTOS"],
       bindings: googleEnv,
@@ -139,6 +151,9 @@ function createWorld({ db, origin, google }: Server, page: Page) {
     async uploadedVideos() {
       const { results } = await db.prepare("SELECT id FROM pending_videos").all<{ id: string }>();
       return results.length;
+    },
+    async expireCaptureLinks() {
+      await db.prepare("UPDATE item_captures SET expires_at=0").run();
     },
     async login() {
       const session = randomBytes(32).toString("hex");
@@ -394,12 +409,16 @@ function createHands(page: Page, origin: string, hasTouch: boolean) {
     };
   }
 
-  async function hold(x: number, { y = 0, steps = 12, grip = 0.3 } = {}) {
+  async function pointOnCard(): Promise<Point> {
     const box = await top.boundingBox();
     if (!box) {
       throw new Error("カードがありません");
     }
-    const from = { x: box.x + box.width / 2, y: box.y + box.height * grip };
+    return { x: box.x + box.width / 2, y: box.y + box.height * 0.3 };
+  }
+
+  async function hold(x: number, { y = 0, steps = 12 } = {}) {
+    const from = await pointOnCard();
     const hand = await pointer();
     await hand.down(from);
     for (let step = 1; step <= steps; step++) {
@@ -424,6 +443,24 @@ function createHands(page: Page, origin: string, hasTouch: boolean) {
     async throwCard(x: number) {
       const held = await hold(x);
       await held.up();
+    },
+    async scrollFromCard(distance: number) {
+      const held = await hold(0, { y: -distance });
+      await held.up();
+    },
+    async spreadFingersOnCard() {
+      const center = await pointOnCard();
+      const cdp = await page.context().newCDPSession(page);
+      const fingers = (apart: number) =>
+        [-apart, apart].map((dx, id) => ({ x: center.x + dx, y: center.y, id }));
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: fingers(20) });
+      for (let apart = 25; apart <= 80; apart += 5) {
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: fingers(apart),
+        });
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     },
     title: () => top.getByRole("heading"),
     async expectWholeHeader({ unanswered, likes }: HeaderCounts) {

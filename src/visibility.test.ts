@@ -137,6 +137,17 @@ describe("検索と候補の並び", () => {
     expect(found(result)).toEqual([two, one]);
   });
 
+  it("テスト用の品を大文字の品名と全角のタグで保存した時、登録した品と同じく、その表記で見つかること", async () => {
+    const me = await connected();
+    const cd = await storeItem(d1.db, { owner: "other", title: "CD", tags: ["ＤＶＤ"] });
+
+    const byWord = await me.call("search_items", { keywords: ["CD"] });
+    const byTag = await me.call("search_items", { tags: ["ＤＶＤ"] });
+
+    expect(found(byWord)).toEqual([cd]);
+    expect(found(byTag)).toEqual([cd]);
+  });
+
   it("候補が表示件数を超える時、続きがあると伝え、除外した品は返さないこと", async () => {
     const me = await connected();
     const itemId = await storeItem(d1.db, { owner: me.owner, tags: ["本"] });
@@ -256,7 +267,7 @@ it.each([
     outcome: "タグの入力エラー",
     expected: rejected("入力形式を確認してください。tags: "),
   },
-])("タグを $count 個指定して探した時、$outcomeを返すこと", async ({ count, expected }) => {
+])("タグを $count 個指定して探した時、$outcome を返すこと", async ({ count, expected }) => {
   const { token } = await member();
   const tags = Array.from({ length: count }, (_, i) => `タグ${i}`);
 

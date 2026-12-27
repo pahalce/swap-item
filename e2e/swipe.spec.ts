@@ -67,6 +67,7 @@ test("詳細を読んでから決め、「ほしい」から外せること", as
     await swipe.top.click({ position: { x: 90, y: 90 } });
     const detail = page.getByRole("dialog", { name: "ケトル" });
     await expect(detail).toContainText("ケトルの説明");
+    await page.waitForTimeout(600);
     await detail.getByRole("button", { name: "閉じる" }).click();
     await expect(detail).toBeHidden();
   });
@@ -79,6 +80,7 @@ test("詳細を読んでから決め、「ほしい」から外せること", as
 
   await test.step("「ほしい」の一覧から外す", async () => {
     await page.getByRole("button", candidates(1)).click();
+    await page.waitForTimeout(600);
     await page.getByRole("button", { name: "ケトルを「ほしい」から外す" }).click();
     await expect.poll(world.likes).toEqual([]);
   });
@@ -103,6 +105,58 @@ test("「詳細」を二度押しした時、2回目で「ほしい」が決ま�
   await page.waitForTimeout(600);
   await expect(page.getByRole("dialog", { name: "ケトル" })).toBeVisible();
   expect(await world.likes()).toEqual([]);
+});
+
+test("「ほしい」の件数を二度押しした時、一覧が開いたままになり、その後は外側を押して閉じられること", async ({
+  page,
+  world,
+  swipe,
+}) => {
+  await world.login();
+  await world.item({ title: "文庫本" });
+  await world.item({ title: "ケトル", owner: "b" });
+  await swipe.open();
+  const count = await page.getByRole("button", candidates(0)).boundingBox();
+  const at = [(count?.x ?? 0) + 20, (count?.y ?? 0) + 20] as const;
+  const list = page.getByRole("dialog", { name: "ほしい品" });
+
+  await page.mouse.click(...at);
+  await page.waitForTimeout(300);
+  await page.mouse.click(...at);
+
+  await page.waitForTimeout(600);
+  await expect(list).toBeVisible();
+  await page.mouse.click(8, 8);
+  await expect(list).toBeHidden();
+});
+
+test("「ほしい」の件数を二度押しし、2回目の処理が遅れた時も、一覧が開いたままになること", async ({
+  page,
+  world,
+  swipe,
+}) => {
+  await world.login();
+  await world.item({ title: "文庫本" });
+  await world.item({ title: "ケトル", owner: "b" });
+  await swipe.open();
+  const count = await page.getByRole("button", candidates(0)).boundingBox();
+  const at = [(count?.x ?? 0) + 20, (count?.y ?? 0) + 20] as const;
+
+  await page.mouse.click(...at);
+  await page.waitForTimeout(150);
+  await page.evaluate(() => {
+    setTimeout(() => {
+      const start = performance.now();
+      let now = start;
+      while (now - start < 700) {
+        now = performance.now();
+      }
+    });
+  });
+  await page.mouse.click(...at);
+
+  await page.waitForTimeout(600);
+  await expect(page.getByRole("dialog", { name: "ほしい品" })).toBeVisible();
 });
 
 for (const { how, close } of [
@@ -191,4 +245,59 @@ test("カードを上下に動かしても、ページが動いたり更新さ�
   }));
   expect(content).toBe(width);
   await expect(swipe.title()).toHaveText("ケトル");
+});
+
+test.describe("横向きのスマホのように高さが低い時", () => {
+  test.skip(
+    ({ browserName }) => browserName !== "chromium",
+    "指の操作をブラウザに送れるのはChromiumだけ",
+  );
+  test.use({ viewport: { width: 740, height: 300 }, isMobile: true, hasTouch: true });
+
+  test("カードの上から縦にスクロールして操作を出し、横へ投げて決められること", async ({
+    page,
+    world,
+    swipe,
+  }) => {
+    await world.login();
+    await world.item({ title: "文庫本" });
+    await world.item({ title: "ケトル", owner: "b" });
+    await swipe.open();
+    const like = page.getByRole("button", { name: "ほしい", exact: true });
+    await expect(like).not.toBeInViewport({ ratio: 1 });
+
+    await swipe.scrollFromCard(80);
+    await expect(like).toBeInViewport({ ratio: 1 });
+
+    await swipe.throwCard(170);
+    await expect.poll(world.likes).toEqual(["ケトル"]);
+  });
+
+  test("カードの上で2本の指を広げた時、画面が拡大されること", async ({ page, world, swipe }) => {
+    await world.login();
+    await world.item({ title: "文庫本" });
+    await world.item({ title: "ケトル", owner: "b" });
+    await swipe.open();
+
+    await swipe.spreadFingersOnCard();
+
+    await expect.poll(() => page.evaluate(() => visualViewport?.scale)).toBeGreaterThan(1);
+  });
+
+  test("画面がスクロールしない高さでは、縦寄りの斜めに投げても決められること", async ({
+    page,
+    world,
+    swipe,
+  }) => {
+    await page.setViewportSize({ width: 740, height: 400 });
+    await world.login();
+    await world.item({ title: "文庫本" });
+    await world.item({ title: "ケトル", owner: "b" });
+    await swipe.open();
+
+    const held = await swipe.hold(170, { y: 190 });
+    await held.up();
+
+    await expect.poll(world.likes).toEqual(["ケトル"]);
+  });
 });

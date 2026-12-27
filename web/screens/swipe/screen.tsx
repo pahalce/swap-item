@@ -22,7 +22,7 @@ import { MatchDialog } from "./match-dialog.tsx";
 import { useSwipeSession } from "./session.ts";
 import { outlookOf } from "./words.ts";
 
-const firstVisit = () => firstTime("swipe-hint", "shown");
+const firstHint = () => firstTime("swipe-hint", "shown");
 
 const seat =
   "relative col-start-1 row-start-1 grid w-72 justify-items-center gap-5 self-end justify-self-center font-display text-[min(0.6875rem,6vw)] leading-[1rem] font-bold whitespace-nowrap";
@@ -184,7 +184,7 @@ export function SwipeScreen({
   data,
   client,
   outside = nobodyOutside,
-  hint = firstVisit,
+  hint = firstHint,
 }: {
   data: SwipeData;
   client: SwipeClient;
@@ -192,7 +192,6 @@ export function SwipeScreen({
   hint?: () => boolean;
 }) {
   const session = useSwipeSession(data, client, outside);
-  const [showHint, setShowHint] = useState(hint);
   const hydrated = useHydrated();
   const [holding, setHolding] = useState(false);
   const [opened, setOpened] = useState<string | null>(null);
@@ -215,16 +214,16 @@ export function SwipeScreen({
           マッチを見る
         </Link>
       ) : null}
-      {session.hasPassed ? (
+      {session.hasPassed === false ? null : (
         <button
           type="button"
           disabled={session.loading}
           onClick={session.startOver}
-          className={`mt-12 ${buttonStyle("quiet")}`}
+          className={`mt-12 ${session.hasPassed ? "" : "invisible"} ${buttonStyle("quiet")}`}
         >
           見送った品をもう一度見る
         </button>
-      ) : null}
+      )}
     </Message>
   );
   return (
@@ -261,19 +260,12 @@ export function SwipeScreen({
               onUndo={session.undo}
               onOpen={setOpened}
               onHoldingChange={setHolding}
-              hint={showHint}
+              hint={hint}
               loading={session.loading}
               empty={empty}
             />
             <div inert={!hydrated} className="contents inert:*:opacity-60">
-              <OfferPicker
-                offers={data.offers}
-                offer={offer}
-                onChange={(id) => {
-                  setShowHint(false);
-                  session.changeOffer(id);
-                }}
-              />
+              <OfferPicker offers={data.offers} offer={offer} onChange={session.changeOffer} />
             </div>
             {top ? <SidePanel card={top.card} /> : null}
           </>

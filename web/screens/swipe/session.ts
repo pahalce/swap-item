@@ -1,5 +1,13 @@
-import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
-import type { DealtCard, Item, LikedCard, SwipeData } from "../../contract.ts";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
+import type { DealtCard, Deck, Item, LikedCard, SwipeData } from "../../contract.ts";
 import { failureOf } from "../../request-error.ts";
 import { announce } from "../../ui/announce.ts";
 import { brief, nameOf } from "../../ui/item.ts";
@@ -77,7 +85,6 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
   const { onOfferChange, onMatchesChanged, onLeave } = outside;
   const [state, dispatch] = useReducer(reduce, openDeck(data.offerId, data.deck));
   const [matches, setMatches] = useState<ReadonlyArray<Match>>([]);
-  const [made, setMade] = useState<ReadonlySet<string>>(new Set());
   const [picked, setPicked] = useState<string | null>(null);
   const latest = useRef(state);
   useLayoutEffect(() => {
@@ -117,6 +124,7 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
         }
         dispatch({
           type: "settled",
+          offerId,
           id: card.id,
           choice,
           delivered:
@@ -134,7 +142,6 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
         const listed = latest.current.likes.some(({ id }) => id === card.id);
         if (match && listed && stands(latest.current, key, choice)) {
           setMatches((all) => [...all, { card, offerId, proposalId: match.proposalId }]);
-          setMade((all) => new Set(all).add(card.id));
         }
       },
       (error: unknown) => {
@@ -142,6 +149,7 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
         const failure = standing ? explain(error, card) : failureOf(error);
         dispatch({
           type: "settled",
+          offerId,
           id: card.id,
           choice,
           delivered: failure === "unavailable" ? "none" : "unchanged",
@@ -160,13 +168,13 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
         const delivered = decision === "like" ? "none" : "unchanged";
         dispatch({
           type: "settled",
+          offerId: itemId,
           id: card.id,
           choice,
           delivered: match ? { ...card, match: { ...match, answered: false } } : delivered,
         });
         if (match) {
           remains(card, match.proposalId);
-          setMade((all) => new Set(all).add(card.id));
         }
       },
       (error: unknown) => {
@@ -176,6 +184,7 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
         }
         dispatch({
           type: "settled",
+          offerId: itemId,
           id: card.id,
           choice,
           delivered: nothingLeft ? "none" : "unchanged",
@@ -194,9 +203,6 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
     const choice = ++choices.current;
     dispatch({ type: "undone", key, choice });
     setMatches((all) => all.filter((match) => match.card.id !== card.id));
-    if (decision === "like") {
-      setMade((all) => new Set([...all].filter((id) => id !== card.id)));
-    }
     announce(`${nameOf(card)}に戻しました`);
     takeBack({ ...card, match: null, ended: false }, offerId, decision, choice);
   };
@@ -241,34 +247,53 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
     }
   };
 
-  const { hasMore, offerId } = state;
+  const askDeck = useCallback(
+    (offerId: string, onAnswer: (deck: Deck) => void) => {
+      let current = true;
+      let retry: ReturnType<typeof setTimeout> | undefined;
+      const ask = async () => {
+        await Promise.allSettled(queue.current.values());
+        try {
+          const deck = await client.deck(offerId);
+          if (current) {
+            onAnswer(deck);
+          }
+        } catch (error) {
+          if (current && explain(error, null) === "offline") {
+            retry = setTimeout(() => void ask(), retryMs);
+          }
+        }
+      };
+      void ask();
+      return () => {
+        current = false;
+        clearTimeout(retry);
+      };
+    },
+    [client, explain],
+  );
+
+  const { hasMore, hasPassed, lastChoices, offerId } = state;
   const dealtCount = state.entries.length;
   const runningLow = hasMore && dealtCount - state.index < refillBelow;
-  useEffect(() => {
-    if (!offerId || !runningLow) {
-      return;
-    }
-    let current = true;
-    let retry: ReturnType<typeof setTimeout> | undefined;
-    const refill = async () => {
-      await Promise.allSettled(queue.current.values());
-      try {
-        const deck = await client.deck(offerId);
-        if (current) {
-          dispatch({ type: "refilled", offerId, deck });
-        }
-      } catch (error) {
-        if (current && explain(error, null) === "offline") {
-          retry = setTimeout(() => void refill(), retryMs);
-        }
-      }
-    };
-    void refill();
-    return () => {
-      current = false;
-      clearTimeout(retry);
-    };
-  }, [client, explain, offerId, runningLow, dealtCount]);
+  useEffect(
+    () =>
+      offerId && runningLow
+        ? askDeck(offerId, (deck) => dispatch({ type: "refilled", offerId, deck }))
+        : undefined,
+    [askDeck, offerId, runningLow, dealtCount],
+  );
+
+  const passesUnknown = !hasMore && state.index === dealtCount && hasPassed === null;
+  useEffect(
+    () =>
+      offerId && passesUnknown
+        ? askDeck(offerId, (deck) =>
+            dispatch({ type: "recounted", offerId, hasPassed: deck.hasPassed }),
+          )
+        : undefined,
+    [askDeck, offerId, passesUnknown, lastChoices],
+  );
 
   useEffect(() => {
     const sending = queue.current;
@@ -283,9 +308,8 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
   const closeMatch = () => setMatches((all) => all.slice(1));
   return {
     ...state,
-    hasPassed: state.hasPassed || state.entries.some(({ decision }) => decision === "pass"),
     match: matches[0] ?? null,
-    unanswered: data.unanswered + made.size,
+    unanswered: data.unanswered + state.matched.length,
     shownOfferId: picked ?? state.offerId,
     loading: picked !== null,
     decide,

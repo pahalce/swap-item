@@ -8,7 +8,7 @@ import {
 } from "@ui-sdk/react/drawer";
 import { useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
-import { useNoDoubleTap } from "./double-tap.ts";
+import { ignoreUnless, useNoDoubleTap } from "./double-tap.ts";
 import { PassIcon } from "./icons.tsx";
 
 export { DrawerDescription as SheetDescription } from "@ui-sdk/react/drawer";
@@ -27,49 +27,37 @@ function useSheetSide() {
   return isWide ? "right" : "bottom";
 }
 
-function Footer({ children }: { children: ReactNode }) {
-  const meantForThisSheet = useNoDoubleTap();
-  return (
-    <div
-      className="flex-none"
-      onClickCapture={(event) => {
-        if (!meantForThisSheet(event.timeStamp)) {
-          event.preventDefault();
-          event.stopPropagation();
-        }
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
 export function Sheet({
   title,
   trigger,
   open,
-  onClose,
+  onOpenChange,
   footer,
   children,
 }: {
   title: string | null;
   trigger?: { label: string; className: string; children: ReactNode };
-  open?: boolean;
-  onClose?: () => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   footer?: ReactNode;
   children: ReactNode;
 }) {
   const side = useSheetSide();
-  const meantForThisSheet = useNoDoubleTap(Boolean(open));
+  const meantForThisSheet = useNoDoubleTap(open);
   return (
     <Drawer
       side={side}
       open={open}
-      onOpenChange={(next, { reason }) => {
-        const secondTap = reason === "outside-press" && !meantForThisSheet(performance.now());
-        if (!next && !secondTap) {
-          onClose?.();
+      onOpenChange={(next, details) => {
+        if (
+          details.reason === "outside-press" &&
+          details.event &&
+          !meantForThisSheet(details.event.timeStamp)
+        ) {
+          details.cancel();
+          return;
         }
+        onOpenChange(next);
       }}
     >
       {trigger ? (
@@ -79,6 +67,7 @@ export function Sheet({
       ) : null}
       <DrawerBackdrop className="before:fixed before:inset-0 before:bg-shade data-closed:size-0! data-closed:duration-200!" />
       <DrawerContent
+        onClickCapture={ignoreUnless(meantForThisSheet)}
         initialFocus="content"
         data-surface
         className="group/sheet mx-auto flex max-h-[min(90dvh,800px)] w-[min(100%,480px)] flex-col rounded-t-card bg-card px-20 pb-[calc(16px+env(safe-area-inset-bottom,0px))] outline-none data-closed:duration-200! after:absolute after:inset-x-0 after:top-full after:h-[50vh] after:bg-inherit data-[side=right]:my-12 data-[side=right]:mr-12 data-[side=right]:ml-auto data-[side=right]:h-[calc(100dvh-24px)] data-[side=right]:max-h-none data-[side=right]:w-440 data-[side=right]:rounded-card data-[side=right]:after:hidden"
@@ -106,7 +95,7 @@ export function Sheet({
         >
           {children}
         </div>
-        {footer ? <Footer>{footer}</Footer> : null}
+        {footer ? <div className="flex-none">{footer}</div> : null}
       </DrawerContent>
     </Drawer>
   );

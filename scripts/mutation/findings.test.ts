@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { findingsIn, stopReason } from "./findings.ts";
+import { findingsIn, nextStop, nothingTold } from "./findings.ts";
+import type { Finding, Inspection } from "./findings.ts";
 
 const mutant = (id: string, status: string) => ({
   id,
@@ -30,25 +31,50 @@ describe("mutation testの指摘", () => {
   });
 });
 
+const found = (...findings: Array<Finding>): Inspection => ({ status: "completed", findings });
+
+function reasonsDuring(...inspections: Array<Inspection>) {
+  let told = nothingTold;
+  return inspections.map((inspection) => {
+    const next = nextStop(inspection, told);
+    told = next.told;
+    return next.reason;
+  });
+}
+
 describe("作業の終了を止める理由", () => {
-  const findings = [
-    { id: "前からある指摘", text: "前の行" },
-    { id: "新しい指摘", text: "新しい行" },
-  ];
+  const known = { id: "前からある指摘", text: "前の行" };
+  const added = { id: "新しい指摘", text: "新しい行" };
+  const failed: Inspection = { status: "failed", output: "落ちたテストの名前" };
 
   it("まだ伝えていない指摘がある時、その指摘だけを伝えて止めること", () => {
-    const reason = stopReason(findings, ["前からある指摘"]);
+    const [, reason] = reasonsDuring(found(known), found(known, added));
 
     expect(reason).toContain("新しい行");
     expect(reason).not.toContain("前の行");
   });
 
   it.each([
-    { name: "すべて伝え終えた", current: findings },
-    { name: "指摘がない", current: [] },
-  ])("$name 時、止めないこと", ({ current }) => {
-    const reason = stopReason(current, ["前からある指摘", "新しい指摘"]);
+    { name: "すべて伝え終えた", earlier: [found(known, added)], current: found(known, added) },
+    { name: "指摘がない", earlier: [], current: found() },
+    {
+      name: "伝えた後に実行の失敗をはさみ、同じ指摘が残る",
+      earlier: [found(known), failed],
+      current: found(known),
+    },
+    { name: "実行の失敗を伝えた後、まだ実行できない", earlier: [failed], current: failed },
+  ])("$name 時、止めないこと", ({ earlier, current }) => {
+    const reasons = reasonsDuring(...earlier, current);
 
-    expect(reason).toBeNull();
+    expect(reasons.at(-1)).toBeNull();
+  });
+
+  it.each([
+    { name: "初めて実行に失敗した", earlier: [] },
+    { name: "一度実行できた後、また失敗した", earlier: [failed, found()] },
+  ])("$name 時、失敗の内容を伝えて止めること", ({ earlier }) => {
+    const reasons = reasonsDuring(...earlier, failed);
+
+    expect(reasons.at(-1)).toContain("落ちたテストの名前");
   });
 });

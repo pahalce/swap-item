@@ -7,6 +7,10 @@ import { prefersReducedMotion } from "../../ui/reduced-motion.ts";
 
 const keepStillFrame = () => undefined;
 
+const autoplayEndsAtSecond = 4.5;
+const autoplayRemains = ({ ended, currentTime }: HTMLVideoElement) =>
+  !ended && currentTime < autoplayEndsAtSecond;
+
 export function MovingPicture({
   item,
   playing,
@@ -36,7 +40,7 @@ export function MovingPicture({
       el.muted = true;
     };
     allowAutoplayOnIos();
-    if (playing && !prefersReducedMotion()) {
+    if (playing && autoplayRemains(el) && !prefersReducedMotion()) {
       el.play().catch(keepStillFrame);
     } else {
       el.pause();
@@ -52,11 +56,15 @@ export function MovingPicture({
     <video
       ref={attach}
       onError={watch.onError}
+      onTimeUpdate={({ currentTarget }) => {
+        if (!autoplayRemains(currentTarget)) {
+          currentTarget.pause();
+        }
+      }}
       className="pointer-events-none size-full object-cover"
       src={withSafariStillFrame(item.video)}
       poster={item.photo ?? undefined}
       muted
-      loop
       playsInline
       disablePictureInPicture
       preload={needed === "later" ? "metadata" : "auto"}

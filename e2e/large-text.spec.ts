@@ -46,6 +46,27 @@ test("ブラウザの文字を2倍にした時、スワイプの操作が1画面
   });
 });
 
+test.describe("操作が1画面に収まらない高さの時", () => {
+  test.use({ viewport: { width: 320, height: 480 }, hasTouch: true });
+
+  test("ブラウザの文字を2倍にしても、カードの上から縦にスクロールして操作を出せること", async ({
+    page,
+    world,
+    swipe,
+  }) => {
+    await world.login();
+    await world.item({ title: "文庫本" });
+    await world.item({ title: "ケトル", owner: "b" });
+    await swipe.open();
+    const like = page.getByRole("button", { name: "ほしい", exact: true });
+    await expect(like).not.toBeInViewport({ ratio: 1 });
+
+    await swipe.scrollFromCard(80);
+
+    await expect(like).toBeInViewport({ ratio: 1 });
+  });
+});
+
 test("ブラウザの文字を2倍にし、未決のマッチと「ほしい」がどちらも2桁の時、ナビと「ほしい」が欠けないこと", async ({
   world,
   swipe,

@@ -1,3 +1,6 @@
+import { parse } from "valibot";
+import { normalize, searchText, tags as itemTags } from "../src/modules/item/domain.ts";
+
 export type StoredState = "listed" | "private" | "exchanged";
 
 type StoredItem = {
@@ -27,6 +30,7 @@ export async function storeItem(
   }: StoredItem,
 ) {
   const shownInSearch = state === "listed" || state === "exchanged";
+  const storedTags = parse(itemTags, normalize(tags));
   await db
     .prepare(
       `INSERT INTO items(id,owner,title,description,photo,video,tags,search_text,exchanged,created_at)
@@ -39,8 +43,8 @@ export async function storeItem(
       description,
       photo,
       video,
-      JSON.stringify(tags),
-      shownInSearch ? [title, description, ...tags].filter(Boolean).join(" ") : null,
+      JSON.stringify(storedTags),
+      shownInSearch ? searchText(description, storedTags, title) : null,
       state === "exchanged" ? 1 : 0,
       createdAt,
     )

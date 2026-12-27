@@ -14,6 +14,11 @@
 @custom-variant short (@media (max-height: 38.75rem));
 @custom-variant low (@media (max-height: 40rem));
 @custom-variant flat (@media (max-height: 459px));
+@custom-variant scrolling {
+  @media (height < 340px), (459px < height < 16.5rem) {
+    @slot;
+  }
+}
 @custom-variant pressed (&:active:not(:disabled, [aria-disabled="true"], [data-disabled]));
 
 @theme {
@@ -62,6 +67,7 @@
   --text-page--line-height: 1.35;
   --text-hero: 1.875rem;
   --text-hero--line-height: 1.3;
+  --leading-normal: 1.5;
   --tracking-tight: -0.01em;
 
   --radius-chip: 9px;

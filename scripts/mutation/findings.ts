@@ -1,4 +1,15 @@
-import { array, number, object, optional, parse, parseJson, pipe, record, string } from "valibot";
+import {
+  array,
+  boolean,
+  number,
+  object,
+  optional,
+  parse,
+  parseJson,
+  pipe,
+  record,
+  string,
+} from "valibot";
 import type { InferOutput } from "valibot";
 
 const position = object({ line: number(), column: number() });
@@ -50,13 +61,40 @@ export function findingsIn(json: string): Array<Finding> {
   );
 }
 
-export function stopReason(findings: ReadonlyArray<Finding>, reported: ReadonlyArray<string>) {
-  const fresh = findings.filter(({ id }) => !reported.includes(id));
-  return fresh.length
-    ? [
-        "domain.ts の変更に、ユニットテストが見逃す箇所があります。docs/mutation-testing.md に従って判断してください。",
-        "残す場合は、理由を利用者に伝えてください。同じ指摘では再び止めません。",
-        ...fresh.map(({ text }) => `- ${text}`),
-      ].join("\n")
-    : null;
+export type Inspection =
+  | { status: "completed"; findings: ReadonlyArray<Finding> }
+  | { status: "failed"; output: string };
+
+export const toldSchema = object({ findings: array(string()), failure: boolean() });
+export type Told = InferOutput<typeof toldSchema>;
+export const nothingTold: Told = { findings: [], failure: false };
+
+export function nextStop(
+  inspection: Inspection,
+  told: Told,
+): { told: Told; reason: string | null } {
+  if (inspection.status === "failed") {
+    return {
+      told: { ...told, failure: true },
+      reason: told.failure
+        ? null
+        : [
+            "domain.ts を変えましたが、mutation testを実行できません。原因を直してください。",
+            "直せない場合は、理由を利用者に伝えてください。次に実行できるまで、この失敗では再び止めません。",
+            inspection.output.slice(0, 2000),
+          ].join("\n"),
+    };
+  }
+  const { findings } = inspection;
+  const fresh = findings.filter(({ id }) => !told.findings.includes(id));
+  return {
+    told: { findings: findings.map(({ id }) => id), failure: false },
+    reason: fresh.length
+      ? [
+          "domain.ts の変更に、ユニットテストが見逃す箇所があります。docs/mutation-testing.md に従って判断してください。",
+          "残す場合は、理由を利用者に伝えてください。同じ指摘では再び止めません。",
+          ...fresh.map(({ text }) => `- ${text}`),
+        ].join("\n")
+      : null,
+  };
 }

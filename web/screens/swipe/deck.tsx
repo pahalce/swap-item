@@ -103,7 +103,7 @@ export function SwipeDeck({
   onUndo,
   onOpen,
   onHoldingChange,
-  hint = false,
+  hint,
   loading,
   empty,
 }: {
@@ -113,7 +113,7 @@ export function SwipeDeck({
   onUndo: (key: string) => void;
   onOpen: (key: string) => void;
   onHoldingChange?: (holding: boolean) => void;
-  hint?: boolean;
+  hint: () => boolean;
   loading: boolean;
   empty: ReactNode;
 }) {
@@ -141,7 +141,7 @@ export function SwipeDeck({
             key={key}
             value={key}
             style={{ zIndex: entries.length - start - offset }}
-            className="absolute inset-0 touch-pinch-zoom rounded-card will-change-transform select-none [-webkit-touch-callout:none] data-[place=top]:pointer-events-auto data-[place=top]:cursor-grab data-[place=top]:active:cursor-grabbing flat:touch-[pan-y_pinch-zoom] [@media(max-height:16.49rem)]:touch-[pan-y_pinch-zoom]"
+            className="absolute inset-0 touch-pinch-zoom rounded-card will-change-transform select-none [-webkit-touch-callout:none] data-[place=top]:pointer-events-auto data-[place=top]:cursor-grab data-[place=top]:active:cursor-grabbing scrolling:touch-pan-y"
           >
             <CardFace
               item={card}
