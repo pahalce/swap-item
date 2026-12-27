@@ -66,6 +66,11 @@ async function keepingReasonInLogs<T>(loading: Promise<T>) {
   }
 }
 
+function finishingEvenIfClientLeaves<T>(c: Context, work: Promise<T>) {
+  c.executionCtx.waitUntil(work);
+  return work;
+}
+
 function listsEntityTag(ifNoneMatch: string | undefined, entityTag: string) {
   return Boolean(
     ifNoneMatch?.split(",").some((listed) => listed.trim().replace(/^W\//u, "") === entityTag),
@@ -207,7 +212,7 @@ export function createApp(screens: Screens) {
     }
     const result = c.req.path.endsWith("/undo")
       ? await pages.undo(input.output)
-      : await pages.decide(input.output);
+      : await finishingEvenIfClientLeaves(c, pages.decide(input.output));
     if (result.ok) {
       return c.json(result.value);
     }
@@ -337,9 +342,10 @@ export function createApp(screens: Screens) {
       origin: new URL(c.req.url).origin,
     };
     const operation = c.req.param("operation");
-    const response = await (operation
-      ? handleApi(operation, c.req.raw, actions)
-      : handleMcp(c.req.raw, actions));
+    const response = await finishingEvenIfClientLeaves(
+      c,
+      operation ? handleApi(operation, c.req.raw, actions) : handleMcp(c.req.raw, actions),
+    );
     response.headers.set("Cache-Control", "no-store");
     return response;
   });

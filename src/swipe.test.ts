@@ -7,6 +7,7 @@ import { storeItem } from "../tests/stored-item.ts";
 import type { StoredState } from "../tests/stored-item.ts";
 import { api } from "../tests/video.ts";
 import app from "../tests/app.ts";
+import { disconnectBeforeFirstBatch } from "../tests/disconnect.ts";
 import { deck as deckData, swipeData } from "../web/contract.ts";
 
 const d1 = setupTestD1();
@@ -204,6 +205,66 @@ describe("スワイプの記録", () => {
       const response = await api(env(), token, "list_proposals", {});
       expect(await response.json()).toMatchObject([{ id: match?.proposalId, decision: null }]);
     }
+  });
+  it.each([
+    {
+      entry: "右スワイプ",
+      path: "/items/swipe/decisions",
+      body: (itemId: string, targetId: string) => ({ itemId, targetId, decision: "like" }),
+    },
+    {
+      entry: "AIのツール",
+      path: "/mcp",
+      body: (itemId: string, targetId: string) => ({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "register_interest", arguments: { itemId, targetId } },
+      }),
+    },
+  ])(
+    "2人目が「ほしい」を送った直後に接続が切れた時（$entry）、マッチが成立すること",
+    async ({ path, body }) => {
+      const [me, someone] = [await member(), await member()];
+      const mine = await add(me.owner, "本");
+      const camera = await add(someone.owner, "カメラ");
+      await someone.like(camera, mine);
+
+      await disconnectBeforeFirstBatch(d1.db, (db, context) =>
+        app.request(
+          origin + path,
+          {
+            method: "POST",
+            headers: {
+              cookie: me.cookie,
+              Authorization: "Bearer " + me.token,
+              "Content-Type": "application/json",
+              Accept: "application/json, text/event-stream",
+            },
+            body: JSON.stringify(body(mine, camera)),
+          },
+          { ...env(), DB: db },
+          context,
+        ),
+      );
+
+      const { deck } = await read(someone, "?item=" + camera);
+      expect(deck?.likes).toMatchObject([{ match: { answered: false } }]);
+    },
+  );
+  it("「ほしい」だけが残ってマッチがない時、もう一度右にスワイプすると、マッチが成立すること", async () => {
+    const [me, someone] = [await member(), await member()];
+    const mine = await add(me.owner, "本");
+    const camera = await add(someone.owner, "カメラ");
+    await someone.like(camera, mine);
+    await d1.db
+      .prepare("INSERT INTO interests(id,give,target) VALUES (?,?,?)")
+      .bind(crypto.randomUUID(), mine, camera)
+      .run();
+
+    const match = await me.like(mine, camera);
+
+    expect(match).not.toBeNull();
   });
   it("相手が自分の品を「ほしい」に入れていない品を右にスワイプした時、「ほしい」に入るだけでマッチしないこと", async () => {
     const { owner, like, deck } = await member();
