@@ -41,6 +41,11 @@ const visibleDepth = 2;
 const isElement = (target: EventTarget | null): target is Element =>
   target !== null && "closest" in target;
 
+function isWithinReach(el: HTMLElement) {
+  const { x, y, width, height } = el.getBoundingClientRect();
+  return el.contains(el.ownerDocument.elementFromPoint(x + width / 2, y + height / 2));
+}
+
 type Body = ReturnType<typeof createBody>;
 function createBody(el: HTMLElement, depth: number) {
   return {
@@ -98,7 +103,6 @@ const swipeDeck = definePrimitive({
       const entry = top();
       return entry && bodies.get(entry.key);
     };
-    const inert = () => context.element("root")?.hasAttribute("inert") === true;
     let size = { width: 1, height: 1, viewport: 1 };
 
     const lift = () => {
@@ -337,12 +341,9 @@ const swipeDeck = definePrimitive({
       }
     }
 
-    function playHint(key: string) {
-      const body = bodies.get(key);
+    function playHint(body: Body) {
       if (
-        body &&
-        top()?.key === key &&
-        !inert() &&
+        isWithinReach(body.el) &&
         !holding &&
         !prefersReducedMotion() &&
         !body.x.moving() &&
@@ -389,7 +390,7 @@ const swipeDeck = definePrimitive({
         }
         bodies.set(key, body);
         render();
-        const hinting = setTimeout(() => requestAnimationFrame(() => playHint(key)), hintDelayMs);
+        const hinting = setTimeout(() => requestAnimationFrame(() => playHint(body)), hintDelayMs);
         return () => {
           clearTimeout(hinting);
           bodies.delete(key);
@@ -500,7 +501,7 @@ const swipeDeck = definePrimitive({
         const target = event.target;
         if (
           holding ||
-          inert() ||
+          context.element("root")?.hasAttribute("inert") ||
           event.defaultPrevented ||
           event.altKey ||
           event.shiftKey ||

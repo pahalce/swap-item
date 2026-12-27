@@ -116,6 +116,45 @@ export const 入れ替え待ちのカード: Story = {
   },
 };
 
+const deckBehindSheet = Promise.withResolvers<Deck>();
+export const 一覧の裏に届く: Story = {
+  name: "「ほしい」の一覧を開いている間に初めてのカードが届いた時、裏では動かず、開き直した時に見本が動くこと",
+  args: {
+    data: { ...data, deck: { ...noCards, hasMore: true } },
+    client: fakeClient({ deck: fn(() => deckBehindSheet.promise) }),
+  },
+  play: async ({ canvas, mount }) => {
+    await mount();
+    await userEvent.click(canvas.getByRole("button", { name: "ほしい 0件" }));
+    await screen.findByRole("dialog", { name: "ほしい品" });
+    deckBehindSheet.resolve(deck);
+    await expectTop("フィルムカメラ");
+    await expectNoHint();
+
+    await mount(visit());
+
+    await expectHint();
+  },
+};
+
+const deckForQuickPerson = Promise.withResolvers<Deck>();
+export const すぐに決めた人: Story = {
+  name: "見本が動く前に1枚目を決めた時、次のカードで見本が動くこと",
+  args: {
+    data: { ...data, deck: { ...noCards, hasMore: true } },
+    client: fakeClient({ deck: fn(() => deckForQuickPerson.promise) }),
+  },
+  play: async () => {
+    deckForQuickPerson.resolve(deck);
+    await expectTop("フィルムカメラ");
+
+    await userEvent.keyboard("{ArrowRight}");
+
+    await expectTop("双眼鏡");
+    await expectHint();
+  },
+};
+
 export const 二度目の人: Story = {
   name: "見本が動いた後に開き直した時、見本がもう動かないこと",
   play: async ({ mount }) => {
