@@ -34,7 +34,7 @@ describe("本人の情報を返す応答のキャッシュ", () => {
     { condition: "操作", params: { name: "list_items", arguments: {} } },
     { condition: "存在しない操作", params: { name: "unknown", arguments: {} } },
     { condition: "入力の誤った操作", params: { name: "remove_item", arguments: {} } },
-  ])("つないだAIが$conditionを呼んだ時、応答の保存を禁止すること", async ({ params }) => {
+  ])("つないだAIが $condition を呼んだ時、応答の保存を禁止すること", async ({ params }) => {
     const { token } = await member();
 
     const response = await mcpRequest(env(), token, "tools/call", params);

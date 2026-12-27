@@ -17,7 +17,7 @@ describe("交換基盤", () => {
     },
     { condition: "トークンなしで", headers: {}, reason: "まだ接続されていません" },
   ])(
-    "$conditionMCPを呼んだ時、理由とつなぎ方、ガイドのURLをJSON-RPCのエラーで返すこと",
+    "$condition MCPを呼んだ時、理由とつなぎ方、ガイドのURLをJSON-RPCのエラーで返すこと",
     async ({ headers, reason }) => {
       const res = await app.request(
         origin + "/mcp",
