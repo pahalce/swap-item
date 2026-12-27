@@ -20,6 +20,29 @@ const chooseVideoOfSize = (page: Page, bytes: number) =>
     input.dispatchEvent(new Event("change"));
   }, bytes);
 
+const pauseClock = async (page: Page) => {
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(60_000);
+};
+
+const filmAndSend = async (page: Page) => {
+  await expect(page.getByRole("button", { name: "端末のカメラで撮る" })).toBeVisible();
+  await page.locator("input[type=file]").setInputFiles(headerOnlyVideo);
+  await page.getByRole("button", { name: "送る" }).click();
+  await expect(page.getByRole("heading", { name: "撮影できました" })).toBeVisible();
+};
+
+const chat = "https://chat.example/";
+const openChat = async (page: Page, link: string) => {
+  await page.route(chat, (route) =>
+    route.fulfill({
+      contentType: "text/html; charset=utf-8",
+      body: `<a href="${link}">撮影する</a><a href="${link}" target="_blank">新しいタブで撮影する</a>`,
+    }),
+  );
+  await page.goto(chat);
+};
+
 test("AIから届いたリンクで動画を選び、確かめて送り、チャットへ戻るよう案内されること", async ({
   page,
   world,
@@ -114,4 +137,64 @@ test("ページを開いた後にリンクの期限が切れた時、送ると�
 
   await expect(page.getByRole("status")).toContainText("このリンクは使えません");
   expect(await world.uploadedVideos()).toBe(0);
+});
+
+test("チャットと同じタブで撮影を終えた時、「チャットに戻る」でチャットに戻ること", async ({
+  page,
+  world,
+}) => {
+  await pauseClock(page);
+  await openChat(page, await world.captureLink());
+  await page.getByRole("link", { name: "撮影する", exact: true }).click();
+  await filmAndSend(page);
+
+  await page.getByRole("button", { name: "チャットに戻る" }).click();
+
+  await expect(page).toHaveURL(chat);
+});
+
+test("チャットから開いた新しいタブで撮影を終えた時、「チャットに戻る」でタブが閉じること", async ({
+  page,
+  world,
+}) => {
+  await pauseClock(page);
+  await openChat(page, await world.captureLink());
+  const opened = page.waitForEvent("popup");
+  await page.getByRole("link", { name: "新しいタブで撮影する" }).click();
+  const camera = await opened;
+  await filmAndSend(camera);
+
+  const closed = camera.waitForEvent("close");
+  await camera.getByRole("button", { name: "チャットに戻る" }).click();
+
+  await closed;
+});
+
+test("チャットと同じタブで撮影を終えて何も押さない時、自動でチャットに戻ること", async ({
+  page,
+  world,
+}) => {
+  await pauseClock(page);
+  await openChat(page, await world.captureLink());
+  await page.getByRole("link", { name: "撮影する", exact: true }).click();
+  await filmAndSend(page);
+
+  await page.clock.runFor(1800);
+
+  await expect(page).toHaveURL(chat);
+});
+
+test("ほかのページを開いていたタブにリンクを貼り付けて撮影を終えた時、「チャットに戻る」は出ず、案内が残ること", async ({
+  page,
+  world,
+}) => {
+  await pauseClock(page);
+  await page.goto(world.origin + "/guide");
+  await page.goto(await world.captureLink());
+
+  await filmAndSend(page);
+  await page.clock.runFor(1800);
+
+  await expect(page.getByText("チャットに戻って「撮影したよ」と送ってください。")).toBeVisible();
+  await expect(page.getByRole("button", { name: "チャットに戻る" })).toBeHidden();
 });

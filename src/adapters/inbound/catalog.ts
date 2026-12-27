@@ -111,7 +111,7 @@ export function capturePage(nonce: string) {
         <div id="done" hidden>
           <h1>撮影できました</h1>
           <p>チャットに戻って<strong>「撮影したよ」</strong>と送ってください。</p>
-          <button id="back" class="${buttonStyle("ink")}">チャットに戻る</button>
+          <button id="back" class="${buttonStyle("ink")}" hidden>チャットに戻る</button>
         </div>
       </section>
       <script nonce="${nonce}">
@@ -226,11 +226,11 @@ async function openCamera(){
 el("native").onclick=()=>el("file").click();
 el("file").onchange=e=>{if(e.target.files[0])preview(e.target.files[0]);};
 el("retry").onclick=event=>{if(!secondTapOfStop(event))location.reload();};
-function back(){
- if(history.length===1||window.opener)window.close();
- else if(document.referrer)history.back();
+function wayBackToChat(){
+ if(history.length===1||window.opener)return ()=>window.close();
+ if(document.referrer)return ()=>history.back();
+ return null;
 }
-el("back").onclick=back;
 el("send").onclick=async event=>{
  if(secondTapOfStop(event))return;
  video.pause();
@@ -251,7 +251,12 @@ el("send").onclick=async event=>{
  release();
  el("camera").hidden=true;
  el("done").hidden=false;
- setTimeout(back,1800);
+ const goBack=wayBackToChat();
+ if(goBack){
+ el("back").hidden=false;
+ el("back").onclick=goBack;
+ setTimeout(goBack,1800);
+ }
  }catch{message("送れませんでした。もう一度お試しください。");}
  finally{el("send").disabled=el("retry").disabled=false;}
 };
