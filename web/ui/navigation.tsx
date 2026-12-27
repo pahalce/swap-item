@@ -8,13 +8,11 @@ export type { LinkProps } from "./link.tsx";
 
 type Navigation = {
   go: (href: string) => void;
-  restart: (href: string) => void;
   reload: () => void;
 };
 
 const NavigationContext = createContext<Navigation>({
   go: (href) => location.assign(href),
-  restart: (href) => location.assign(href),
   reload: () => location.reload(),
 });
 

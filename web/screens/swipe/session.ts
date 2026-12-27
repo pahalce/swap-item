@@ -26,9 +26,9 @@ const shortName = (item: Item) => brief(nameOf(item), 20);
 
 const nothingLeftToUndo = (error: unknown) => failureOf(error) === "unavailable";
 
-type Going = Pick<ReturnType<typeof useNavigation>, "go" | "restart" | "reload">;
+type Going = Pick<ReturnType<typeof useNavigation>, "go" | "reload">;
 
-function createNotices({ go, restart, reload }: Going) {
+function createNotices({ go, reload }: Going) {
   function explain(error: unknown, card: Item | null) {
     const failure = failureOf(error);
     if (failure === "signed_out") {
@@ -41,7 +41,7 @@ function createNotices({ go, restart, reload }: Going) {
       toaster.error("この渡す品は、もう交換に出せません", {
         id: "no-offer",
         duration: Infinity,
-        action: { label: "選び直す", onAction: () => restart("/items/swipe") },
+        action: { label: "選び直す", onAction: () => location.assign("/items/swipe") },
       });
     } else if (failure === "unavailable") {
       toaster(
@@ -80,11 +80,8 @@ type Outside = {
 };
 
 export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: Outside) {
-  const { go, restart, reload } = useNavigation();
-  const { explain, remains } = useMemo(
-    () => createNotices({ go, restart, reload }),
-    [go, restart, reload],
-  );
+  const { go, reload } = useNavigation();
+  const { explain, remains } = useMemo(() => createNotices({ go, reload }), [go, reload]);
   const { onOfferChange, onMatchesChanged, onLeave } = outside;
   const [state, dispatch] = useReducer(reduce, openDeck(data.offerId, data.deck));
   const [matches, setMatches] = useState<ReadonlyArray<Match>>([]);

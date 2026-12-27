@@ -51,7 +51,6 @@ function Matches({
       value={{
         Link: ({ ready: _, children, ...props }) => <a {...props}>{children}</a>,
         go: fn(),
-        restart: fn(),
         reload,
       }}
     >

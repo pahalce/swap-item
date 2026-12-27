@@ -3,7 +3,7 @@ import type { ScreenData } from "../router.tsx";
 import { favicon, themeColor, viewport } from "../document.ts";
 import { fonts } from "../fonts.ts";
 import { RouterNavigation } from "../router-navigation.tsx";
-import "../styles.ts";
+import "../theme.css";
 
 function Document() {
   return (

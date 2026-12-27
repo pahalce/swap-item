@@ -1,2 +1,2 @@
 import "./fonts.css";
-import "./styles.ts";
+import "./theme.css";

@@ -38,7 +38,6 @@ export function RouterNavigation({ children }: { children: ReactNode }) {
           location.assign(href);
         }
       },
-      restart: (href: string) => location.assign(href),
       reload: () => location.reload(),
     }),
     [router],
