@@ -270,32 +270,43 @@ describe("自由探索と、自分の品をほしい人", () => {
   });
 
   it.each([
-    { condition: "除外する品を指定せずに", input: {} },
-    { condition: "除外する品を空にして", input: { excludeItemIds: [] } },
+    { condition: "ほしい人がまだいない", prepare: async () => ({}) },
+    {
+      condition: "ほしい人の品をすべて除外した",
+      prepare: async (itemId: string, watch: string) => {
+        await like("b", watch, itemId);
+        return { excludeItemIds: [watch] };
+      },
+    },
+    {
+      condition: "ほしい人とすでにマッチしている",
+      prepare: async (itemId: string, watch: string) => {
+        await match("a", itemId, "b", watch);
+        return {};
+      },
+    },
+    {
+      condition: "ほしい人に「交換しない」と返事をした",
+      prepare: async (itemId: string, watch: string) => {
+        await vote("a", await match("a", itemId, "b", watch), "decline");
+        return {};
+      },
+    },
   ])(
-    "自分の品をほしい人がまだいない時に$condition探すと、ほしい品を探して「ほしい」に入れるよう案内すること",
-    async ({ input }) => {
+    "交換の候補が0件の時、ほしい人がいないと決めつけずに、次の手順を案内すること（$condition）",
+    async ({ prepare }) => {
       const itemId = await list("a", "文庫本");
-      await list("b", "時計");
+      const input = await prepare(itemId, await list("b", "時計"));
 
       const result = await call("a", "find_exchange_candidates", { itemId, ...input });
 
-      expect(result).toMatchObject({
+      expect(result).toEqual({
         candidates: [],
-        hint: expect.stringContaining("register_interest"),
+        hasMore: false,
+        hint: expect.stringMatching(/ほしい人がいないとは限りません.*register_interest/u),
       });
     },
   );
-
-  it("自分の品をほしい人の品をすべて除外した時、ほしい人がいないという案内を返さないこと", async () => {
-    const itemId = await list("a", "文庫本");
-    const watch = await list("b", "時計");
-    await like("b", watch, itemId);
-
-    const result = await call("a", "find_exchange_candidates", { itemId, excludeItemIds: [watch] });
-
-    expect(result).toEqual({ candidates: [], hasMore: false });
-  });
 
   it("非公開の品をほしい人を探した時、先に公開するよう案内すること", async () => {
     const itemId = await register("a", { description: "文庫本", tags: ["文庫本"] });

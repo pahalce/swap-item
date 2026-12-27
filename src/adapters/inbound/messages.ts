@@ -63,8 +63,8 @@ export function searchHint(empty: ReturnType<typeof emptySearch>) {
   ].join("");
 }
 
-export const noOneWantsYet =
-  "この品を「ほしい」に入れて、本人の返事を待っている人はまだいません。browse_itemsやsearch_itemsで本人がほしい品を探し、希望すればregister_interestで「ほしい」に入れてください。相手も本人の品を「ほしい」に入れるとマッチします。";
+export const noMoreCandidates =
+  "この品をほしい人の品のうち、本人がこれから決めるものは、ほかにありません。見送った品やマッチ済みの品などは除いているため、ほしい人がいないとは限りません。マッチはlist_proposalsで確認できます。ほかの品を探す場合は、browse_itemsやsearch_itemsで本人がほしい品を探し、希望すればregister_interestで「ほしい」に入れてください。";
 
 export function draftVisibility(draft: Draft) {
   return draft.searchable ? "ログインした利用者に公開" : "本人だけ";
