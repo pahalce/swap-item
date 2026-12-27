@@ -1,4 +1,4 @@
-import { expect, fn, waitFor, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import type { SwipeClient } from "./client.ts";
 import type { DealtCard } from "../../contract.ts";
 import { RequestError } from "../../request-error.ts";
@@ -61,6 +61,13 @@ export const waitOutDoubleTap = () =>
   new Promise((resolve) => {
     setTimeout(resolve, longerThanDoubleTapMs);
   });
+export async function matchAndDecideLater() {
+  await throwCard(160);
+  const later = await screen.findByRole("button", { name: "あとで決める" });
+  await waitOutDoubleTap();
+  await userEvent.click(later);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+}
 const untilNoSpeedIsLeftMs = 150;
 const frameMs = 16;
 export async function hold(x: number, steps = 10) {

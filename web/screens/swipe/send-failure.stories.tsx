@@ -8,6 +8,7 @@ import {
   deck,
   expectTop,
   fakeClient,
+  matchAndDecideLater,
   refuse,
   shiftOf,
   swipeStory,
@@ -309,6 +310,69 @@ export const 届かないまま戻したカード: Story = {
     await expectTop("フィルムカメラ");
     await userEvent.click(canvas.getByRole("button", { name: "ほしい 0件" }));
     await screen.findByText("「ほしい」を選んだ品が、ここに並びます。");
+  },
+};
+
+const undoUnsentAfterMatch = {
+  args: {
+    client: fakeClient({
+      decide: fn(async ({ decision }) => (decision === "like" ? { proposalId: "p1" } : null)),
+      undo: unsent,
+    }),
+  },
+  play: async ({ canvas }) => {
+    await matchAndDecideLater();
+    await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
+    await screen.findByText("通信できませんでした");
+  },
+} satisfies Story;
+
+export const マッチを戻せなかった: Story = {
+  ...undoUnsentAfterMatch,
+  name: "マッチした品の「戻す」を送れなかった時、残っているマッチが件数に入ること",
+  play: async (context) => {
+    await undoUnsentAfterMatch.play(context);
+
+    await expect(
+      context.canvas.getByRole("link", { name: /マッチ.*あなたが決めるマッチ1件/u }),
+    ).toBeVisible();
+  },
+};
+
+export const 戻せなかったマッチを見送る: Story = {
+  ...undoUnsentAfterMatch,
+  name: "マッチした品の「戻す」を送れず、その品を見送ってマッチが消えた時、件数から外れること",
+  play: async (context) => {
+    const { canvas } = context;
+    await undoUnsentAfterMatch.play(context);
+    await canvas.findByRole("link", { name: /マッチ.*あなたが決めるマッチ1件/u });
+
+    await userEvent.click(canvas.getByRole("button", { name: "見送る" }));
+
+    await waitFor(() =>
+      expect(canvas.queryByRole("link", { name: /あなたが決めるマッチ/u })).toBeNull(),
+    );
+  },
+};
+
+const slowMatch = answeredByHand();
+export const マッチの返事より先に戻せなかった: Story = {
+  name: "マッチの返事を待たずに「戻す」を押し、「戻す」だけが送れなかった時、残っているマッチが件数に入ること",
+  args: { client: fakeClient({ decide: fn(slowMatch.send), undo: unsent }) },
+  beforeEach: () => {
+    slowMatch.answers.length = 0;
+  },
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "ほしい" }));
+    await waitFor(() => expect(slowMatch.answers).toHaveLength(1));
+    await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
+
+    slowMatch.answers[0]?.arrive({ proposalId: "p1" });
+
+    await screen.findByText("通信できませんでした");
+    await expect(
+      await canvas.findByRole("link", { name: /マッチ.*あなたが決めるマッチ1件/u }),
+    ).toBeVisible();
   },
 };
 
