@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, fireEvent, userEvent, waitFor } from "storybook/test";
 import { SwipeScreen } from "./screen.tsx";
 import { expectTop, hold, shiftOf, swipeStory, throwCard, topCard } from "./story-kit.ts";
 
@@ -150,10 +150,11 @@ export const キーボード: Story = {
 
 export const 押さえたまま: Story = {
   name: "カードを押さえている間、キーやボタンで別のカードが動かないこと",
-  play: async ({ args }) => {
+  play: async ({ args, canvas }) => {
     const held = await hold(0, 1);
 
     await userEvent.keyboard("{ArrowRight}");
+    await fireEvent.click(canvas.getByRole("button", { name: "ほしい" }));
 
     await expectTop("フィルムカメラ");
     held.up();

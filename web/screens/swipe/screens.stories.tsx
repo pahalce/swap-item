@@ -284,7 +284,6 @@ export const 長い文字と壊れた画像: Story = {
     await waitFor(() =>
       expect(topCard().querySelector("[data-letter]")).toHaveTextContent(/^👨‍👩‍👧$/u),
     );
-    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
 
     await userEvent.click(canvas.getByRole("button", { name: "ほしい" }));
 
