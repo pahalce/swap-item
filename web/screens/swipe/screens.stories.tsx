@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { SwipeScreen } from "./screen.tsx";
-import type { DealtCard } from "../../contract.ts";
+import type { DealtCard, Deck } from "../../contract.ts";
+import type { SwipeClient } from "./client.ts";
 import {
   book,
   card,
@@ -42,6 +43,44 @@ export const 詳細: Story = {
 
     const sheet = await screen.findByRole("dialog", { name: "フィルムカメラ" });
     await expect(sheet).toHaveTextContent("動作を確認しました");
+  },
+};
+
+const inSheet = (name: string) =>
+  within(screen.getByRole("dialog", { name: "フィルムカメラ" })).getByRole("button", { name });
+export const 開き直した詳細: Story = {
+  name: "詳細を閉じてすぐ開き直した時、続きの押下で「ほしい」が決まらず、その後は決められること",
+  play: async ({ canvas }) => {
+    const details = canvas.getByRole("button", { name: "詳細" });
+    await userEvent.click(details);
+    await waitOutDoubleTap();
+    await userEvent.click(inSheet("閉じる"));
+    await userEvent.click(details);
+
+    await userEvent.click(inSheet("ほしい"));
+
+    await waitOutDoubleTap();
+    await expectTop("フィルムカメラ");
+    await userEvent.click(inSheet("ほしい"));
+    await expectTop("双眼鏡");
+  },
+};
+
+export const 開いた直後の一覧: Story = {
+  name: "「ほしい」の件数を押した続きで一覧の「閉じる」を押した時、一覧が閉じず、その後は閉じられること",
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "ほしい 0件" }));
+    const close = within(await screen.findByRole("dialog", { name: "ほしい品" })).getByRole(
+      "button",
+      { name: "閉じる" },
+    );
+
+    await userEvent.click(close);
+
+    await waitOutDoubleTap();
+    await expect(screen.getByRole("dialog", { name: "ほしい品" })).toBeVisible();
+    await userEvent.click(close);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   },
 };
 
@@ -87,6 +126,43 @@ export const 連打中のマッチ: Story = {
 
     await waitFor(() => expect(later).toBeVisible());
     await expect(screen.getByRole("dialog", { name: "マッチしました" })).toBeInTheDocument();
+  },
+};
+
+const pressLater = async () =>
+  userEvent.click(await screen.findByRole("button", { name: "あとで決める" }));
+let bothThrown = Promise.withResolvers<void>();
+export const 続けて届いたマッチ: Story = {
+  name: "マッチの知らせが2件続く時、1件目の「あとで決める」を二度押ししても2件目が残り、その後は閉じられること",
+  args: {
+    client: fakeClient({
+      decide: fn(async ({ targetId }) => {
+        await bothThrown.promise;
+        return { proposalId: `with-${targetId}` };
+      }),
+    }),
+  },
+  beforeEach: () => {
+    bothThrown = Promise.withResolvers();
+  },
+  play: async () => {
+    await throwCard(160);
+    await expectTop("双眼鏡");
+    await throwCard(160);
+    await expectTop("ステンレスケトル");
+    bothThrown.resolve();
+    await expect(await screen.findByRole("dialog")).toHaveTextContent("フィルムカメラ");
+    await waitOutDoubleTap();
+
+    await pressLater();
+    await pressLater();
+
+    await waitOutDoubleTap();
+    const second = screen.getByRole("dialog", { name: "マッチしました" });
+    await expect(second).toHaveTextContent("双眼鏡");
+    await expect(second).toBeVisible();
+    await pressLater();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   },
 };
 
@@ -218,6 +294,7 @@ export const 外してもマッチが残る: Story = {
   },
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole("button", { name: "ほしい 1件" }));
+    await waitOutDoubleTap();
 
     await userEvent.click(await screen.findByRole("button", { name: /から外す/u }));
 
@@ -453,16 +530,111 @@ export const 続きが届く: Story = {
   },
 };
 
+const seeAgain = "見送った品をもう一度見る";
+const clientSeeingAgain = (hasPassed: boolean, changes: Partial<SwipeClient> = {}) => {
+  const reset = fn(async () => undefined);
+  return fakeClient({
+    reset,
+    deck: fn(async () =>
+      reset.mock.calls.length ? deck : { cards: [], hasMore: false, hasPassed, likes: [] },
+    ),
+    ...changes,
+  });
+};
+
+export const 見送ってもマッチが残る: Story = {
+  name: "最後の品を見送ってもマッチが残り、もう一度見られる品がない時、見直すボタンを出さないこと",
+  args: {
+    data: { ...meta.args.data, deck: { ...deck, cards: cards.slice(0, 1) } },
+    client: clientSeeingAgain(false, { decide: fn(async () => ({ proposalId: "p1" })) }),
+  },
+  play: async ({ canvas }) => {
+    await throwCard(-160);
+
+    await screen.findByText("「フィルムカメラ」とのマッチは残っています");
+    await expect(canvas.getByRole("heading", { name: "全部見ました" })).toBeVisible();
+    await waitFor(() =>
+      expect(canvas.queryByRole("button", { name: seeAgain, hidden: true })).toBeNull(),
+    );
+  },
+};
+
+const slowPass = Promise.withResolvers<null>();
+const passArrived = fn(() => slowPass.promise);
+export const 見送りが遅れて届く: Story = {
+  name: "最後の品の見送りが遅れて届いた時、届いた後の答えで、見直すボタンが出ること",
+  args: {
+    data: { ...meta.args.data, deck: { ...deck, cards: cards.slice(0, 1) } },
+    client: fakeClient({
+      decide: passArrived,
+      deck: fn(async () => ({
+        ...deck,
+        cards: [],
+        hasPassed: passArrived.mock.settledResults.some(({ type }) => type === "fulfilled"),
+      })),
+    }),
+  },
+  play: async ({ canvas }) => {
+    await throwCard(-160);
+    await canvas.findByRole("heading", { name: "全部見ました" });
+
+    slowPass.resolve(null);
+
+    await expect(await canvas.findByRole("button", { name: seeAgain })).toBeVisible();
+  },
+};
+
+const slowDeck = Promise.withResolvers<Deck>();
+export const 見直せるか確かめる間: Story = {
+  name: "もう一度見られる品があると後から分かった時、先に出ていた案内の位置が動かないこと",
+  args: {
+    data: { ...meta.args.data, deck: { ...deck, cards: cards.slice(0, 1) } },
+    client: fakeClient({ deck: fn(() => slowDeck.promise) }),
+  },
+  play: async ({ canvas }) => {
+    await throwCard(-160);
+    const heading = await canvas.findByRole("heading", { name: "全部見ました" });
+    const before = heading.getBoundingClientRect().top;
+
+    slowDeck.resolve({ ...deck, cards: [], hasPassed: true });
+
+    await canvas.findByRole("button", { name: seeAgain });
+    await expect(heading.getBoundingClientRect().top).toBe(before);
+  },
+};
+
+export const 見送り済みの品を外す: Story = {
+  name: "ほかの渡す品で見送った品を「ほしい」から外し、もう一度見られるようになった時、見直すボタンが出ること",
+  args: {
+    data: {
+      ...meta.args.data,
+      deck: { ...deck, cards: [], likes: [{ ...game, match: null, ended: false }] },
+    },
+    client: clientSeeingAgain(true),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole("button", { name: seeAgain })).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: "ほしい 1件" }));
+
+    await userEvent.click(await screen.findByRole("button", { name: /から外す/u }));
+
+    await waitFor(() =>
+      expect(canvas.getByRole("button", { name: seeAgain, hidden: true })).toBeVisible(),
+    );
+  },
+};
+
 export const 全部見た: Story = {
   name: "全部見た後に見直しを選んだ時、見送った品がまた出ること",
   args: {
     data: { ...meta.args.data, deck: { ...deck, cards: cards.slice(0, 1) } },
+    client: clientSeeingAgain(true),
   },
   play: async ({ args, canvas }) => {
     await throwCard(-160);
     await canvas.findByRole("heading", { name: "全部見ました" });
 
-    await userEvent.click(canvas.getByRole("button", { name: "見送った品をもう一度見る" }));
+    await userEvent.click(await canvas.findByRole("button", { name: seeAgain }));
 
     await expectTop("フィルムカメラ");
     await expect(args.client.reset).toHaveBeenCalledOnce();

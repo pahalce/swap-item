@@ -392,7 +392,7 @@ describe("動画の静止画", () => {
     { name: "同じタグ", header: (tag: string) => tag },
     { name: "弱いタグ", header: (tag: string) => "W/" + tag },
     { name: "同じタグを含む一覧", header: (tag: string) => `"other", W/${tag}` },
-  ])("手元の静止画を$nameで確かめた時、本体を送らず304を返すこと", async ({ header }) => {
+  ])("手元の静止画を $name で確かめた時、本体を送らず304を返すこと", async ({ header }) => {
     const { owner, id, photo, tag } = await shownStill();
 
     const response = await revalidate(photo, owner.cookie, header(tag));
@@ -409,7 +409,7 @@ describe("動画の静止画", () => {
     { name: "引用符のないタグ", header: (tag: string) => tag.slice(1, -1) },
     { name: "閉じていないタグ", header: (tag: string) => tag.slice(0, -1) },
     { name: "区切りだけの値", header: () => ",,W/," },
-  ])("手元の静止画を$nameで確かめた時、静止画を送り直すこと", async ({ header }) => {
+  ])("手元の静止画を $name で確かめた時、静止画を送り直すこと", async ({ header }) => {
     const { owner, photo, tag } = await shownStill();
 
     const response = await revalidate(photo, owner.cookie, header(tag));

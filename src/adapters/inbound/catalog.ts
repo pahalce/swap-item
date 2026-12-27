@@ -98,7 +98,7 @@ export function capturePage(nonce: string) {
     "品の撮影",
     html`<section class="panel media ${panelStyle}">
         <div id="camera">
-          <h1 id="heading">品を撮影</h1>
+          <h1 id="heading" tabindex="-1" aria-describedby="message">品を撮影</h1>
           <p id="hint">全体・型番・傷・動く様子をゆっくり映してください。</p>
           <video playsinline muted autoplay hidden></video>
           <p id="message" role="status">カメラを許可してください。</p>
@@ -109,9 +109,9 @@ export function capturePage(nonce: string) {
           <button class="${buttonStyle("quiet")}" id="retry" hidden>撮り直す</button>
         </div>
         <div id="done" hidden>
-          <h1>撮影できました</h1>
+          <h1 id="done-heading" tabindex="-1">撮影できました</h1>
           <p>チャットに戻って<strong>「撮影したよ」</strong>と送ってください。</p>
-          <button id="back" class="${buttonStyle("ink")}">チャットに戻る</button>
+          <button id="back" class="${buttonStyle("ink")}" hidden>チャットに戻る</button>
         </div>
       </section>
       <script nonce="${nonce}">
@@ -184,6 +184,7 @@ function preview(blob){
  video.src=URL.createObjectURL(blob);
  el("send").hidden=!blob.size||blob.size>${videoLimit};
  message(!blob.size?"動画を記録できませんでした。もう一度撮り直してください。":el("send").hidden?"動画が長すぎます。短く撮り直してください。":"");
+ el("heading").focus({preventScroll:true});
 }
 function nativeCamera(){
  release();
@@ -212,7 +213,11 @@ async function openCamera(){
  };
  el("record").onclick=()=>{
  if(recorder.state==="recording")return stop();
- try{recorder.start();}catch{return nativeCamera();}
+ try{recorder.start();}catch{
+ nativeCamera();
+ el("native").focus({preventScroll:true});
+ return;
+ }
  el("record").textContent="停止";
  let seconds=0;
  message("0 / 30 秒");
@@ -226,15 +231,16 @@ async function openCamera(){
 el("native").onclick=()=>el("file").click();
 el("file").onchange=e=>{if(e.target.files[0])preview(e.target.files[0]);};
 el("retry").onclick=event=>{if(!secondTapOfStop(event))location.reload();};
-function back(){
- if(history.length===1||window.opener)window.close();
- else if(document.referrer)history.back();
+function wayBackToChat(){
+ if(history.length===1||window.opener)return ()=>window.close();
+ if(document.referrer)return ()=>history.back();
+ return null;
 }
-el("back").onclick=back;
 el("send").onclick=async event=>{
- if(secondTapOfStop(event))return;
+ if(el("send").ariaDisabled==="true"||secondTapOfStop(event))return;
  video.pause();
- el("send").disabled=el("retry").disabled=true;
+ el("send").ariaDisabled="true";
+ el("retry").disabled=true;
  message("送信中…");
  try{
  const image=await still;
@@ -251,9 +257,18 @@ el("send").onclick=async event=>{
  release();
  el("camera").hidden=true;
  el("done").hidden=false;
- setTimeout(back,1800);
+ el("done-heading").focus({preventScroll:true});
+ const goBack=wayBackToChat();
+ if(goBack){
+ el("back").hidden=false;
+ el("back").onclick=goBack;
+ setTimeout(goBack,1800);
+ }
  }catch{message("送れませんでした。もう一度お試しください。");}
- finally{el("send").disabled=el("retry").disabled=false;}
+ finally{
+ el("send").ariaDisabled="false";
+ el("retry").disabled=false;
+ }
 };
 openCamera();
 `;

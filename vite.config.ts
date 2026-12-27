@@ -23,6 +23,7 @@ const frameworkFreeScreens = {
   group: ["@tanstack/*", "**/routes/**", "**/router*"],
   message: "Screens must move to another framework unchanged. Use web/ui/navigation.tsx.",
 };
+const titleReadingTextAsKey = String.raw`\$[$\p{ID_Continue}.]*[\p{ID_Continue}&&[:^ascii:]]`;
 const wrappedUiSdk = { group: ["@ui-sdk/*"], message: "Wrap the UI SDK in web/ui." };
 
 export default defineConfig({
@@ -45,6 +46,20 @@ export default defineConfig({
       "vite-plus/prefer-vite-plus-imports": "error",
     },
     overrides: [
+      {
+        files: ["**/*.test.ts"],
+        rules: {
+          "vitest/valid-title": [
+            "error",
+            {
+              mustNotMatch: [
+                titleReadingTextAsKey,
+                "Put a space after $key. Vitest reads the letters that follow as part of the key and prints undefined.",
+              ],
+            },
+          ],
+        },
+      },
       ...[
         { files: ["src/modules/**"], allow: [] },
         { files: ["src/modules/*/application.ts"], allow: ["!./ports.ts"] },

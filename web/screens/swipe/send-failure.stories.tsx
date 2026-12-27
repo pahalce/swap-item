@@ -16,6 +16,7 @@ import {
   swipeStory,
   throwCard,
   topCard,
+  waitOutDoubleTap,
 } from "./story-kit.ts";
 
 const meta = {
@@ -59,6 +60,7 @@ export const 外せなかった: Story = {
   play: async ({ canvas }) => {
     await throwCard(160);
     await userEvent.click(await canvas.findByRole("button", { name: "ほしい 1件" }));
+    await waitOutDoubleTap();
 
     await userEvent.click(
       await screen.findByRole("button", { name: "フィルムカメラを「ほしい」から外す" }),
@@ -280,6 +282,7 @@ export const 外せないまま戻したカード: Story = {
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole("button", { name: "ほしい" }));
     await userEvent.click(await canvas.findByRole("button", { name: "ほしい 1件" }));
+    await waitOutDoubleTap();
     await userEvent.click(
       await screen.findByRole("button", { name: "フィルムカメラを「ほしい」から外す" }),
     );

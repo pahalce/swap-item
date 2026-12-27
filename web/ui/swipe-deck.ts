@@ -93,7 +93,7 @@ const swipeDeck = definePrimitive({
     let hints: Array<ReturnType<typeof setTimeout>> = [];
     let armed: Decision | null = null;
     let skipAnimation = false;
-    let suppressOpen = false;
+    let press = { canOpen: true };
 
     let last = { index: context.options().index, lift: 0 };
 
@@ -211,6 +211,7 @@ const swipeDeck = definePrimitive({
     }
 
     function sendAway(body: Body, decision: Decision, vx: number, vy: number, thrown: boolean) {
+      stopHint();
       const now = performance.now();
       const exit = exitFor(decision, size, { y: body.y.get(), vx, vy });
       body.decision = decision;
@@ -241,7 +242,6 @@ const swipeDeck = definePrimitive({
       }
       const side = decision === "like" ? 1 : -1;
       const vx = throwing?.vx ?? side * 0.9;
-      stopHint();
       const last = !entries()[context.options().index + 1];
       focusMessageNext =
         last && context.element("root")?.contains(body.el.ownerDocument.activeElement) === true;
@@ -410,7 +410,8 @@ const swipeDeck = definePrimitive({
         const caughtInFlight = !hinting && body.x.moving() && Math.hypot(from.x, from.y) > 4;
         body.x.set(from.x);
         body.y.set(from.y);
-        suppressOpen = caughtInFlight;
+        const current = { canOpen: !caughtInFlight };
+        press = current;
         const rect = el.getBoundingClientRect();
         const grip = {
           grip: gripAt((event.clientY - rect.top) / rect.height),
@@ -434,7 +435,8 @@ const swipeDeck = definePrimitive({
               }
             }
             run();
-            suppressOpen = moved = fillFollowsFinger = true;
+            current.canOpen = false;
+            moved = fillFollowsFinger = true;
           },
           onMove: ({ x, y, event: move }) => {
             for (const point of [...(move.getCoalescedEvents?.() ?? []), move]) {
@@ -453,7 +455,7 @@ const swipeDeck = definePrimitive({
           onEnd: (end, canceled) => {
             stopDrag = undefined;
             setTimeout(() => {
-              suppressOpen = false;
+              current.canOpen = true;
             }, clickAfterDragMs);
             setHolding(false);
             const vx = canceled ? 0 : speedX.velocity(end.timeStamp);
@@ -478,11 +480,7 @@ const swipeDeck = definePrimitive({
         });
       },
       open(key: string, event?: Event) {
-        if (suppressOpen) {
-          suppressOpen = false;
-          return;
-        }
-        if (top()?.key === key) {
+        if (press.canOpen && top()?.key === key) {
           dispatch(context, "onOpenCard", key, { reason: "press", event });
         }
       },

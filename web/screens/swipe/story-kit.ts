@@ -62,10 +62,11 @@ export const lineHeightRatio = (el: HTMLElement) => {
 };
 
 const longerThanDoubleTapMs = 550;
-export const waitOutDoubleTap = () =>
+export const pause = (ms: number) =>
   new Promise((resolve) => {
-    setTimeout(resolve, longerThanDoubleTapMs);
+    setTimeout(resolve, ms);
   });
+export const waitOutDoubleTap = () => pause(longerThanDoubleTapMs);
 export async function matchAndDecideLater() {
   await throwCard(160);
   const later = await screen.findByRole("button", { name: "あとで決める" });
