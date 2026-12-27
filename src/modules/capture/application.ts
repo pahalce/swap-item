@@ -19,7 +19,7 @@ export function captureActions(
   hash: (text: string) => Promise<Digest>,
   generateKey: () => string,
   now: () => number,
-  discardVideos?: (ids: Array<ItemId>) => Promise<void>,
+  discardVideos: (ids: Array<ItemId>) => Promise<void>,
 ) {
   return {
     async upload(token: string) {
@@ -44,9 +44,6 @@ export function captureActions(
     },
     async cleanup() {
       await store.expire(now());
-      if (!discardVideos) {
-        return;
-      }
       const abandoned = await store.videosWithoutCapture(100);
       if (abandoned.length) {
         await discardVideos(abandoned.map((video) => video.videoId));

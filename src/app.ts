@@ -36,7 +36,7 @@ function returnPathKeepingOffer(c: Context) {
 }
 async function pagesOf(c: Context<{ Bindings: Env }>) {
   const owner = await viewer(c);
-  return owner && services(c.env.DB).itemPages(owner);
+  return owner && services(c.env.DB, c.env.PHOTOS).itemPages(owner);
 }
 function unauthorized(c: Context<{ Bindings: Env }>, missing: boolean) {
   const guide = new URL("/guide", c.req.url).href;
@@ -78,7 +78,7 @@ export function createApp(screens: Screens) {
   app.get("/health", async (c) => {
     c.header("Cache-Control", "no-store");
     try {
-      await services(c.env.DB).healthy();
+      await services(c.env.DB, c.env.PHOTOS).healthy();
       return c.json({ status: "ok", database: "ok" });
     } catch (error) {
       console.error("D1 health check failed", error);
@@ -98,7 +98,7 @@ export function createApp(screens: Screens) {
     return c.html(guidePage(new URL(c.req.url).origin, nonce, reader));
   });
   app.get("/analysis-video/:token", async (c) => {
-    const video = await services(c.env.DB).analysisVideo(c.req.param("token"));
+    const video = await services(c.env.DB, c.env.PHOTOS).analysisVideo(c.req.param("token"));
     if (!video) {
       return c.body(null, 404);
     }
@@ -117,7 +117,7 @@ export function createApp(screens: Screens) {
     if (c.req.method === "POST" && !sameOrigin(c)) {
       return c.body(null, 403);
     }
-    const upload = await services(c.env.DB).captureUpload(c.req.param("token"));
+    const upload = await services(c.env.DB, c.env.PHOTOS).captureUpload(c.req.param("token"));
     if (!upload.ok) {
       if (upload.error === "capture_unavailable") {
         return c.text("このリンクは使えません。チャットでもう一度リンクをもらってください。", 410);
