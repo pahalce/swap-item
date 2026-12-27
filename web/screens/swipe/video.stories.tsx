@@ -183,7 +183,7 @@ export const 見送った品をもう一度見る: Story = {
   name: "見送った品をもう一度見る時、動画が最初から動き、5秒以内に止まること",
   args: {
     ...dealt(camera),
-    client: fakeClient({ deck: fn(async () => ({ ...deck, cards: [camera] })) }),
+    client: fakeClient({ deck: fn(async () => ({ ...deck, cards: [camera], hasPassed: true })) }),
   },
   play: async ({ canvas }) => {
     await untilMoved("フィルムカメラ", 500);

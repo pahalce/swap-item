@@ -139,6 +139,7 @@ const answer = (result: "届いた" | "送れなかった", pick: number): Opera
     };
     screen.state = reduce(screen.state, {
       type: "settled",
+      offerId: "渡す品",
       id: card.id,
       choice,
       delivered: result === "届いた" ? arrived[kind] : "unchanged",

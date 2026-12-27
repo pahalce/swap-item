@@ -12,6 +12,7 @@ import {
   fakeClient,
   game,
   lineHeightRatio,
+  matchAndDecideLater,
   swipeStory,
   throwCard,
   topCard,
@@ -202,11 +203,7 @@ export const 戻してもマッチが残る: Story = {
     data: { ...meta.args.data, deck: { ...deck, cards: cards.slice(1) } },
   },
   play: async ({ canvas }) => {
-    await throwCard(160);
-    const later = await screen.findByRole("button", { name: "あとで決める" });
-    await waitOutDoubleTap();
-    await userEvent.click(later);
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await matchAndDecideLater();
 
     await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
 
@@ -228,11 +225,7 @@ export const 戻した品を見送り直す: Story = {
     }),
   },
   play: async ({ args, canvas }) => {
-    await throwCard(160);
-    const later = await screen.findByRole("button", { name: "あとで決める" });
-    await waitOutDoubleTap();
-    await userEvent.click(later);
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await matchAndDecideLater();
     await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
     await canvas.findByRole("link", { name: /マッチ.*あなたが決めるマッチ1件/u });
 
@@ -243,6 +236,46 @@ export const 戻した品を見送り直す: Story = {
     await waitFor(() => expect(args.client.undo).toHaveBeenCalledTimes(2));
     await expect(
       canvas.getByRole("link", { name: /マッチ.*あなたが決めるマッチ1件/u }),
+    ).toBeVisible();
+  },
+};
+
+const matchedWithTwoOffers = {
+  args: {
+    client: fakeClient({ decide: fn(async ({ itemId }) => ({ proposalId: `p-${itemId}` })) }),
+  },
+  play: async ({ canvas }) => {
+    await matchAndDecideLater();
+    await userEvent.click(canvas.getByRole("combobox"));
+    await userEvent.click(await screen.findByRole("option", { name: "ボードゲーム" }));
+    await expectTop("フィルムカメラ");
+    await matchAndDecideLater();
+  },
+} satisfies Story;
+
+export const 渡す品2つとのマッチ: Story = {
+  ...matchedWithTwoOffers,
+  name: "同じ品が渡す品2つとマッチした時、決めるマッチが2件になること",
+  play: async (context) => {
+    await matchedWithTwoOffers.play(context);
+
+    await expect(
+      context.canvas.getByRole("link", { name: /マッチ.*あなたが決めるマッチ2件/u }),
+    ).toBeVisible();
+  },
+};
+
+export const 渡す品2つの片方を戻す: Story = {
+  ...matchedWithTwoOffers,
+  name: "同じ品が渡す品2つとマッチした後で片方を戻した時、もう片方のマッチが件数に残ること",
+  play: async (context) => {
+    const { canvas } = context;
+    await matchedWithTwoOffers.play(context);
+
+    await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
+
+    await expect(
+      await canvas.findByRole("link", { name: /マッチ.*あなたが決めるマッチ1件/u }),
     ).toBeVisible();
   },
 };
@@ -582,6 +615,7 @@ export const 見送り済みの品を外す: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.queryByRole("button", { name: seeAgain })).toBeNull();
     await userEvent.click(canvas.getByRole("button", { name: "ほしい 1件" }));
+    await waitOutDoubleTap();
 
     await userEvent.click(await screen.findByRole("button", { name: /から外す/u }));
 

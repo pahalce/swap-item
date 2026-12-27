@@ -2,6 +2,7 @@ import type { DealtCard, Deck, LikedCard } from "../../contract.ts";
 import type { Decision } from "../../ui/motion.ts";
 
 type Entry = { key: string; card: DealtCard; decision: Decision | null; choice: number };
+type Pair = { offerId: string; id: string };
 export type State = {
   offerId: string | null;
   deal: number;
@@ -11,10 +12,10 @@ export type State = {
   hasPassed: boolean | null;
   likes: ReadonlyArray<LikedCard>;
   delivered: ReadonlyArray<LikedCard>;
+  matched: ReadonlyArray<Pair>;
   lastChoices: Readonly<Record<string, number>>;
 };
-type Settled = {
-  id: string;
+type Settled = Pair & {
   choice: number;
   delivered: LikedCard | "none" | "unchanged";
 };
@@ -44,6 +45,7 @@ export function openDeck(offerId: string | null, deck: Deck | null, deal = 0): S
     hasPassed: deck?.hasPassed ?? null,
     likes,
     delivered: likes,
+    matched: [],
     lastChoices: {},
   };
 }
@@ -55,20 +57,29 @@ function withCard(cards: ReadonlyArray<LikedCard>, card: LikedCard) {
 const without = (cards: ReadonlyArray<LikedCard>, id: string) =>
   cards.filter((card) => card.id !== id);
 
-function settle(state: State, { id, choice, delivered: answer }: Settled): State {
-  const delivered =
-    answer === "unchanged"
-      ? state.delivered
-      : answer === "none"
-        ? without(state.delivered, id)
-        : withCard(state.delivered, answer);
-  if (state.lastChoices[id] !== choice) {
-    return { ...state, delivered };
+function deliver(state: State, { offerId, id, delivered: answer }: Settled): State {
+  if (answer === "unchanged") {
+    return state;
   }
-  const card = delivered.find((like) => like.id === id);
+  const others = state.matched.filter((pair) => pair.offerId !== offerId || pair.id !== id);
+  const matched = answer !== "none" && answer.match ? [...others, { offerId, id }] : others;
+  if (offerId !== state.offerId) {
+    return { ...state, matched };
+  }
+  const delivered =
+    answer === "none" ? without(state.delivered, id) : withCard(state.delivered, answer);
+  return { ...state, matched, delivered };
+}
+
+function settle(before: State, settled: Settled): State {
+  const state = deliver(before, settled);
+  const { id, choice } = settled;
+  if (state.lastChoices[id] !== choice) {
+    return state;
+  }
+  const card = state.delivered.find((like) => like.id === id);
   return {
     ...state,
-    delivered,
     likes: card ? withCard(state.likes, card) : without(state.likes, id),
   };
 }
@@ -76,7 +87,10 @@ function settle(state: State, { id, choice, delivered: answer }: Settled): State
 export function reduce(state: State, action: Action): State {
   switch (action.type) {
     case "dealt":
-      return openDeck(action.offerId, action.deck, state.deal + 1);
+      return {
+        ...openDeck(action.offerId, action.deck, state.deal + 1),
+        matched: state.matched,
+      };
     case "refilled": {
       if (action.offerId !== state.offerId) {
         return state;
