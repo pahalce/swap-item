@@ -33,6 +33,7 @@ const cardShrink = 0.055;
 const liftWidth = 0.8;
 const disarmBelow = 0.85;
 const clickAfterDragMs = 80;
+const hintDelayMs = 700;
 const hintLean = 56;
 const fillFade = { duration: 200, easing: "cubic-bezier(0.23, 1, 0.32, 1)" };
 const visibleDepth = 2;
@@ -87,8 +88,7 @@ const swipeDeck = definePrimitive({
     let hints: Array<ReturnType<typeof setTimeout>> = [];
     let armed: Decision | null = null;
     let skipAnimation = false;
-    let suppressOpen = false;
-    let allowOpenLater: ReturnType<typeof setTimeout> | undefined;
+    let press = { canOpen: true };
 
     let last = { index: context.options().index, lift: 0 };
 
@@ -312,7 +312,6 @@ const swipeDeck = definePrimitive({
     context.onOptions(arrange);
     context.onDestroy(() => {
       cancelAnimationFrame(frame);
-      stopHint();
       stopDrag?.();
       setHolding(false);
     });
@@ -327,7 +326,6 @@ const swipeDeck = definePrimitive({
     function undo(event?: Event) {
       const previous = entries()[context.options().index - 1];
       if (previous && !holding) {
-        stopHint();
         const button = context.element("undo");
         if (context.options().index === 1 && button === button?.ownerDocument.activeElement) {
           focusPassNext = true;
@@ -373,7 +371,6 @@ const swipeDeck = definePrimitive({
           return;
         }
         stopDrag?.();
-        clearTimeout(allowOpenLater);
         skipAnimation = false;
         const from = { x: body.x.get(), y: body.y.get() };
         const hinting = hints.length > 0;
@@ -382,7 +379,8 @@ const swipeDeck = definePrimitive({
         const caughtInFlight = !hinting && body.x.moving() && Math.hypot(from.x, from.y) > 4;
         body.x.set(from.x);
         body.y.set(from.y);
-        suppressOpen = caughtInFlight;
+        const current = { canOpen: !caughtInFlight };
+        press = current;
         const rect = el.getBoundingClientRect();
         const grip = {
           grip: gripAt((event.clientY - rect.top) / rect.height),
@@ -406,7 +404,8 @@ const swipeDeck = definePrimitive({
               }
             }
             run();
-            suppressOpen = moved = fillFollowsFinger = true;
+            current.canOpen = false;
+            moved = fillFollowsFinger = true;
           },
           onMove: ({ x, y, event: move }) => {
             for (const point of [...(move.getCoalescedEvents?.() ?? []), move]) {
@@ -424,8 +423,8 @@ const swipeDeck = definePrimitive({
           },
           onEnd: (end, canceled) => {
             stopDrag = undefined;
-            allowOpenLater = setTimeout(() => {
-              suppressOpen = false;
+            setTimeout(() => {
+              current.canOpen = true;
             }, clickAfterDragMs);
             setHolding(false);
             const vx = canceled ? 0 : speedX.velocity(end.timeStamp);
@@ -450,11 +449,7 @@ const swipeDeck = definePrimitive({
         });
       },
       open(key: string, event?: Event) {
-        if (suppressOpen) {
-          suppressOpen = false;
-          return;
-        }
-        if (top()?.key === key) {
+        if (press.canOpen && top()?.key === key) {
           dispatch(context, "onOpenCard", key, { reason: "press", event });
         }
       },
@@ -508,14 +503,12 @@ const swipeDeck = definePrimitive({
         }
       },
       hint() {
-        const body = topBody();
-        if (
-          context.options().hint &&
-          body &&
-          !holding &&
-          !prefersReducedMotion() &&
-          !body.x.moving()
-        ) {
+        const start = () => {
+          hints = [];
+          const body = topBody();
+          if (!context.options().hint || !body || prefersReducedMotion()) {
+            return;
+          }
           fillFollowsFinger = true;
           hints = [hintLean, -hintLean, 0, 0].map((x, step) =>
             setTimeout(() => {
@@ -527,7 +520,9 @@ const swipeDeck = definePrimitive({
               }
             }, step * 520),
           );
-        }
+        };
+        hints = [setTimeout(start, hintDelayMs)];
+        return stopHint;
       },
     };
   },
@@ -538,9 +533,9 @@ const swipeDeck = definePrimitive({
         const stopMeasuring = api.measure(el);
         const onKey = (event: KeyboardEvent) => api.keydown(event);
         doc.addEventListener("keydown", onKey);
-        const hinting = setTimeout(() => api.hint(), 700);
+        const stopHint = api.hint();
         return () => {
-          clearTimeout(hinting);
+          stopHint();
           stopMeasuring();
           doc.removeEventListener("keydown", onKey);
         };
