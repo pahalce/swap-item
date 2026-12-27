@@ -57,7 +57,6 @@ jobs:
     uses: ./.github/workflows/deploy.yml
     with:
       environment: staging
-      mode: staging
       database-id: 8023eb3b-fe2d-4ca7-b606-79c2f57c68c7
       url: https://swap-item-stg.peaceee-programming.workers.dev
       version-tag: ${{ github.sha }}

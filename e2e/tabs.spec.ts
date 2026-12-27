@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, me, test } from "./world.ts";
+import { expect, test } from "./world.ts";
 
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
@@ -33,10 +33,7 @@ for (const width of [340, 402, 850, 1280]) {
     for (let other = 0; other < 4; other++) {
       await world.item({ title: `品${other}`, owner: "c" });
     }
-    await world.proposal([
-      { owner: me, give: book, receive: kettle },
-      { owner: "b", give: kettle, receive: book },
-    ]);
+    await world.match(book, kettle);
     const placesOn = async (path: string) => {
       await page.goto(world.origin + path);
       await page.waitForLoadState("networkidle");

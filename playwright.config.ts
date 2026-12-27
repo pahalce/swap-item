@@ -7,7 +7,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
+  reporter: process.env.CI ? "github" : "list",
   use: { ignoreHTTPSErrors: true, locale: "ja-JP", trace: "on-first-retry" },
   projects: [
     { name: "chrome", use: devices["Desktop Chrome"] },

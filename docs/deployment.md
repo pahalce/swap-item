@@ -2,11 +2,6 @@
 
 トランクベース開発で、`main`だけを長く生きるブランチとして使う。作業ブランチは短く保ち、PRでCIが通ったら`main`へマージする。
 
-`main` へのマージでstagingに、`v*` タグで本番にデプロイする。
-
-- staging: <https://swap-item-stg.peaceee-programming.workers.dev/health>
-- production: <https://swap-item.peaceee-programming.workers.dev/health>
-
 ## ダッシュボードでの設定変更
 
 Workerの設定は`cloudflare.config.ts`を正とし、デプロイのたびにその内容で上書きする。ダッシュボードで変えたログ設定や通常の変数は、次のデプロイで元に戻る。例外は種類「Secret」の変数で、デプロイしても残る。

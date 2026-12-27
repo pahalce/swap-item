@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, matchesAndLikes, me, test } from "./world.ts";
+import { expect, matchesAndLikes, test } from "./world.ts";
 
 const doubledText = "--blink-settings=defaultFontSize=32";
 const narrowPhone = { width: 320, height: 568 };
@@ -66,10 +66,7 @@ test("ブラウザの文字を2倍にした時、注意書きを読んでから�
   await world.login();
   const book = await world.item({ title: "文庫本" });
   const kettle = await world.item({ title: "ケトル", owner: "b" });
-  const id = await world.proposal([
-    { owner: me, give: book, receive: kettle },
-    { owner: "b", give: kettle, receive: book },
-  ]);
+  const id = await world.match(book, kettle);
   await page.goto(`${world.origin}/items/proposals/${id}`);
   const approve = page.getByRole("button", { name: /交換する$/u });
   const final = page.getByLabel("返事").getByText("一度決めると取り消せません。").first();

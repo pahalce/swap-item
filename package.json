@@ -5,9 +5,7 @@
   "scripts": {
     "dev": "cf dev",
     "build": "cf build",
-    "typecheck": "cf workers types && tsc && tsc -p scripts && tsc -p web && tsc -p e2e",
     "db:generate": "drizzle-kit generate",
-    "lint": "vp lint",
     "test": "vp test",
     "test:mutation": "mutator --since $(git merge-base origin/main HEAD)",
     "test:stories": "vp test run --config vitest.browser.config.ts",
@@ -15,9 +13,6 @@
     "storybook": "storybook dev -p 6006",
     "db:migrate:local": "cf d1 migrations apply 79f97450-7cea-4b31-9721-43ca7fb31830 --local",
     "worktree:setup": "vpx ./scripts/setup-worktree.ts",
-    "knip": "knip",
-    "knip:production": "knip --production",
-    "knip:fix": "knip --fix",
     "prepare": "vp config && cf workers types",
     "seed:local": "node scripts/seed.ts --local"
   },
