@@ -1,5 +1,13 @@
-import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
-import type { DealtCard, Item, LikedCard, SwipeData } from "../../contract.ts";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
+import type { DealtCard, Deck, Item, LikedCard, SwipeData } from "../../contract.ts";
 import { failureOf } from "../../request-error.ts";
 import { announce } from "../../ui/announce.ts";
 import { brief, nameOf } from "../../ui/item.ts";
@@ -241,34 +249,53 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
     }
   };
 
-  const { hasMore, offerId } = state;
+  const askDeck = useCallback(
+    (offerId: string, onAnswer: (deck: Deck) => void) => {
+      let current = true;
+      let retry: ReturnType<typeof setTimeout> | undefined;
+      const ask = async () => {
+        await Promise.allSettled(queue.current.values());
+        try {
+          const deck = await client.deck(offerId);
+          if (current) {
+            onAnswer(deck);
+          }
+        } catch (error) {
+          if (current && explain(error, null) === "offline") {
+            retry = setTimeout(() => void ask(), retryMs);
+          }
+        }
+      };
+      void ask();
+      return () => {
+        current = false;
+        clearTimeout(retry);
+      };
+    },
+    [client, explain],
+  );
+
+  const { hasMore, hasPassed, lastChoices, offerId } = state;
   const dealtCount = state.entries.length;
   const runningLow = hasMore && dealtCount - state.index < refillBelow;
-  useEffect(() => {
-    if (!offerId || !runningLow) {
-      return;
-    }
-    let current = true;
-    let retry: ReturnType<typeof setTimeout> | undefined;
-    const refill = async () => {
-      await Promise.allSettled(queue.current.values());
-      try {
-        const deck = await client.deck(offerId);
-        if (current) {
-          dispatch({ type: "refilled", offerId, deck });
-        }
-      } catch (error) {
-        if (current && explain(error, null) === "offline") {
-          retry = setTimeout(() => void refill(), retryMs);
-        }
-      }
-    };
-    void refill();
-    return () => {
-      current = false;
-      clearTimeout(retry);
-    };
-  }, [client, explain, offerId, runningLow, dealtCount]);
+  useEffect(
+    () =>
+      offerId && runningLow
+        ? askDeck(offerId, (deck) => dispatch({ type: "refilled", offerId, deck }))
+        : undefined,
+    [askDeck, offerId, runningLow, dealtCount],
+  );
+
+  const passesUnknown = !hasMore && state.index === dealtCount && hasPassed === null;
+  useEffect(
+    () =>
+      offerId && passesUnknown
+        ? askDeck(offerId, (deck) =>
+            dispatch({ type: "recounted", offerId, hasPassed: deck.hasPassed }),
+          )
+        : undefined,
+    [askDeck, offerId, passesUnknown, lastChoices],
+  );
 
   useEffect(() => {
     const sending = queue.current;
@@ -283,7 +310,6 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
   const closeMatch = () => setMatches((all) => all.slice(1));
   return {
     ...state,
-    hasPassed: state.hasPassed || state.entries.some(({ decision }) => decision === "pass"),
     match: matches[0] ?? null,
     unanswered: data.unanswered + made.size,
     shownOfferId: picked ?? state.offerId,

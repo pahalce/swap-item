@@ -8,7 +8,7 @@ export type State = {
   entries: ReadonlyArray<Entry>;
   index: number;
   hasMore: boolean;
-  hasPassed: boolean;
+  hasPassed: boolean | null;
   likes: ReadonlyArray<LikedCard>;
   delivered: ReadonlyArray<LikedCard>;
   lastChoices: Readonly<Record<string, number>>;
@@ -21,6 +21,7 @@ type Settled = {
 type Action =
   | { type: "dealt"; offerId: string; deck: Deck }
   | { type: "refilled"; offerId: string; deck: Deck }
+  | { type: "recounted"; offerId: string; hasPassed: boolean }
   | { type: "decided"; key: string; decision: Decision; choice: number }
   | { type: "undone"; key: string; choice: number }
   | { type: "returned"; card: DealtCard; choice: number }
@@ -40,7 +41,7 @@ export function openDeck(offerId: string | null, deck: Deck | null, deal = 0): S
     entries: fresh(deck?.cards ?? [], deal),
     index: 0,
     hasMore: deck?.hasMore ?? false,
-    hasPassed: deck?.hasPassed ?? false,
+    hasPassed: deck?.hasPassed ?? null,
     likes,
     delivered: likes,
     lastChoices: {},
@@ -86,9 +87,10 @@ export function reduce(state: State, action: Action): State {
         ...state,
         entries: [...state.entries, ...fresh(added, state.deal)],
         hasMore: action.deck.hasMore,
-        hasPassed: action.deck.hasPassed,
       };
     }
+    case "recounted":
+      return action.offerId === state.offerId ? { ...state, hasPassed: action.hasPassed } : state;
     case "decided": {
       const entry = state.entries[state.index];
       if (entry?.key !== action.key) {
@@ -103,6 +105,7 @@ export function reduce(state: State, action: Action): State {
           choice: action.choice,
         }),
         index: state.index + 1,
+        hasPassed: null,
         likes:
           action.decision === "like"
             ? [{ ...entry.card, match: null, ended: false }, ...others]
@@ -140,6 +143,7 @@ export function reduce(state: State, action: Action): State {
     case "unliked":
       return {
         ...state,
+        hasPassed: null,
         likes: without(state.likes, action.id),
         lastChoices: { ...state.lastChoices, [action.id]: action.choice },
       };

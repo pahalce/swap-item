@@ -31,7 +31,7 @@ export function swipeActions(
         repo.isOffered(owner, itemId),
         repo.undecidedWithOneExtra(owner, itemId, deckSize),
         repo.liked(owner, itemId),
-        repo.hasPassed(owner),
+        repo.hasPassed(owner, itemId),
       ]);
       const { shown, hasMore } = page(undecided, deckSize);
       return offered ? ok({ cards: shown, hasMore, hasPassed, likes }) : err("item_not_offered");
