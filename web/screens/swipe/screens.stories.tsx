@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { SwipeScreen } from "./screen.tsx";
-import type { DealtCard } from "../../contract.ts";
+import type { DealtCard, Deck } from "../../contract.ts";
 import type { SwipeClient } from "./client.ts";
 import {
   book,
@@ -422,7 +422,53 @@ export const 見送ってもマッチが残る: Story = {
 
     await screen.findByText("「フィルムカメラ」とのマッチは残っています");
     await expect(canvas.getByRole("heading", { name: "全部見ました" })).toBeVisible();
-    await expect(canvas.queryByRole("button", { name: seeAgain })).toBeNull();
+    await waitFor(() =>
+      expect(canvas.queryByRole("button", { name: seeAgain, hidden: true })).toBeNull(),
+    );
+  },
+};
+
+const slowPass = Promise.withResolvers<null>();
+const passArrived = fn(() => slowPass.promise);
+export const 見送りが遅れて届く: Story = {
+  name: "最後の品の見送りが遅れて届いた時、届いた後の答えで、見直すボタンが出ること",
+  args: {
+    data: { ...meta.args.data, deck: { ...deck, cards: cards.slice(0, 1) } },
+    client: fakeClient({
+      decide: passArrived,
+      deck: fn(async () => ({
+        ...deck,
+        cards: [],
+        hasPassed: passArrived.mock.settledResults.some(({ type }) => type === "fulfilled"),
+      })),
+    }),
+  },
+  play: async ({ canvas }) => {
+    await throwCard(-160);
+    await canvas.findByRole("heading", { name: "全部見ました" });
+
+    slowPass.resolve(null);
+
+    await expect(await canvas.findByRole("button", { name: seeAgain })).toBeVisible();
+  },
+};
+
+const slowDeck = Promise.withResolvers<Deck>();
+export const 見直せるか確かめる間: Story = {
+  name: "もう一度見られる品があると後から分かった時、先に出ていた案内の位置が動かないこと",
+  args: {
+    data: { ...meta.args.data, deck: { ...deck, cards: cards.slice(0, 1) } },
+    client: fakeClient({ deck: fn(() => slowDeck.promise) }),
+  },
+  play: async ({ canvas }) => {
+    await throwCard(-160);
+    const heading = await canvas.findByRole("heading", { name: "全部見ました" });
+    const before = heading.getBoundingClientRect().top;
+
+    slowDeck.resolve({ ...deck, cards: [], hasPassed: true });
+
+    await canvas.findByRole("button", { name: seeAgain });
+    await expect(heading.getBoundingClientRect().top).toBe(before);
   },
 };
 
@@ -441,9 +487,9 @@ export const 見送り済みの品を外す: Story = {
 
     await userEvent.click(await screen.findByRole("button", { name: /から外す/u }));
 
-    await expect(
-      await canvas.findByRole("button", { name: seeAgain, hidden: true }),
-    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(canvas.getByRole("button", { name: seeAgain, hidden: true })).toBeVisible(),
+    );
   },
 };
 

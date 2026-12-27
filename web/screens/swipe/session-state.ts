@@ -122,7 +122,6 @@ export function reduce(state: State, action: Action): State {
           .with(state.index - 1, { ...entry, decision: null, choice: action.choice })
           .filter(({ card }, at) => at < state.index || card.id !== entry.card.id),
         index: state.index - 1,
-        hasPassed: null,
         likes: without(state.likes, entry.card.id),
         lastChoices: { ...state.lastChoices, [entry.card.id]: action.choice },
       };

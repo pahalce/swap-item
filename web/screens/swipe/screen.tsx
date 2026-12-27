@@ -215,16 +215,16 @@ export function SwipeScreen({
           マッチを見る
         </Link>
       ) : null}
-      {session.hasPassed ? (
+      {session.hasPassed === false ? null : (
         <button
           type="button"
           disabled={session.loading}
           onClick={session.startOver}
-          className={`mt-12 ${buttonStyle("quiet")}`}
+          className={`mt-12 ${session.hasPassed ? "" : "invisible"} ${buttonStyle("quiet")}`}
         >
           見送った品をもう一度見る
         </button>
-      ) : null}
+      )}
     </Message>
   );
   return (
