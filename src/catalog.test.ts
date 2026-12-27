@@ -569,12 +569,12 @@ describe("動画を確認してから会話で登録", () => {
     const declined = await register(final, false);
     const before = await callTool(env(), token, "list_items");
     const results = await Promise.all([register(final, true), register(final, true)]);
-    expect(stale).toEqual(rejected("確認内容が古いか期限切れ"));
+    expect(stale).toEqual(rejected("同意を得た登録案が最新でないか、期限が切れています"));
     expect(declined).toEqual(rejected("入力形式を確認してください。confirmed: "));
     expect(before).toEqual([]);
     expect(results).toHaveLength(2);
     expect(results).toContainEqual(expect.objectContaining({ title: "一眼レフ" }));
-    expect(results).toContainEqual(rejected("確認内容が古いか期限切れ"));
+    expect(results).toContainEqual(rejected("同意を得た登録案が最新でないか、期限が切れています"));
     expect(await callTool(env(), token, "list_items")).toMatchObject([
       { title: "一眼レフ", status: "private" },
     ]);

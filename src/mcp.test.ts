@@ -59,7 +59,7 @@ describe("交換基盤", () => {
     const decision = await vote("c", id);
 
     expect(edit).toEqual(rejected("見つかりません"));
-    expect(decision).toEqual(rejected("返事のできるマッチがありません"));
+    expect(decision).toEqual(rejected("返事ができるマッチが見つかりません"));
     expect(await call("c", "list_items")).toEqual([]);
     expect(await call("c", "list_proposals")).toEqual([]);
     expect(await call("a", "list_proposals")).toMatchObject([{ status: "pending" }]);
@@ -303,7 +303,9 @@ describe("自由探索と、自分の品をほしい人", () => {
       expect(result).toEqual({
         candidates: [],
         hasMore: false,
-        hint: expect.stringMatching(/ほしい人がいないとは限りません.*register_interest/u),
+        hint: expect.stringMatching(
+          /「ほしい人がいない」とは伝えないでください.*register_interest/u,
+        ),
       });
     },
   );

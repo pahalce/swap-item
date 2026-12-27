@@ -71,7 +71,7 @@ describe("交換の提案と回答", () => {
     const results = await Promise.all([vote("b", b), vote("c", c)]);
 
     expect(results).toContainEqual({ status: "accepted" });
-    expect(results).toContainEqual(rejected("返事のできるマッチがありません"));
+    expect(results).toContainEqual(rejected("返事ができるマッチが見つかりません"));
     expect(await call("a", "list_proposals")).toEqual(
       expect.arrayContaining([expect.objectContaining({ status: "cancelled" })]),
     );
@@ -83,7 +83,7 @@ describe("交換の提案と回答", () => {
 
     await call("a", "set_visibility", { itemId, searchable: false });
 
-    expect(await vote("a", id)).toEqual(rejected("返事のできるマッチがありません"));
+    expect(await vote("a", id)).toEqual(rejected("返事ができるマッチが見つかりません"));
     expect(await call("b", "list_proposals")).toMatchObject([{ status: "cancelled" }]);
   });
 });

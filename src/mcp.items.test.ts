@@ -120,7 +120,7 @@ describe("操作できない理由の案内", () => {
 
     const result = await call("a", "get_capture_video", { captureId });
 
-    expect(result).toEqual(rejected("撮影がまだ確定"));
+    expect(result).toEqual(rejected("動画がまだ届いていません"));
   });
 
   it("撮影した動画を取得する前に登録案を出した時、動画の確認を促す理由を返すこと", async () => {
