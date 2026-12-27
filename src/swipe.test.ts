@@ -488,7 +488,7 @@ describe("スワイプの記録", () => {
     },
   );
   it("別のサイトから送られた時、403を返し記録しないこと", async () => {
-    const { owner, deck } = await member();
+    const { cookie, owner, deck } = await member();
     const mine = await add(owner, "本");
     const camera = await add("other", "カメラ");
 
@@ -496,7 +496,7 @@ describe("スワイプの記録", () => {
       origin + "/items/swipe/decisions",
       {
         method: "POST",
-        headers: { origin: "https://evil.example" },
+        headers: { cookie, origin: "https://evil.example" },
         body: JSON.stringify({ itemId: mine, targetId: camera, decision: "pass" }),
       },
       env(),
