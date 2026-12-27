@@ -137,6 +137,17 @@ describe("検索と候補の並び", () => {
     expect(found(result)).toEqual([two, one]);
   });
 
+  it("品名が大文字でタグが全角の品がある時、同じ表記の言葉とタグで見つかること", async () => {
+    const me = await connected();
+    const cd = await storeItem(d1.db, { owner: "other", title: "CD", tags: ["ＣＤ"] });
+
+    const byWord = await me.call("search_items", { keywords: ["CD"] });
+    const byTag = await me.call("search_items", { tags: ["ＣＤ"] });
+
+    expect(found(byWord)).toEqual([cd]);
+    expect(found(byTag)).toEqual([cd]);
+  });
+
   it("候補が表示件数を超える時、続きがあると伝え、除外した品は返さないこと", async () => {
     const me = await connected();
     const itemId = await storeItem(d1.db, { owner: me.owner, tags: ["本"] });
