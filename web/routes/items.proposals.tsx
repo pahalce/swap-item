@@ -5,7 +5,7 @@ import {
   useParams,
   useRouter,
 } from "@tanstack/react-router";
-import { useCallback, useEffect } from "react";
+import { useEffect } from "react";
 import { titled } from "../document.ts";
 import { MatchesScreen } from "../screens/matches/screen.tsx";
 import { CannotLoad } from "../ui/cannot-load.tsx";
@@ -30,10 +30,8 @@ function Matches() {
     return () => removeEventListener("pageshow", refreshAfterBack);
   }, [router]);
 
-  const forgetOldDeck = useCallback(
-    () => router.clearCache({ filter: ({ routeId }) => routeId === "/items/swipe" }),
-    [router],
-  );
+  const forgetOldDeck = () =>
+    router.clearCache({ filter: ({ routeId }) => routeId === "/items/swipe" });
   return (
     <MatchesScreen
       loaded={loaded}

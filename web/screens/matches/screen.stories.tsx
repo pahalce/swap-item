@@ -51,7 +51,6 @@ function Matches({
       value={{
         Link: ({ ready: _, children, ...props }) => <a {...props}>{children}</a>,
         go: fn(),
-        restart: fn(),
         reload,
       }}
     >
@@ -63,9 +62,6 @@ function Matches({
 const meta = {
   title: "マッチ/画面",
   component: Matches,
-  beforeEach: () => {
-    reload.mockClear();
-  },
   args: {
     data: having(undecided),
     opened: null,

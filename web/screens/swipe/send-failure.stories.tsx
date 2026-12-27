@@ -8,8 +8,9 @@ import {
   deck,
   expectTop,
   fakeClient,
-  game,
+  refuse,
   shiftOf,
+  swipeStory,
   throwCard,
   topCard,
 } from "./story-kit.ts";
@@ -17,12 +18,7 @@ import {
 const meta = {
   title: "スワイプ/送信の失敗",
   component: SwipeScreen,
-  beforeEach: () => () => toaster.dismiss(),
-  args: {
-    data: { offers: [book, game], unpublished: 0, unanswered: 0, offerId: book.id, deck },
-    client: fakeClient(),
-    hint: (): boolean => false,
-  },
+  ...swipeStory,
 } satisfies Meta<typeof SwipeScreen>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -55,11 +51,7 @@ export const 送れなかった: Story = {
 export const 外せなかった: Story = {
   name: "「ほしい」から外す操作を送れなかった時、一覧に戻ること",
   args: {
-    client: fakeClient({
-      undo: fn(async () => {
-        throw new RequestError("offline");
-      }),
-    }),
+    client: fakeClient({ undo: refuse("offline") }),
   },
   play: async ({ canvas }) => {
     await throwCard(160);
@@ -79,11 +71,7 @@ export const 外せなかった: Story = {
 export const 渡す品がなくなった: Story = {
   name: "渡す品が交換済みになっていた時、選び直せると伝えること",
   args: {
-    client: fakeClient({
-      decide: fn(async () => {
-        throw new RequestError("no_offer");
-      }),
-    }),
+    client: fakeClient({ decide: refuse("no_offer") }),
   },
   play: async () => {
     await throwCard(160);
@@ -96,11 +84,7 @@ export const 渡す品がなくなった: Story = {
 export const 出し直しの取り消し: Story = {
   name: "送れなかったカードを自分で戻した時、同じカードが二度出ないこと",
   args: {
-    client: fakeClient({
-      decide: fn(async () => {
-        throw new RequestError("offline");
-      }),
-    }),
+    client: fakeClient({ decide: refuse("offline") }),
   },
   play: async ({ canvas }) => {
     await throwCard(160);
@@ -312,9 +296,7 @@ export const 外せないまま戻したカード: Story = {
   },
 };
 
-const unsent = fn(async () => {
-  throw new RequestError("offline");
-});
+const unsent = refuse("offline");
 export const 届かないまま戻したカード: Story = {
   name: "「ほしい」と「戻す」がどちらも送れなかった時、「ほしい」に入らないこと",
   args: { client: fakeClient({ decide: unsent, undo: unsent }) },

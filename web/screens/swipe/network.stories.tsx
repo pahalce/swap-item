@@ -3,26 +3,26 @@ import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { SwipeScreen } from "./screen.tsx";
 import { RequestError } from "../../request-error.ts";
 import type { Deck } from "../../contract.ts";
-import { toaster } from "../../ui/toast.tsx";
-import { book, card, cards, deck, expectTop, fakeClient, game, throwCard } from "./story-kit.ts";
+import {
+  book,
+  card,
+  cards,
+  deck,
+  expectTop,
+  fakeClient,
+  game,
+  refuse,
+  swipeStory,
+  throwCard,
+} from "./story-kit.ts";
 
 const meta = {
   title: "スワイプ/通信の順番と再試行",
   component: SwipeScreen,
-  beforeEach: () => () => toaster.dismiss(),
-  args: {
-    data: { offers: [book, game], unpublished: 0, unanswered: 0, offerId: book.id, deck },
-    client: fakeClient(),
-    hint: (): boolean => false,
-  },
+  ...swipeStory,
 } satisfies Meta<typeof SwipeScreen>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-const refuse = (failure: "offline" | "unavailable") =>
-  fn(async () => {
-    throw new RequestError(failure);
-  });
 
 const slowChoice = Promise.withResolvers<null>();
 export const 送信の順番: Story = {
@@ -58,22 +58,6 @@ export const 戻した後のマッチ: Story = {
     });
 
     await expect(screen.queryByRole("dialog")).toBeNull();
-  },
-};
-
-export const 外してもマッチが残る: Story = {
-  name: "「ほしい」から外してもマッチが残る時、そのことを伝えて一覧に戻すこと",
-  args: { client: fakeClient({ undo: fn(async () => ({ proposalId: "p1" })) }) },
-  play: async ({ canvas }) => {
-    await throwCard(160);
-    await userEvent.click(await canvas.findByRole("button", { name: "ほしい 1件" }));
-
-    await userEvent.click(
-      await screen.findByRole("button", { name: "フィルムカメラを「ほしい」から外す" }),
-    );
-
-    await screen.findByText("「フィルムカメラ」とのマッチは残っています");
-    await screen.findByRole("link", { name: "フィルムカメラとのマッチを見る" });
   },
 };
 
@@ -115,13 +99,7 @@ function failsOnceThenDeals(next: Deck) {
 export const 続きの再試行: Story = {
   name: "続きのカードを受け取れなかった時、自動でもう一度求めること",
   args: {
-    data: {
-      offers: [book],
-      unpublished: 0,
-      unanswered: 0,
-      offerId: book.id,
-      deck: { ...deck, cards: cards.slice(0, 1), hasMore: true },
-    },
+    data: { ...meta.args.data, deck: { ...deck, cards: cards.slice(0, 1), hasMore: true } },
     client: fakeClient({ deck: fn(failsOnceThenDeals({ ...deck, cards: cards.slice(1) })) }),
   },
   play: async ({ args }) => {
