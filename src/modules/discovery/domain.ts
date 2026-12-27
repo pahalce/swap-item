@@ -63,7 +63,7 @@ const some = pipe(
 export const card = object({ ...itemView.entries, tags, wantsYours: some });
 export type Card = InferOutput<typeof card>;
 export const liked = object({
-  ...card.entries,
+  ...itemView.entries,
   match: nullable(pipe(string(), parseJson(), object({ proposalId, answered: some }))),
   ended: some,
 });

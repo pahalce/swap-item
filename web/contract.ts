@@ -25,7 +25,7 @@ export const matchesData = object({
 
 const dealt = object({ ...taggedItem.entries, wantsYours: boolean() });
 const liked = object({
-  ...dealt.entries,
+  ...item.entries,
   match: nullable(object({ proposalId: string(), answered: boolean() })),
   ended: boolean(),
 });
@@ -36,7 +36,7 @@ export const deck = object({
   likes: array(liked),
 });
 export const swipeData = object({
-  offers: array(taggedItem),
+  offers: array(item),
   unpublished: number(),
   unanswered: number(),
   offerId: nullable(string()),
