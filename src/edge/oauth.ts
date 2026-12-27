@@ -18,6 +18,7 @@ const scopeForAllTools = "swap";
 const authorizePath = "/oauth/authorize";
 const dayInSeconds = 24 * 60 * 60;
 const idleConnectionLifetime = 90 * dayInSeconds;
+const registrationLifetimeRenewedAtHalf = 2 * idleConnectionLifetime;
 
 const resourceOf = (origin: string) => origin + "/mcp";
 const metadataPath = "/.well-known/oauth-protected-resource";
@@ -37,6 +38,7 @@ function authorizationServer(origin: string) {
     accessTokenTTL: 60 * 60,
     refreshTokenTTL: idleConnectionLifetime,
     refreshTokenIdleTTL: idleConnectionLifetime,
+    clientRegistrationTTL: registrationLifetimeRenewedAtHalf,
     clientRegistrationCallback({ clientMetadata }) {
       const asked = safeParse(registration, clientMetadata);
       if (asked.success && asked.output.redirect_uris.every((uri) => appAt(uri))) {
