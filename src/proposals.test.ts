@@ -169,7 +169,7 @@ describe("マッチの情報", () => {
       status: 403,
     },
     { name: "決められた値ではない", decision: "maybe", from: origin, status: 400 },
-  ])("返事が$name時、マッチが変わらないこと", async ({ decision, from, status }) => {
+  ])("返事が $name 時、マッチが変わらないこと", async ({ decision, from, status }) => {
     const { taro, id } = await matched();
 
     const response = await taro.answer(id, decision, { from });
@@ -200,7 +200,7 @@ describe("マッチの情報", () => {
     { name: "すべて非公開の", state: "private", stock: "unpublished" },
     { name: "公開されている", state: "listed", stock: "ready" },
   ] as const)(
-    "渡す品が$name時、次にすることを選べるよう$stockと届くこと",
+    "渡す品が $name 時、次にすることを選べるよう $stock と届くこと",
     async ({ state, stock }) => {
       const taro = await member("taro");
       if (state) {
