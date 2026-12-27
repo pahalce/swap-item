@@ -103,7 +103,7 @@ export function SwipeDeck({
   onUndo,
   onOpen,
   onHoldingChange,
-  hint = false,
+  hint,
   loading,
   empty,
 }: {
@@ -113,7 +113,7 @@ export function SwipeDeck({
   onUndo: (key: string) => void;
   onOpen: (key: string) => void;
   onHoldingChange?: (holding: boolean) => void;
-  hint?: boolean;
+  hint: () => boolean;
   loading: boolean;
   empty: ReactNode;
 }) {

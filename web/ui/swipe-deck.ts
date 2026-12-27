@@ -25,7 +25,7 @@ type SwipeDeckOptions = {
   onUndo?: (key: string, details: ChangeDetails<string>) => void;
   onOpenCard?: (key: string, details: ChangeDetails<string>) => void;
   onHoldingChange?: (holding: boolean) => void;
-  hint?: boolean;
+  hint: () => boolean;
 };
 
 const cardPeek = 13;
@@ -34,11 +34,17 @@ const liftWidth = 0.8;
 const disarmBelow = 0.85;
 const clickAfterDragMs = 80;
 const hintLean = 56;
+const hintDelayMs = 700;
 const fillFade = { duration: 200, easing: "cubic-bezier(0.23, 1, 0.32, 1)" };
 const visibleDepth = 2;
 
 const isElement = (target: EventTarget | null): target is Element =>
   target !== null && "closest" in target;
+
+function isWithinReach(el: HTMLElement) {
+  const { x, y, width, height } = el.getBoundingClientRect();
+  return el.contains(el.ownerDocument.elementFromPoint(x + width / 2, y + height / 2));
+}
 
 type Body = ReturnType<typeof createBody>;
 function createBody(el: HTMLElement, depth: number) {
@@ -69,7 +75,7 @@ const swipeDeck = definePrimitive({
     onUndo: "callback",
     onOpenCard: "callback",
     onHoldingChange: "callback",
-    hint: "boolean",
+    hint: "action",
   },
   state: ({ entries, index }: SwipeDeckOptions) => ({ entries, index }),
   sync: ({ entries, index }: SwipeDeckOptions) => ({ entries, index }),
@@ -335,6 +341,28 @@ const swipeDeck = definePrimitive({
       }
     }
 
+    function playHint(body: Body) {
+      if (
+        isWithinReach(body.el) &&
+        !holding &&
+        !prefersReducedMotion() &&
+        !body.x.moving() &&
+        context.options().hint()
+      ) {
+        fillFollowsFinger = true;
+        hints = [hintLean, -hintLean, 0, 0].map((x, step) =>
+          setTimeout(() => {
+            body.x.to(x, springs.hint, performance.now());
+            run();
+            const stillAgain = step === 3;
+            if (stillAgain) {
+              hints = [];
+            }
+          }, step * 520),
+        );
+      }
+    }
+
     return {
       undo,
       measure(root: HTMLElement) {
@@ -362,7 +390,9 @@ const swipeDeck = definePrimitive({
         }
         bodies.set(key, body);
         render();
+        const hinting = setTimeout(() => requestAnimationFrame(() => playHint(body)), hintDelayMs);
         return () => {
+          clearTimeout(hinting);
           bodies.delete(key);
         };
       },
@@ -505,28 +535,6 @@ const swipeDeck = definePrimitive({
           }
         }
       },
-      hint() {
-        const body = topBody();
-        if (
-          context.options().hint &&
-          body &&
-          !holding &&
-          !prefersReducedMotion() &&
-          !body.x.moving()
-        ) {
-          fillFollowsFinger = true;
-          hints = [hintLean, -hintLean, 0, 0].map((x, step) =>
-            setTimeout(() => {
-              body.x.to(x, springs.hint, performance.now());
-              run();
-              const stillAgain = step === 3;
-              if (stillAgain) {
-                hints = [];
-              }
-            }, step * 520),
-          );
-        }
-      },
     };
   },
   slots: (slot) => ({
@@ -536,9 +544,7 @@ const swipeDeck = definePrimitive({
         const stopMeasuring = api.measure(el);
         const onKey = (event: KeyboardEvent) => api.keydown(event);
         doc.addEventListener("keydown", onKey);
-        const hinting = setTimeout(() => api.hint(), 700);
         return () => {
-          clearTimeout(hinting);
           stopMeasuring();
           doc.removeEventListener("keydown", onKey);
         };

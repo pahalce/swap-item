@@ -56,6 +56,11 @@ export const shiftOf = (el: HTMLElement, x = 0, y = 0) =>
 export const expectTop = (name: string) =>
   waitFor(() => expect(within(topCard()).getByRole("heading")).toHaveTextContent(name));
 
+export const lineHeightRatio = (el: HTMLElement) => {
+  const { lineHeight, fontSize } = getComputedStyle(el);
+  return Number.parseFloat(lineHeight) / Number.parseFloat(fontSize);
+};
+
 const longerThanDoubleTapMs = 550;
 export const waitOutDoubleTap = () =>
   new Promise((resolve) => {
