@@ -23,7 +23,7 @@ export function setupMcp() {
   async function rpc(user: string, method: string, params: unknown) {
     return mcpRequest({ DB: d1.db, PHOTOS: d1.photos }, await tokenOf(user), method, params);
   }
-  async function call(user: string, name: string, args: unknown = {}) {
+  async function call(user: string, name: string, args?: unknown) {
     const res = await rpc(user, "tools/call", { name, arguments: args });
     const data = await res.json();
     const result = safeParse(

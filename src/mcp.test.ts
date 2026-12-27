@@ -5,7 +5,7 @@ import { origin } from "../tests/google.ts";
 import { book, rejected, setupMcp } from "../tests/mcp.ts";
 import app from "../tests/app.ts";
 
-const { d1, rpc, call, message, publish, list, register, like, match, vote } = setupMcp();
+const { d1, rpc, call, publish, list, register, like, match, vote } = setupMcp();
 
 describe("交換基盤", () => {
   it("無効なトークンでMCPを呼んだ時、つなぎ直しが要る理由と手順をJSON-RPCのエラーで返すこと", async () => {
@@ -95,20 +95,34 @@ describe("交換基盤", () => {
     { field: "video", input: { videoAnalysis: book, video: "data:video/mp4;base64,AAAA" } },
     { field: "owner", input: { videoAnalysis: book, owner: "b" } },
   ])(
-    "登録内容の $field が不正な時、項目名を含む入力形式のエラーを返すこと",
+    "登録内容の $field が不正な時、項目名を含む入力形式のエラーを日本語で返すこと",
     async ({ field, input }) => {
       const captureId = "a".repeat(64);
 
-      const result = await message("review_item", { captureId, ...input });
+      const result = await call("a", "review_item", { captureId, ...input });
 
       expect(result).toEqual({
-        status: 400,
-        message: expect.stringMatching(
-          new RegExp(`^入力形式を確認してください。.*${field}: `, "u"),
+        rejected: expect.stringMatching(
+          new RegExp(`^"入力形式を確認してください。.*${field}: `, "u"),
         ),
       });
     },
   );
+
+  it("引数を付けずに品の削除を頼んだ時、足りない項目名を日本語で返すこと", async () => {
+    const result = await call("a", "remove_item");
+
+    expect(result).toEqual(rejected("入力形式を確認してください。itemId: "));
+  });
+
+  it("自分の品のIDに余分な項目を付けて削除を頼んだ時、断って品を残すこと", async () => {
+    const itemId = await list("a", "本");
+
+    const result = await call("a", "remove_item", { itemId, owner: "a" });
+
+    expect(result).toEqual(rejected("入力形式を確認してください。owner: "));
+    expect(await call("a", "list_items")).toMatchObject([{ id: itemId }]);
+  });
 });
 
 describe("MCPのツールの想定外の失敗", () => {
@@ -248,9 +262,9 @@ describe("自由探索と、自分の品をほしい人", () => {
   it("上限を超える引数を指定した時、項目名を含むエラーを返すこと", async () => {
     const body = { keywords: ["本"], limit: 50 };
 
-    const result = await message("search_items", body);
+    const result = await call("a", "search_items", body);
 
-    expect(result).toEqual({ status: 400, message: expect.stringContaining("limit") });
+    expect(result).toEqual(rejected("入力形式を確認してください。limit: "));
   });
 });
 

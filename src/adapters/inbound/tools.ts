@@ -18,11 +18,20 @@ const operations = [
   ...matchingOperations,
   ...exchangeOperations,
 ];
-function standardSchema<T extends GenericSchema>(schema: T) {
+
+const leaveValidationToExecute = (value: unknown) => ({ value });
+
+function publishedSchema(schema: GenericSchema) {
   const standard = toStandardJsonSchema(schema)["~standard"];
   const input: typeof standard.jsonSchema.input = (options) =>
     standard.jsonSchema.input({ ...options, libraryOptions: jsonSchemaConfig });
-  return { "~standard": { ...standard, jsonSchema: { ...standard.jsonSchema, input } } };
+  return {
+    "~standard": {
+      ...standard,
+      validate: leaveValidationToExecute,
+      jsonSchema: { ...standard.jsonSchema, input },
+    },
+  };
 }
 
 export function specification(origin: string) {
@@ -94,7 +103,7 @@ export async function handleMcp(req: Request, actions: Actions) {
   for (const tool of operations) {
     server.registerTool(
       tool.name,
-      { ...tool.config, inputSchema: standardSchema(tool.config.inputSchema) },
+      { ...tool.config, inputSchema: publishedSchema(tool.config.inputSchema) },
       async (input: unknown) => {
         const { value, isError } = await tool.execute(input, actions).catch((error: unknown) => {
           console.error(`MCP tool ${tool.name} failed`, error);
