@@ -7,13 +7,17 @@ import { createServer } from "node:http";
 import { connect } from "node:net";
 import { migrate } from "drizzle-orm/d1/migrator";
 import { Miniflare, Response, convertV4MiniflareOptions } from "miniflare";
-import { array, number, object, parse, string, unknown } from "valibot";
+import { array, number, object, optional, parse, string, unknown } from "valibot";
 import { fakeGoogle, googleEnv } from "../tests/fake-google.ts";
 import { storeItem } from "../tests/stored-item.ts";
 import { videoBytes } from "../tests/video-bytes.ts";
 import { createDb } from "../src/adapters/outbound/d1/client.ts";
 
 const output = ".cloudflare/output/v1/workers/default";
+const compatibility = object({
+  compatibilityDate: string(),
+  compatibilityFlags: optional(array(string()), []),
+});
 export const me = "owner-me";
 const email = "taro@example.com";
 
@@ -48,6 +52,10 @@ function bundledModules() {
   }));
 }
 
+function builtCompatibility() {
+  return parse(compatibility, JSON.parse(readFileSync(`${output}/worker.config.json`, "utf8")));
+}
+
 async function startWorker() {
   const google = await fakeGoogle();
   const miniflare = new Miniflare(
@@ -57,8 +65,7 @@ async function startWorker() {
       https: true,
       modulesRoot: `${output}/bundle`,
       modules: bundledModules(),
-      compatibilityDate: "2026-12-08",
-      compatibilityFlags: ["nodejs_compat"],
+      ...builtCompatibility(),
       d1Databases: { DB: "e2e" },
       r2Buckets: ["PHOTOS"],
       bindings: googleEnv,
