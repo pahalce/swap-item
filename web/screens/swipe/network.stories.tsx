@@ -24,35 +24,39 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const slowChoice = Promise.withResolvers<null>();
 export const 送信の順番: Story = {
   name: "選択の応答が遅い間に戻した時、選択が届いてから取り消しを送ること",
-  args: { client: fakeClient({ decide: fn(() => slowChoice.promise) }) },
-  play: async ({ args, canvas }) => {
+  play: async ({ args, canvas, mount }) => {
+    const slowChoice = Promise.withResolvers<null>();
+    const client = fakeClient({ decide: fn(() => slowChoice.promise) });
+    await mount(<SwipeScreen {...args} client={client} />);
+
     await throwCard(160);
-    await waitFor(() => expect(args.client.decide).toHaveBeenCalledOnce());
+    await waitFor(() => expect(client.decide).toHaveBeenCalledOnce());
 
     await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
     await expectTop("フィルムカメラ");
-    await expect(args.client.undo).not.toHaveBeenCalled();
+    await expect(client.undo).not.toHaveBeenCalled();
     slowChoice.resolve(null);
 
-    await waitFor(() => expect(args.client.undo).toHaveBeenCalledOnce());
+    await waitFor(() => expect(client.undo).toHaveBeenCalledOnce());
   },
 };
 
 const afterThrowAnimationMs = 500;
-const slowMatch = Promise.withResolvers<{ proposalId: string }>();
 export const 戻した後のマッチ: Story = {
   name: "選択を戻した後でマッチの応答が届いた時、マッチの画面を出さないこと",
-  args: { client: fakeClient({ decide: fn(() => slowMatch.promise) }) },
-  play: async ({ args, canvas }) => {
+  play: async ({ args, canvas, mount }) => {
+    const slowMatch = Promise.withResolvers<{ proposalId: string }>();
+    const client = fakeClient({ decide: fn(() => slowMatch.promise) });
+    await mount(<SwipeScreen {...args} client={client} />);
+
     await throwCard(160);
     await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
     await expectTop("フィルムカメラ");
 
     slowMatch.resolve({ proposalId: "p1" });
-    await waitFor(() => expect(args.client.undo).toHaveBeenCalledOnce());
+    await waitFor(() => expect(client.undo).toHaveBeenCalledOnce());
     await new Promise((resolve) => {
       setTimeout(resolve, afterThrowAnimationMs);
     });
@@ -86,51 +90,49 @@ export const 公開が終わっていた: Story = {
   },
 };
 
-function failsOnceThenDeals(next: Deck) {
-  let asked = 0;
-  return async () => {
-    asked++;
-    if (asked === 1) {
-      throw new RequestError("offline");
-    }
-    return next;
-  };
-}
 export const 続きの再試行: Story = {
   name: "続きのカードを受け取れなかった時、自動でもう一度求めること",
   args: {
     data: { ...meta.args.data, deck: { ...deck, cards: cards.slice(0, 1), hasMore: true } },
-    client: fakeClient({ deck: fn(failsOnceThenDeals({ ...deck, cards: cards.slice(1) })) }),
   },
-  play: async ({ args }) => {
+  play: async ({ args, mount }) => {
+    const client = fakeClient({
+      deck: fn(async () => ({ ...deck, cards: cards.slice(1) })).mockRejectedValueOnce(
+        new RequestError("offline"),
+      ),
+    });
+    await mount(<SwipeScreen {...args} client={client} />);
+
     await screen.findByText("通信できませんでした");
 
-    await waitFor(() => expect(args.client.deck).toHaveBeenCalledTimes(2), { timeout: 10_000 });
+    await waitFor(() => expect(client.deck).toHaveBeenCalledTimes(2), { timeout: 10_000 });
 
     await throwCard(-160);
     await expectTop("双眼鏡");
   },
 };
 
-const slowDeck = Promise.withResolvers<Deck>();
 const camera = card("own-camera", "使わないカメラ");
 export const 渡す品の連続変更: Story = {
   name: "渡す品を続けて変えた時、遅れて届いた前の品のカードに置き換わらないこと",
   args: {
     data: { offers: [book, game, camera], unpublished: 0, unanswered: 0, offerId: book.id, deck },
-    client: fakeClient({
+  },
+  play: async ({ args, canvas, mount }) => {
+    const slowDeck = Promise.withResolvers<Deck>();
+    const client = fakeClient({
       deck: fn(async (itemId: string) =>
         itemId === game.id ? slowDeck.promise : { ...deck, cards: cards.slice(3) },
       ),
-    }),
-  },
-  play: async ({ args, canvas }) => {
+    });
+    await mount(<SwipeScreen {...args} client={client} />);
+
     const pick = async (name: string) => {
       await userEvent.click(canvas.getByRole("combobox"));
       await userEvent.click(await screen.findByRole("option", { name }));
     };
     await pick("ボードゲーム");
-    await waitFor(() => expect(args.client.deck).toHaveBeenCalledWith(game.id));
+    await waitFor(() => expect(client.deck).toHaveBeenCalledWith(game.id));
     await pick("使わないカメラ");
     await expectTop("アコースティックギター");
 
@@ -145,25 +147,22 @@ export const 渡す品の連続変更: Story = {
   },
 };
 
-let matchAfterChange = Promise.withResolvers<{ proposalId: string }>();
-const deckAfterMatch = Promise.withResolvers<Deck>();
 export const 渡す品を変えた後のマッチ: Story = {
   name: "渡す品を変えた後で前の品のマッチが届いた時、マッチの画面に前の渡す品を出すこと",
-  args: {
-    client: fakeClient({
-      decide: fn(() => matchAfterChange.promise),
-      deck: fn(() => deckAfterMatch.promise),
-    }),
-  },
-  beforeEach: () => {
-    matchAfterChange = Promise.withResolvers();
-  },
-  play: async ({ canvas }) => {
+  play: async ({ args, canvas, mount }) => {
+    const slowMatch = Promise.withResolvers<{ proposalId: string }>();
+    const slowDeck = Promise.withResolvers<Deck>();
+    const client = fakeClient({
+      decide: fn(() => slowMatch.promise),
+      deck: fn(() => slowDeck.promise),
+    });
+    await mount(<SwipeScreen {...args} client={client} />);
+
     await throwCard(160);
     await userEvent.click(canvas.getByRole("combobox"));
     await userEvent.click(await screen.findByRole("option", { name: "ボードゲーム" }));
 
-    matchAfterChange.resolve({ proposalId: "p1" });
+    slowMatch.resolve({ proposalId: "p1" });
 
     const dialog = await screen.findByRole("dialog", { name: "マッチしました" });
     await expect(within(dialog).getByText("小説の文庫本セット")).toBeInTheDocument();

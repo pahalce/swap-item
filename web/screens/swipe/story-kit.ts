@@ -5,6 +5,7 @@ import { RequestError } from "../../request-error.ts";
 import type { Failure } from "../../request-error.ts";
 import { toaster } from "../../ui/toast.tsx";
 import { item } from "../matches/fixture.ts";
+import type { Mock } from "storybook/test";
 
 export const card = (...of: Parameters<typeof item>): DealtCard => ({
   ...item(...of),
@@ -20,14 +21,19 @@ export const cards = [
 ];
 export const deck = { cards, hasMore: false, hasPassed: false, likes: [] };
 
-export function fakeClient(changes: Partial<SwipeClient> = {}) {
-  return {
+type MockedClient = { [Call in keyof SwipeClient]: Mock<SwipeClient[Call]> };
+export function fakeClient(changes: Partial<MockedClient> = {}): MockedClient {
+  const client = {
     deck: fn(async () => deck),
     decide: fn(async () => null),
     undo: fn(async () => null),
     reset: fn(async () => undefined),
     ...changes,
   };
+  for (const [call, mock] of Object.entries(client)) {
+    mock.mockName(call);
+  }
+  return client;
 }
 export const refuse = (failure: Failure) =>
   fn(async () => {

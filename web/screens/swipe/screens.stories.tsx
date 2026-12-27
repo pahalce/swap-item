@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { SwipeScreen } from "./screen.tsx";
 import type { DealtCard, Deck } from "../../contract.ts";
-import type { SwipeClient } from "./client.ts";
 import {
   book,
   card,
@@ -531,7 +530,7 @@ export const 続きが届く: Story = {
 };
 
 const seeAgain = "見送った品をもう一度見る";
-const clientSeeingAgain = (hasPassed: boolean, changes: Partial<SwipeClient> = {}) => {
+const clientSeeingAgain = (hasPassed: boolean, changes: Parameters<typeof fakeClient>[0] = {}) => {
   const reset = fn(async () => undefined);
   return fakeClient({
     reset,

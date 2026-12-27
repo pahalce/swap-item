@@ -106,22 +106,14 @@ export const 出し直しの取り消し: Story = {
   },
 };
 
-function failsOnce() {
-  let failed = false;
-  return async () => {
-    if (!failed) {
-      failed = true;
-      throw new RequestError("offline");
-    }
-    return null;
-  };
-}
 export const 出し直したカードを戻す: Story = {
   name: "もう一度出たカードを選んでから戻した時、そのカードが手元に戻り操作できること",
-  args: {
-    client: fakeClient({ decide: fn(failsOnce()) }),
-  },
-  play: async ({ canvas }) => {
+  play: async ({ args, canvas, mount }) => {
+    const client = fakeClient({
+      decide: fn(async () => null).mockRejectedValueOnce(new RequestError("offline")),
+    });
+    await mount(<SwipeScreen {...args} client={client} />);
+
     await throwCard(160);
     await screen.findByText("送れませんでした。このカードはもう一度出てきます");
     for (const next of ["ステンレスケトル", "アコースティックギター", "フィルムカメラ"]) {
@@ -145,6 +137,7 @@ function answeredByHand() {
   const answers: Array<{ arrive: (match?: Remaining) => void; fail: () => void }> = [];
   return {
     answers,
+    sent: (count: number) => waitFor(() => expect(answers).toHaveLength(count)),
     send: () =>
       new Promise<Remaining>((resolve, reject) => {
         answers.push({
@@ -154,21 +147,20 @@ function answeredByHand() {
       }),
   };
 }
-const slow = answeredByHand();
 export const 二度送れなかったカード: Story = {
   name: "2枚とも送れず、1枚だけ選び直した後に残りがまた送れなかった時、そのカードをまたスワイプできること",
   args: {
     data: { ...meta.args.data, deck: { ...deck, cards: deck.cards.slice(0, 2) } },
-    client: fakeClient({ decide: fn(slow.send) }),
   },
-  beforeEach: () => {
-    slow.answers.length = 0;
-  },
-  play: async ({ canvas }) => {
+  play: async ({ args, canvas, mount }) => {
+    const slow = answeredByHand();
+    const client = fakeClient({ decide: fn(slow.send) });
+    await mount(<SwipeScreen {...args} client={client} />);
+
     const want = async () => {
       const sent = slow.answers.length;
       await userEvent.click(canvas.getByRole("button", { name: "ほしい" }));
-      await waitFor(() => expect(slow.answers).toHaveLength(sent + 1));
+      await slow.sent(sent + 1);
     };
     await want();
     await want();
@@ -190,23 +182,16 @@ export const 二度送れなかったカード: Story = {
   },
 };
 
-const slowRemoval = answeredByHand();
-const slowRemovalStory = {
-  args: { client: fakeClient({ undo: fn(slowRemoval.send) }) },
-  beforeEach: () => {
-    slowRemoval.answers.length = 0;
-  },
-} satisfies Story;
-const removalSent = (count: number) =>
-  waitFor(() => expect(slowRemoval.answers).toHaveLength(count));
-
 export const 戻せないまま見送ったカード: Story = {
-  ...slowRemovalStory,
   name: "「ほしい」を戻した返事を待たずに見送り、戻す送信だけが失敗した時、「ほしい」に残らないこと",
-  play: async ({ args, canvas }) => {
+  play: async ({ args, canvas, mount }) => {
+    const slowRemoval = answeredByHand();
+    const client = fakeClient({ undo: fn(slowRemoval.send) });
+    await mount(<SwipeScreen {...args} client={client} />);
+
     await userEvent.click(canvas.getByRole("button", { name: "ほしい" }));
     await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
-    await removalSent(1);
+    await slowRemoval.sent(1);
     await userEvent.click(canvas.getByRole("button", { name: "見送る" }));
     await expectTop("双眼鏡");
 
@@ -214,7 +199,7 @@ export const 戻せないまま見送ったカード: Story = {
 
     await screen.findByText("通信できませんでした");
     await waitFor(() =>
-      expect(args.client.decide).toHaveBeenLastCalledWith({
+      expect(client.decide).toHaveBeenLastCalledWith({
         itemId: book.id,
         targetId: "camera",
         decision: "pass",
@@ -226,19 +211,21 @@ export const 戻せないまま見送ったカード: Story = {
 };
 
 export const マッチが残ったまま見送ったカード: Story = {
-  ...slowRemovalStory,
   name: "「ほしい」を戻した返事を待たずに見送り、マッチが残っていると分かった時、「ほしい」に戻ること",
   args: {
-    client: fakeClient({
-      decide: fn(async ({ decision }) => (decision === "pass" ? { proposalId: "p1" } : null)),
-      undo: fn(slowRemoval.send),
-    }),
     data: { ...meta.args.data, deck: { ...deck, cards: deck.cards.slice(1) } },
   },
-  play: async ({ canvas }) => {
+  play: async ({ args, canvas, mount }) => {
+    const slowRemoval = answeredByHand();
+    const client = fakeClient({
+      decide: fn(async ({ decision }) => (decision === "pass" ? { proposalId: "p1" } : null)),
+      undo: fn(slowRemoval.send),
+    });
+    await mount(<SwipeScreen {...args} client={client} />);
+
     await userEvent.click(canvas.getByRole("button", { name: "ほしい" }));
     await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
-    await removalSent(1);
+    await slowRemoval.sent(1);
     await userEvent.click(canvas.getByRole("button", { name: "見送る" }));
     await expectTop("ステンレスケトル");
 
@@ -277,23 +264,26 @@ export const 返事済みのマッチを見送ったカード: Story = {
 };
 
 export const 外せないまま戻したカード: Story = {
-  ...slowRemovalStory,
   name: "一覧から外した返事を待たずに戻し、外す送信だけが失敗した時、「ほしい」に残らないこと",
-  play: async ({ canvas }) => {
+  play: async ({ args, canvas, mount }) => {
+    const slowRemoval = answeredByHand();
+    const client = fakeClient({ undo: fn(slowRemoval.send) });
+    await mount(<SwipeScreen {...args} client={client} />);
+
     await userEvent.click(canvas.getByRole("button", { name: "ほしい" }));
     await userEvent.click(await canvas.findByRole("button", { name: "ほしい 1件" }));
     await waitOutDoubleTap();
     await userEvent.click(
       await screen.findByRole("button", { name: "フィルムカメラを「ほしい」から外す" }),
     );
-    await removalSent(1);
+    await slowRemoval.sent(1);
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
     await expectTop("フィルムカメラ");
 
     slowRemoval.answers[0]?.fail();
-    await removalSent(2);
+    await slowRemoval.sent(2);
     slowRemoval.answers[1]?.arrive();
 
     await screen.findByText("通信できませんでした");
@@ -427,20 +417,19 @@ export const マッチの返事より先に戻せなかった: Story = {
   },
 };
 
-const slowChoice = answeredByHand();
 export const 見送りも取り消しも届かないカード: Story = {
   name: "「ほしい」だけが届き、その後の「戻す」「見送る」がどちらも送れなかった時、「ほしい」に戻ること",
-  args: { client: fakeClient({ decide: fn(slowChoice.send), undo: unsent }) },
-  beforeEach: () => {
-    slowChoice.answers.length = 0;
-  },
-  play: async ({ canvas }) => {
+  play: async ({ args, canvas, mount }) => {
+    const slowChoice = answeredByHand();
+    const client = fakeClient({ decide: fn(slowChoice.send), undo: unsent });
+    await mount(<SwipeScreen {...args} client={client} />);
+
     await userEvent.click(canvas.getByRole("button", { name: "ほしい" }));
-    await waitFor(() => expect(slowChoice.answers).toHaveLength(1));
+    await slowChoice.sent(1);
     slowChoice.answers[0]?.arrive();
     await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
     await userEvent.click(canvas.getByRole("button", { name: "見送る" }));
-    await waitFor(() => expect(slowChoice.answers).toHaveLength(2));
+    await slowChoice.sent(2);
 
     slowChoice.answers[1]?.fail();
 
