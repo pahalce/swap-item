@@ -15,7 +15,6 @@ export const offer = (id: string, changes: Partial<Offer> = {}): Offer => ({
   id,
   status: "pending",
   decision: null,
-  size: 2,
   approvals: 0,
   give: book,
   receive: kettle,

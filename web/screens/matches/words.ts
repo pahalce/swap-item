@@ -77,10 +77,7 @@ export function outcomeOf(offer: Offer, offers: Offers): { title: string; text: 
   if (offer.status === "accepted") {
     return {
       title: "交換が成立しました",
-      text:
-        offer.size === 2
-          ? "おめでとうございます。2人とも「交換する」を選びました。"
-          : `${offer.size}人で順に渡す交換です。渡す相手と受け取る相手は別の人です。`,
+      text: "おめでとうございます。2人とも「交換する」を選びました。",
     };
   }
   if (offer.status === "pending") {

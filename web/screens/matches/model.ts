@@ -10,8 +10,8 @@ export function stateOf({ status, decision }: Offer): State {
   return status === "accepted" ? "accepted" : "closed";
 }
 
-export const othersDecided = ({ approvals, decision, size }: Offer) =>
-  approvals - Number(decision === "approve") === size - 1;
+export const othersDecided = ({ approvals, decision }: Offer) =>
+  approvals - Number(decision === "approve") === 1;
 
 type Offers = ReadonlyArray<Offer>;
 

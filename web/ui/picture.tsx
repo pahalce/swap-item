@@ -53,7 +53,6 @@ export function Thumbnail({ item, needed = "soon" }: { item: Item; needed?: Urge
         draggable={false}
         decoding="async"
         {...loadings[needed]}
-        referrerPolicy="no-referrer"
       />
     );
   }
@@ -112,7 +111,6 @@ export function Showcase({
         src={item.photo}
         fetchPriority="high"
         alt={`${nameOf(item)}の写真`}
-        referrerPolicy="no-referrer"
       />
     );
   }

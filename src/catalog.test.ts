@@ -26,7 +26,7 @@ function add(
   owner: string,
   description: string,
   state: StoredState = "listed",
-  photo: string | null = "https://example.org/item.jpg",
+  photo = "https://example.org/item.jpg",
 ) {
   return storeItem(d1.db, { owner, description, state, photo, tags: ["雑貨"] });
 }
@@ -88,16 +88,6 @@ describe("商品の閲覧", () => {
       expect(response.status).toBe(400);
     },
   );
-  it("画像のない既存商品を開いた時、説明と画像未登録の表示が残ること", async () => {
-    const { owner, cookie } = await member();
-    await add(owner, "古い商品", "listed", null);
-
-    const page = await (await request("/items", cookie)).text();
-
-    expect(page).toContain("古い商品");
-    expect(page).toContain("画像未登録");
-    expect(page).not.toContain("<img");
-  });
   it("検索結果が12件を超える時、次ページに残りの一致商品が表示されること", async () => {
     const { cookie } = await member();
     for (let i = 0; i < 13; i++) {

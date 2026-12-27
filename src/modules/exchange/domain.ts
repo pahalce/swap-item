@@ -29,7 +29,6 @@ export const offer = object({
   id: proposalId,
   status,
   decision: nullable(decision),
-  size: number(),
   approvals: number(),
   give: itemView,
   receive: object({ ...itemView.entries, tags }),

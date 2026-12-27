@@ -14,7 +14,6 @@ const offer = object({
   id: string(),
   status: picklist(["pending", "accepted", "declined", "cancelled"]),
   decision: nullable(picklist(["approve", "decline"])),
-  size: number(),
   approvals: number(),
   give: item,
   receive: taggedItem,

@@ -27,13 +27,11 @@ function card(item: Item | OwnItem) {
   const own = "status" in item ? item : null;
   const details = detailsOf(item);
   return html`<article>
-    ${item.video ? html`<video controls playsinline preload="${item.photo ? "none" : "metadata"}" loading="lazy" ${poster(item.photo)} src="${item.video}" aria-label="${nameOf(item)}の動画"></video>` : item.photo ? html`<img src="${item.photo}" alt="${nameOf(item)}の写真" loading="lazy" referrerpolicy="no-referrer" width="900" height="600" />` : ""}
+    ${item.video ? html`<video controls playsinline preload="${item.photo ? "none" : "metadata"}" loading="lazy" ${poster(item.photo)} src="${item.video}" aria-label="${nameOf(item)}の動画"></video>` : item.photo ? html`<img src="${item.photo}" alt="${nameOf(item)}の写真" loading="lazy" width="900" height="600" />` : ""}
     <div class="info">
       ${own ? status(own) : ""}
       <h2>${nameOf(item)}</h2>
-      ${details ? html`<p>${details}</p>` : ""}
-      ${!item.title && !item.photo ? html`<small>画像未登録</small>` : ""}
-      ${raw(staticTags(item.tags))}
+      ${details ? html`<p>${details}</p>` : ""} ${raw(staticTags(item.tags))}
       ${own?.preference ? html`<div class="memo"><small>希望メモ（自分用）</small>${own.preference}</div>` : ""}
     </div>
   </article>`;
