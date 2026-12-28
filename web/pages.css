@@ -319,6 +319,19 @@
   .media video {
     height: 420px;
   }
+  #camera:has(video:not([hidden])) {
+    display: flex;
+    flex-direction: column;
+    min-height: min(100dvh - 9.5rem, 36rem);
+  }
+  #camera video {
+    flex: 1 1 0;
+    min-height: 136px;
+    max-height: none;
+  }
+  #before p {
+    color: var(--color-ink);
+  }
   #message:empty {
     display: none;
   }
