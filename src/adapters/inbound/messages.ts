@@ -43,7 +43,7 @@ const guidance: Record<Step["stage"], string> = {
   choosing:
     "この品には、マッチにつながる「ほしい」がありません。マッチにはお互いの「ほしい」が必要なので、本人が選ばないと、待っていてもマッチしません。本人はurlの画面で、品を見ながら選べます。",
   waiting:
-    "相手の「ほしい」か返事を待っています。マッチしても返事が来ても、swap-itemから知らせは届きません。本人が頼めば、AIが定期的に確認して知らせるよう、prepare_matching_updatesで準備できます。",
+    "相手の「ほしい」か返事を待っています。マッチしても返事が来ても、swap-itemから知らせは届きません。本人が望めば、AIの定期確認で知らせられます。準備はprepare_matching_updatesで行います。",
   unpublished:
     "非公開のため、ほかの利用者には見えず、マッチもしません。公開する場合は本人の同意を得てset_visibilityでsearchable=trueを指定してください。",
 };
