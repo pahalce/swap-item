@@ -1,5 +1,6 @@
 import type { Offer as OfferView, ScreenSource, SwipeData } from "../../../web/contract.ts";
 import type { deckInput } from "../../modules/discovery/domain.ts";
+import { canSeeReceived } from "../../modules/exchange/domain.ts";
 import type { Offer } from "../../modules/exchange/domain.ts";
 import { canOffer } from "../../modules/item/domain.ts";
 import type { Item } from "../../modules/item/domain.ts";
@@ -18,7 +19,7 @@ type Pages = {
 };
 
 const withoutMediaOnceClosed = (offer: Offer): OfferView =>
-  offer.status === "pending" || offer.status === "accepted"
+  canSeeReceived(offer)
     ? offer
     : { ...offer, receive: { ...offer.receive, photo: null, video: null } };
 

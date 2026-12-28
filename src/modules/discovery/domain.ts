@@ -48,6 +48,7 @@ const summary = {
 };
 export const resultItem = object({ id: itemId, ...summary });
 export const interest = object({ itemId, targetId: itemId, ...summary });
+export type Interest = InferOutput<typeof interest>;
 export type InterestInput = InferOutput<typeof interestInput>;
 
 export const deckInput = strictObject({ itemId: itemIdInput });

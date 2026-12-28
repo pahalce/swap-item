@@ -1,5 +1,5 @@
 import type { Database } from "./client.ts";
-import { array, nullable, object, parse, string } from "valibot";
+import { array, object, parse } from "valibot";
 
 import { eq, and, sql, isNotNull } from "drizzle-orm";
 import { items } from "./schema.ts";
@@ -166,6 +166,8 @@ export function d1Items(db: Database): ItemRepository {
   };
 }
 
+const taggedItem = object({ ...itemView.entries, tags });
+
 export async function browseItems(db: Database, query: string, offset: number, limit: number) {
   const rows = await db
     .select({
@@ -190,16 +192,16 @@ export async function browseItems(db: Database, query: string, offset: number, l
     .limit(limit + 1)
     .offset(offset)
     .all();
-  return parse(array(object({ ...itemView.entries, tags })), rows);
+  return parse(array(taggedItem), rows);
 }
 
-export async function viewableMedia(db: Database, owner: OwnerId, id: string, path: string) {
+export async function viewableItem(db: Database, owner: OwnerId, id: string) {
   const row = await db.$client
-    .prepare(`SELECT i.photo FROM items i WHERE i.id=? AND (i.video=? OR i.photo=?) AND
+    .prepare(`SELECT i.id,i.title,i.description,i.photo,i.video,i.tags FROM items i WHERE i.id=? AND
     (i.owner=? OR (${published("i")})
     OR EXISTS (SELECT 1 FROM participants t JOIN proposals p ON p.id=t.proposal
       WHERE t.owner=? AND t.receive=i.id AND p.status IN ('pending','accepted'))) LIMIT 1`)
-    .bind(id, path, path, owner, owner)
-    .first();
-  return parse(nullable(object({ photo: nullable(string()) })), row);
+    .bind(id, owner, owner)
+    .first<{ tags: string }>();
+  return row && parse(taggedItem, { ...row, tags: JSON.parse(row.tags) as unknown });
 }

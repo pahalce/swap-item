@@ -22,7 +22,7 @@ describe("交換の提案と回答", () => {
       {
         id,
         give: { description: "本" },
-        receive: { description: "時計", videoUrl: expect.stringContaining("/items/watch/") },
+        receive: { description: "時計" },
       },
     ]);
     expect(theirs).toMatchObject([

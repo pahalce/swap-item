@@ -34,6 +34,7 @@ export const offer = object({
   receive: object({ ...itemView.entries, tags }),
 });
 export type Offer = InferOutput<typeof offer>;
+export const canSeeReceived = ({ status }: Offer) => status === "pending" || status === "accepted";
 export const participant = object({ owner: ownerId, decision: nullable(decision) });
 export type Participant = InferOutput<typeof participant>;
 
