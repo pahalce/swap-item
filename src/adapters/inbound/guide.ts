@@ -121,11 +121,11 @@ function connection(origin: string) {
       <ol>
         <li>
           次のボタンでClaudeを開き、名前とURLを確かめて「Add」を押します。
-          <p>
+          <div class="my-12">
             <a class="${buttonStyle("ink")}" href="${claudeInstallLink(origin)}"
               >Claudeに追加する</a
             >
-          </p>
+          </div>
         </li>
         <li>「Connect」が出たら押します。</li>
         ${allow} ${confirmReplies}
