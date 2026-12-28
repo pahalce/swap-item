@@ -72,7 +72,7 @@ export const noMoreCandidates =
 
 export const filming = {
   subject: "全体・型番・傷・動く様子をゆっくり映してください。",
-  length: "10〜20秒が目安です。",
+  length: "動画は10〜20秒が目安です。",
   privacy:
     "公開すると、ログインした全員に音声ごと見えます。顔・住所・製造番号は映さないでください。",
 };
