@@ -58,10 +58,11 @@ test("2つ目の品で「ほしい」に入れた時、その品のままスワ�
   await page.getByRole("button", { name: "ほしい", exact: true }).click();
 
   await test.step("送っている間に移っても、入れた品は出ない", async () => {
+    const cards = page.getByRole("group", { name: "ほしい品を選ぶカード" });
     await page.getByRole("link", { name: "スワイプ", exact: true }).click();
 
-    await expect(page.getByRole("heading", { name: "ギター" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "ケトル" })).toBeHidden();
+    await expect(cards.getByRole("heading", { name: "ギター" })).toBeVisible();
+    await expect(cards.getByRole("heading", { name: "ケトル" })).toBeHidden();
     expect(await world.likes()).toEqual(["ケトル"]);
   });
 
