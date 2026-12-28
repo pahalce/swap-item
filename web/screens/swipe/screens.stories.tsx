@@ -529,7 +529,7 @@ export const 渡す品の二度押し: Story = {
     await userEvent.click(another);
 
     await waitOutDoubleTap();
-    await expect(offers).toBeVisible();
+    await waitFor(() => expect(offers).toBeVisible());
     await expect(canvas.getByRole("combobox")).toHaveAccessibleName("渡す品 小説の文庫本セット");
     await userEvent.click(another);
     await expectOffersClosed();
@@ -543,7 +543,7 @@ const staysOpenUntilMeant = async (pressed: () => HTMLElement) => {
   await userEvent.click(pressed());
 
   await waitOutDoubleTap();
-  await expect(offers).toBeVisible();
+  await waitFor(() => expect(offers).toBeVisible());
   await expect(offers.contains(document.activeElement)).toBe(true);
   await userEvent.click(pressed());
   await expectOffersClosed();
