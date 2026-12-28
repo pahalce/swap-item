@@ -13,6 +13,8 @@ function step(number: number, title: string, body: unknown) {
 
 const example = (words: string) => html`<blockquote>${words}</blockquote>`;
 
+const firstRequest = "交換できる品を紹介して";
+
 const chatgptRequest = (origin: string) => `swap-itemをMCPサーバーとして追加して。
 名前: swap-item
 URL: ${origin}/mcp
@@ -24,7 +26,8 @@ const grokRequest = (origin: string) => `swap-itemをMCPサーバーとして追
 種類: Remote HTTPS
 URL: ${origin}/mcp
 認証: OAuth（クライアントは動的登録。クライアントIDやシークレットの入力は不要）
-接続用のログイン画面を開いて。`;
+接続用のログイン画面を開いて。
+つながったら、${firstRequest}。`;
 
 const claudeInstallLink = (origin: string) =>
   "https://claude.ai/customize/connectors?" +
@@ -39,7 +42,8 @@ const museRequest = (origin: string) => `カスタムコネクターを作って
 種類: リモートMCPサーバー（Streamable HTTP）
 URL: ${origin}/mcp
 認証: OAuth（クライアントは動的登録。クライアントIDやシークレットの入力は不要）
-接続用のログイン画面を開いて。`;
+接続用のログイン画面を開いて。
+つながったら、${firstRequest}。`;
 
 const allow = html`<li>
   swap-itemの画面が開いたら、Googleでログインして「許可してつなぐ」を押します。
@@ -64,7 +68,7 @@ const copied = (id: string) => html`<p class="note copied" id="${id}-copied" rol
 
 function request(id: string, label: string, words: string) {
   return html`<div class="copy">
-      <textarea id="${id}" aria-label="${label}" rows="6" readonly spellcheck="false">
+      <textarea id="${id}" aria-label="${label}" rows="7" readonly spellcheck="false">
 ${words}</textarea>
       ${copyButton(id, label)}
     </div>
@@ -187,18 +191,13 @@ export function guidePage(origin: string, nonce: string, viewer: { unanswered: n
         </div>
       </div>
       <div class="narrow guide-steps">
+        ${step(1, "AIをつなぐ", connection(origin))}
         ${step(
-          1,
-          viewer ? "ログイン済みです" : "Googleでログインする",
-          viewer
-            ? html`<p>
-                <a href="/items">みんなの品</a>や<a href="/items/swipe">スワイプ</a
-                >で、交換できる品を見られます。
-              </p>`
-            : html`<p>初めての方も、Googleアカウントだけで始められます。</p>
-                <a class="mt-12 ${buttonStyle("ink")}" href="/login">ログインして始める</a>`,
+          2,
+          "交換できる品を見る",
+          html`<p>つないだAIに話しかけます。「<a href="/items">みんなの品</a>」でも見られます。</p>
+            ${example(firstRequest)}`,
         )}
-        ${step(2, "AIをつなぐ", connection(origin))}
         ${step(
           3,
           "話しかけて出品する",
@@ -211,29 +210,29 @@ export function guidePage(origin: string, nonce: string, viewer: { unanswered: n
               <li>AIが作った品名や説明、希望メモ、公開範囲を確かめ、同意すると登録されます。</li>
             </ol>
             <p class="note">
-              動画は音声も含めてほかの利用者が見ます。顔・住所・製造番号や私的な会話が入らないようにしてください。
+              動画は音声も含めてほかの利用者が見ます。顔・住所・製造番号や私的な会話が入らないようにしてください。交換が成立するまでは、「さっき登録したカメラを削除して」と伝えると消せます。
             </p>`,
         )}
         ${step(
           4,
-          "マッチしたら、交換するか決める",
+          "ほしい品を選ぶ",
           html`<p>
-            スワイプやAIとの会話で「ほしい」に入れておくと、相手もあなたの品を「ほしい」に入れた時にマッチします。「ほしい」だけでは交換は決まりません。届いた「<a
-              href="/items/proposals"
-              >マッチ</a
-            >」で品物の状態を動画で確かめ、本当に交換するかを決めてください。2人とも「交換する」と決めると成立します。返事は取り消せません。
+              「<a href="/items/swipe">スワイプ</a
+              >」やAIとの会話で「ほしい」に入れます。相手もあなたの品を「ほしい」に入れるとマッチします。まだ交換は決まりません。
+            </p>
+            <p>
+              AIの定期タスクからこの接続を使える場合は、合いそうな品を定期的に知らせてもらえます。予約できたかをチャットで確かめてください。
+            </p>
+            ${example("毎朝9時に、マッチの状況と、希望メモに合いそうな新しい品を教えて")}`,
+        )}
+        ${step(
+          5,
+          "交換するか決める",
+          html`<p>
+            「<a href="/items/proposals">マッチ</a
+            >」したら、品物の状態を動画で確かめて決めます。2人とも「交換する」と決めると成立します。返事は取り消せません。
           </p>`,
         )}
-        <section class="step">
-          <h2>ほかの話しかけ方</h2>
-          ${example("毎朝9時に、マッチの状況と、希望メモに合いそうな新しい品を教えて")}
-          ${example("希望メモに合いそうな品を見せて")}
-          ${example("キャンプでお湯を沸かせるものを探して")}
-          ${example("さっき登録した本を削除して")}
-          <p class="note">
-            定期報告は、AIの定期タスクからこの接続を使える場合に届きます。予約できたかをチャットで確かめてください。
-          </p>
-        </section>
         <section class="step">
           <h2>困ったときは</h2>
           <dl class="faq">

@@ -185,14 +185,13 @@ describe("カメラとマイクの利用", () => {
 });
 
 describe("使い方", () => {
-  it("トップを開いた時、使い方へ移り、つなぐURLとログインのボタンが出ること", async () => {
+  it("トップを開いた時、使い方へ移り、つなぐURLが出ること", async () => {
     const top = await open("/");
     const page = await (await open(top.headers.get("Location") ?? "")).text();
 
     expect(page).toContain(`value="${origin}/mcp"`);
     expect(page).toContain(`URL: ${origin}/mcp\n`);
     expect(page).toContain(`codex mcp add swap-item --url ${origin}/mcp`);
-    expect(page).toContain('href="/login"');
   });
 
   it("Claudeに追加するリンクが、名前とURLを入力した画面を開くこと", async () => {
@@ -212,14 +211,13 @@ describe("使い方", () => {
     expect(listing).toBeGreaterThan(0);
   });
 
-  it("ログインした人が開いた時、ログインを求めず自分の画面へ進めること", async () => {
-    const cookie = await google.signIn(env());
+  it("上から順に進めた時、出品を求められる前に、みんなの品へ進めること", async () => {
+    const page = await (await open("/guide")).text();
 
-    const page = await (await open("/guide", cookie)).text();
-
-    expect(page).toContain("ログイン済みです");
-    expect(page).toContain('href="/items/mine"');
-    expect(page).not.toContain('href="/login"');
+    const body = page.slice(page.indexOf("<main"));
+    const browsing = body.indexOf('href="/items"');
+    expect(browsing).not.toBe(-1);
+    expect(browsing).toBeLessThan(body.indexOf("撮影します"));
   });
 });
 

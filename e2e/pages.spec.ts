@@ -70,6 +70,22 @@ for (const { condition, copies, message } of [
   });
 }
 
+test("つないだ後に最初に送る言葉が分かり、チャットからつなぐAIには同じ頼みが文面だけで伝わること", async ({
+  page,
+  world,
+}) => {
+  await page.goto(world.origin + "/guide");
+
+  const firstWords = await page.locator("blockquote").first().innerText();
+
+  for (const ai of ["Muse", "Grok Bot"]) {
+    await page.getByText(ai, { exact: true }).click();
+    await expect(page.getByLabel(`${ai}に送る文面`, { exact: true })).toHaveValue(
+      new RegExp(firstWords, "u"),
+    );
+  }
+});
+
 test("画面を開き直す時、見た目の指定をサーバーに問い合わせずに使えること", async ({
   page,
   world,
