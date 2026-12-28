@@ -2,6 +2,7 @@ import type { Database } from "./client.ts";
 import { array, parse } from "valibot";
 
 import { offer, participant } from "../../../modules/exchange/domain.ts";
+import { viewableBy } from "./items.ts";
 import type { ProposalRepository } from "../../../modules/exchange/ports.ts";
 
 type Row = { give: string; receive: string };
@@ -13,7 +14,8 @@ export function d1Proposals(db: Database): ProposalRepository {
         .prepare(`SELECT p.id,p.status,m.decision,
     (SELECT count(*) FROM participants WHERE proposal=p.id AND decision='approve') AS approvals,
     json_object('id',g.id,'title',g.title,'description',g.description,'photo',g.photo,'video',g.video) give,
-    json_object('id',r.id,'title',r.title,'description',r.description,'photo',r.photo,'video',r.video,'tags',json(r.tags)) receive
+    json_object('id',r.id,'title',r.title,'description',r.description,'photo',r.photo,'video',r.video,'tags',json(r.tags),
+      'viewable',${viewableBy("r", "m.owner")}) receive
     FROM participants m JOIN proposals p ON p.id=m.proposal
     JOIN items g ON g.id=m.give JOIN items r ON r.id=m.receive
     WHERE m.owner=? AND (?=0 OR (p.status='pending' AND m.decision IS NULL))

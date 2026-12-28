@@ -5,8 +5,9 @@ import type { OwnerId, Result } from "../shared/domain.ts";
 import { draftItem, toPreference } from "./domain.ts";
 import type {
   Item,
+  ItemDraft,
   ItemId,
-  registerItem,
+  OwnerChoice,
   removeItem,
   setPreference,
   setVisibility,
@@ -34,10 +35,11 @@ export function itemActions(
   };
   return {
     async register(
-      input: InferOutput<typeof registerItem>,
+      draft: ItemDraft,
+      choice: OwnerChoice,
       source: { id: ItemId; video: string; photo: string | null; gate: CaptureGate },
     ): Promise<Result<Item, "item_limit_reached" | "stale_confirmation">> {
-      const item = draftItem(input, source);
+      const item = draftItem(draft, choice, source);
       const outcome = await repository.add({ ...item, owner, createdAt: now() }, source.gate);
       if (outcome !== "added") {
         return err(outcome === "limit_reached" ? "item_limit_reached" : "stale_confirmation");

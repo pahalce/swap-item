@@ -33,6 +33,58 @@ function add(
   return storeItem(d1.db, { owner, description, state, photo, tags: ["雑貨"] });
 }
 
+describe("1つの品のページ", () => {
+  it("公開中の品を開いた時、写真、品名、説明、タグが表示され、持ち主は分からないこと", async () => {
+    const { cookie } = await member();
+    const id = await storeItem(d1.db, {
+      owner: "secret-owner",
+      title: "ギター<script>",
+      description: "弦は張り替え済み",
+      photo: "https://example.org/guitar.jpg",
+      tags: ["楽器"],
+    });
+
+    const response = await request("/items/" + id, cookie);
+
+    const page = await response.text();
+    expect(response.status).toBe(200);
+    for (const shown of ["ギター&lt;script&gt;", "弦は張り替え済み", "楽器"]) {
+      expect(page).toContain(shown);
+    }
+    expect(page).toContain('src="https://example.org/guitar.jpg"');
+    expect(page).not.toMatch(/<script>|secret-owner/u);
+  });
+  it.each(["private", "exchanged"] as const)(
+    "%s の品を開いた時、持ち主には見え、ほかの人には品の情報を出さず404を返すこと",
+    async (state) => {
+      const [owner, other] = [await member(), await member()];
+      const path = "/items/" + (await add(owner.owner, "秘密の品", state));
+
+      const own = await request(path, owner.cookie);
+      const denied = await request(path, other.cookie);
+
+      expect(await own.text()).toContain("秘密の品");
+      expect(denied.status).toBe(404);
+      expect(await denied.text()).not.toContain("秘密の品");
+    },
+  );
+  it("前に渡した動画のページのリンクを開いた時、その品のページへ移ること", async () => {
+    const response = await request("/items/watch/abc");
+
+    expect(response.headers.get("Location")).toBe("/items/abc");
+  });
+  it("持ち主が希望メモのある品を開いた時、ほかの人も開くページなのでメモは出ないこと", async () => {
+    const { token, cookie } = await member();
+    const registered = await publish(token, { preference: "靴がほしい", searchable: true });
+    const { id } = parse(object({ id: string() }), registered);
+
+    const page = await (await request("/items/" + id, cookie)).text();
+
+    expect(page).toContain("文庫本");
+    expect(page).not.toContain("靴がほしい");
+  });
+});
+
 describe("商品の閲覧", () => {
   it("公開状態の異なる商品がある時、みんなの品には本人を含む公開中の未交換品だけが表示されること", async () => {
     const { owner, cookie } = await member();
@@ -107,13 +159,9 @@ describe("商品の閲覧", () => {
   });
 });
 
-function publish(token: string, terms: object = {}, still: Uint8Array | null = null) {
-  const input = {
-    videoAnalysis: { title: "文庫本", description: "表紙に傷", tags: ["本"] },
-    preference: null,
-    ...terms,
-  };
-  return finishVideo(env(), token, input, still);
+function publish(token: string, choice: object = {}, still: Uint8Array | null = null) {
+  const draft = { title: "文庫本", description: "表紙に傷", tags: ["本"] };
+  return finishVideo(env(), token, draft, choice, still);
 }
 function upload(
   url: string,
@@ -300,7 +348,8 @@ describe("動画の投稿と閲覧", () => {
 
 async function publishWithStill(token: string, terms: object = {}) {
   const registered = await publish(token, terms, stillBytes);
-  return parse(object({ id: string(), photo: string(), video: string() }), registered);
+  const { id } = parse(object({ id: string() }), registered);
+  return { id, photo: "/items/photos/" + id, video: "/items/videos/" + id };
 }
 const stored = async () => (await d1.photos.list()).objects.map(({ key }) => key);
 
@@ -332,7 +381,7 @@ describe("動画の静止画", () => {
       request(item.video, cookie),
       request(item.photo, cookie),
       request("/items/mine", cookie),
-      request("/items/watch/" + item.id, cookie),
+      request("/items/" + item.id, cookie),
     ]);
     expect(new Uint8Array(await video.arrayBuffer())).toEqual(videoBytes);
     expect(new Uint8Array(await photo.arrayBuffer())).toEqual(stillBytes);
@@ -346,20 +395,40 @@ describe("動画の静止画", () => {
   it("静止画なしで撮影した時、今までどおり動画だけの品として登録されること", async () => {
     const { token, cookie } = await member();
 
-    const registered = await publish(token);
+    await publish(token);
 
-    expect(registered).toMatchObject({ photo: null, video: expect.any(String) });
     const page = await (await request("/items/mine", cookie)).text();
     expect(page).toContain("<video");
     expect(page).toContain('preload="metadata"');
     expect(page).not.toContain("poster=");
+  });
+  it("静止画のある品とない品を見る時、ない品の動画だけが、再生前に冒頭の場面を映す位置で始まること", async () => {
+    const { token, cookie } = await member();
+    const { id: still, video } = await publishWithStill(token, { searchable: true });
+    const { id: noStill } = parse(
+      object({ id: string() }),
+      await publish(token, { searchable: true }),
+    );
+
+    const [all, mine, stillPage, noStillPage] = await Promise.all(
+      ["/items", "/items/mine", "/items/" + still, "/items/" + noStill].map(async (path) =>
+        (await request(path, cookie)).text(),
+      ),
+    );
+
+    for (const page of [all, mine, noStillPage]) {
+      expect(page).toContain(`src="/items/videos/${noStill}#t=0.1"`);
+    }
+    for (const page of [all, mine, stillPage]) {
+      expect(page).toContain(`src="${video}"`);
+    }
   });
   it("交換が成立した時、動画と静止画を受け取る人だけが見られ、無関係の人は見られないこと", async () => {
     const [me, partner, stranger] = [await member(), await member(), await member()];
     await publish(me.token, { searchable: true });
     const { id, photo, video } = await publishWithStill(partner.token, { searchable: true });
     await exchange(me, partner);
-    const watch = "/items/watch/" + id;
+    const watch = "/items/" + id;
     const statuses = (cookie = "") =>
       Promise.all([photo, video].map(async (path) => (await request(path, cookie)).status));
 
@@ -376,7 +445,7 @@ describe("動画の静止画", () => {
     expect(signedOut).toEqual([404, 404]);
     expect(await page.text()).toContain(video);
     expect(unrelatedPage.status).toBe(404);
-    expect(await unrelatedPage.text()).toBe("この動画は閲覧できません。");
+    expect(await unrelatedPage.text()).not.toMatch(/文庫本|表紙に傷|<video/u);
   });
   it("静止画を見せた時、見た人の端末だけに5分間残し、見せられない時は残さないこと", async () => {
     const [owner, stranger] = [await member(), await member()];
@@ -535,17 +604,17 @@ async function start(token: string) {
   return { captureId };
 }
 describe("動画を確認してから会話で登録", () => {
-  const draft = {
-    videoAnalysis: { title: "カメラ", description: "角に傷", tags: ["カメラ"] },
-    preference: null,
-  };
+  const draft = { title: "カメラ", description: "角に傷", tags: ["カメラ"] };
   it("元動画のURLを発行し直した時、最後の1つだけが使え、動画取得前は登録案を作れないこと", async () => {
     const { token } = await member();
     const input = await start(token);
 
     const old = await videoUrlOf(env(), token, input.captureId);
     const url = await videoUrlOf(env(), token, input.captureId);
-    const early = await callTool(env(), token, "review_item", { ...input, ...draft });
+    const early = await callTool(env(), token, "review_item", {
+      ...input,
+      ...draft,
+    });
     const video = await request(url);
 
     expect(early).toEqual(rejected("先にget_capture_video"));
@@ -563,13 +632,19 @@ describe("動画を確認してから会話で登録", () => {
         await callTool(env(), token, "review_item", {
           ...input,
           ...draft,
-          videoAnalysis: { ...draft.videoAnalysis, title },
+          title,
         }),
       );
     const first = await review("カメラ");
     const final = await review("一眼レフ");
     const register = (version: object, confirmed: boolean) =>
-      callTool(env(), token, "register_item", { ...input, ...version, confirmed });
+      callTool(env(), token, "register_item", {
+        ...input,
+        ...version,
+        confirmed,
+        preference: null,
+        searchable: false,
+      });
     const stale = await register(first, true);
     const declined = await register(final, false);
     const before = await callTool(env(), token, "list_items");

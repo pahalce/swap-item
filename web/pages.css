@@ -141,7 +141,7 @@
   .info {
     padding: 14px 12px 12px;
   }
-  .info p {
+  article p {
     margin-bottom: 12px;
     white-space: pre-line;
   }
@@ -300,11 +300,12 @@
     font-weight: 600;
   }
 
-  .media video {
+  .media :is(img, video) {
     width: 100%;
     max-height: 420px;
     margin-block: 14px;
     border-radius: var(--radius-tile);
+    object-fit: contain;
     background: var(--color-ink);
   }
   .media button {
@@ -315,8 +316,21 @@
     margin-top: 12px;
     color: var(--color-ink);
   }
-  #camera video {
+  .media video {
     height: 420px;
+  }
+  #camera:has(video:not([hidden])) {
+    display: flex;
+    flex-direction: column;
+    min-height: min(100dvh - 9.5rem, 36rem);
+  }
+  #camera video {
+    flex: 1 1 0;
+    min-height: 136px;
+    max-height: none;
+  }
+  #before p {
+    color: var(--color-ink);
   }
   #message:empty {
     display: none;

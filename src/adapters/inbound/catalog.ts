@@ -3,10 +3,11 @@ import { buttonStyle } from "../../../web/ui/button.ts";
 import { doubleTapMs } from "../../../web/ui/double-tap.ts";
 import { panelStyle, titleTop } from "../../../web/ui/frame-style.ts";
 import { detailsOf, nameOf } from "../../../web/ui/item.ts";
+import { stillFrameSecond, withSafariStillFrame } from "../../../web/ui/still-frame.ts";
 import { layout } from "./layout.ts";
+import { errorMessages, filming } from "./messages.ts";
 import type { MatchingReport } from "../../modules/matching/domain.ts";
 import { html, raw } from "hono/html";
-import { videoPath } from "../../edge/media-keys.ts";
 import { stillLengthHeader, stillLimit, stillType } from "../../edge/still.ts";
 import { videoLimit } from "../../edge/video.ts";
 import type { Item as OwnItem } from "../../modules/item/domain.ts";
@@ -22,17 +23,43 @@ function status(item: OwnItem) {
     : html`<span class="status">非公開</span>`;
 }
 
-const poster = (photo: string | null) => (photo ? html`poster="${photo}"` : "");
+function media(item: Item, { deferred }: { deferred: boolean }) {
+  const loading = deferred ? "lazy" : "eager";
+  if (item.video) {
+    return html`<video
+      controls
+      playsinline
+      preload="${deferred && item.photo ? "none" : "metadata"}"
+      loading="${loading}"
+      ${item.photo ? html`poster="${item.photo}"` : ""}
+      src="${item.photo ? item.video : withSafariStillFrame(item.video)}"
+      aria-label="${nameOf(item)}の動画"
+    ></video>`;
+  }
+  return item.photo
+    ? html`<img
+        src="${item.photo}"
+        alt="${nameOf(item)}の写真"
+        loading="${loading}"
+        width="900"
+        height="600"
+      />`
+    : "";
+}
+
+function about(item: Item) {
+  const details = detailsOf(item);
+  return html`${details ? html`<p>${details}</p>` : ""} ${raw(staticTags(item.tags))}`;
+}
 
 function card(item: Item | OwnItem) {
   const own = "status" in item ? item : null;
-  const details = detailsOf(item);
   return html`<article>
-    ${item.video ? html`<video controls playsinline preload="${item.photo ? "none" : "metadata"}" loading="lazy" ${poster(item.photo)} src="${item.video}" aria-label="${nameOf(item)}の動画"></video>` : item.photo ? html`<img src="${item.photo}" alt="${nameOf(item)}の写真" loading="lazy" width="900" height="600" />` : ""}
+    ${media(item, { deferred: true })}
     <div class="info">
       ${own ? status(own) : ""}
       <h2>${nameOf(item)}</h2>
-      ${details ? html`<p>${details}</p>` : ""} ${raw(staticTags(item.tags))}
+      ${about(item)}
       ${own?.preference ? html`<div class="memo"><small>希望メモ（自分用）</small>${own.preference}</div>` : ""}
     </div>
   </article>`;
@@ -76,18 +103,25 @@ export function reportPanel(report: MatchingReport | null) {
     </div>`;
 }
 
-export function watchPage(id: string, photo: string | null, unanswered: number) {
+export function itemPage(item: Item, unanswered: number) {
   return layout(
-    "交換相手の動画",
-    html`<section class="panel media ${panelStyle}">
-      <h1>交換相手の動画</h1>
-      <video
-        src="${videoPath(id)}"
-        ${poster(photo)}
-        controls
-        playsinline
-        preload="metadata"
-      ></video>
+    nameOf(item),
+    html`<article class="panel media ${panelStyle}">
+      ${media(item, { deferred: false })}
+      <h1>${nameOf(item)}</h1>
+      ${about(item)}
+    </article>`,
+    { unanswered },
+  );
+}
+
+export function itemUnavailablePage(unanswered: number) {
+  const title = "この品は見られません";
+  return layout(
+    title,
+    html`<section class="panel ${panelStyle}">
+      <h1>${title}</h1>
+      <p>${errorMessages.target_unavailable}</p>
     </section>`,
     { unanswered },
   );
@@ -99,8 +133,12 @@ export function capturePage(nonce: string) {
     html`<section class="panel media ${panelStyle}">
         <div id="camera">
           <h1 id="heading" tabindex="-1" aria-describedby="message">品を撮影</h1>
-          <p id="hint">全体・型番・傷・動く様子をゆっくり映してください。</p>
+          <p id="hint">${filming.subject}</p>
           <video playsinline muted autoplay hidden></video>
+          <div id="before">
+            <p>${filming.length}</p>
+            <p>${filming.privacy}</p>
+          </div>
           <p id="message" role="status">カメラを許可してください。</p>
           <button class="${buttonStyle("ink")}" id="record" hidden>撮影を開始</button>
           <input id="file" type="file" accept="video/*" capture="environment" hidden />
@@ -167,7 +205,7 @@ function stillOfPreview(){
  canvas.toBlob(image=>finish(image?.type==="${stillType}"&&image.size<=${stillLimit}?image:null),"${stillType}",.8);
  };
  video.onerror=()=>finish(null);
- video.onloadedmetadata=()=>{video.currentTime=.1;};
+ video.onloadedmetadata=()=>{video.currentTime=${stillFrameSecond};};
  video.onseeked=drawOncePainted;
  });
 }
@@ -176,7 +214,7 @@ function preview(blob){
  clip=blob;
  still=stillOfPreview();
  el("heading").textContent="この動画で送りますか？";
- el("hint").hidden=true;
+ el("hint").hidden=el("before").hidden=true;
  el("record").hidden=el("native").hidden=true;
  el("retry").hidden=false;
  video.hidden=video.autoplay=video.muted=false;
@@ -218,6 +256,7 @@ async function openCamera(){
  el("native").focus({preventScroll:true});
  return;
  }
+ el("before").hidden=true;
  el("record").textContent="停止";
  let seconds=0;
  message("0 / 30 秒");

@@ -5,8 +5,6 @@ import { inState, othersDecided, rivalsOf, settledBy, stateOf } from "./model.ts
 type Offers = ReadonlyArray<Offer>;
 type Stock = MatchesData["stock"];
 
-export const handover = "成立しても、受け渡しはまだできません。";
-export const stillNoHandover = "受け渡しの機能は、まだありません。";
 export const final = "一度決めると取り消せません。";
 export const othersHaveDecided = "相手は「交換する」と決めました";
 export const unsent = "送れませんでした。通信を確かめて、もう一度お試しください。";

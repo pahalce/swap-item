@@ -13,7 +13,8 @@ export const itemOperations = [
       inputSchema: strictObject({}),
       annotations: { readOnlyHint: true },
     },
-    async (input, actions) => ok((await actions.listItems()).map(describeItem)),
+    async (input, actions) =>
+      ok((await actions.listItems()).map((item) => describeItem(actions.origin, item))),
   ),
   operation(
     "set_visibility",
@@ -25,7 +26,7 @@ export const itemOperations = [
     },
     async (input, actions) => {
       const result = await actions.setVisibility(input);
-      return result.ok ? ok(describeItem(result.value)) : result;
+      return result.ok ? ok(describeItem(actions.origin, result.value)) : result;
     },
   ),
   operation(
@@ -37,7 +38,7 @@ export const itemOperations = [
     },
     async (input, actions) => {
       const result = await actions.setPreference(input);
-      return result.ok ? ok(describeItem(result.value)) : result;
+      return result.ok ? ok(describeItem(actions.origin, result.value)) : result;
     },
   ),
   operation(

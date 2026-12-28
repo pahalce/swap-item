@@ -121,11 +121,10 @@ describe("交換基盤", () => {
 
   it.each([
     { field: "photo", input: { photo: "https://example.org/book.jpg", tags: ["本"] } },
-    { field: "videoAnalysis.description", input: { videoAnalysis: { ...book, description: "" } } },
-    { field: "videoAnalysis.tags", input: { videoAnalysis: { ...book, tags: [] } } },
-    { field: "preference", input: { videoAnalysis: book, preference: " " } },
-    { field: "video", input: { videoAnalysis: book, video: "data:video/mp4;base64,AAAA" } },
-    { field: "owner", input: { videoAnalysis: book, owner: "b" } },
+    { field: "description", input: { ...book, description: "" } },
+    { field: "tags", input: { ...book, tags: [] } },
+    { field: "video", input: { ...book, video: "data:video/mp4;base64,AAAA" } },
+    { field: "owner", input: { ...book, owner: "b" } },
   ])(
     "登録内容の $field が不正な時、項目名を含む入力形式のエラーを日本語で返すこと",
     async ({ field, input }) => {
@@ -140,15 +139,6 @@ describe("交換基盤", () => {
       });
     },
   );
-
-  it("希望の有無を示さずに登録案を出した時、足りない項目名を日本語で返すこと", async () => {
-    const result = await call("a", "review_item", {
-      captureId: "a".repeat(64),
-      videoAnalysis: book,
-    });
-
-    expect(result).toEqual(rejected("入力形式を確認してください。preference: "));
-  });
 
   it("引数を付けずに品の削除を頼んだ時、足りない項目名を日本語で返すこと", async () => {
     const result = await call("a", "remove_item");
@@ -194,21 +184,21 @@ describe("自由探索と、自分の品をほしい人", () => {
   });
   it.each([
     {
-      input: { videoAnalysis: book },
+      searchable: false,
       expected: { status: "private", nextActions: [{ action: "set_visibility" }] },
       found: false,
     },
     {
-      input: { videoAnalysis: book, searchable: true },
+      searchable: true,
       expected: { status: "listed", nextActions: [] },
       found: true,
     },
   ])(
     "登録時の公開指定に応じて、登録結果に公開状態と次の手順が含まれ他人の一覧に反映されること（$expected.status）",
-    async ({ input, expected, found }) => {
+    async ({ searchable, expected, found }) => {
       const user = "a";
 
-      const registered = await publish(user, input);
+      const registered = await publish(user, book, { searchable });
       const browsed = await call("b", "browse_items");
 
       expect(registered).toMatchObject({ description: "文庫本", tags: ["本"], ...expected });
@@ -237,6 +227,7 @@ describe("自由探索と、自分の品をほしい人", () => {
           title: "フィルムカメラ",
           description: "フィルムカメラ",
           tags: ["フィルムカメラ"],
+          url: expect.any(String),
         },
       ],
       hasMore: true,
@@ -267,7 +258,9 @@ describe("自由探索と、自分の品をほしい人", () => {
     const result = await call("a", "find_exchange_candidates", { itemId });
 
     expect(result).toEqual({
-      candidates: [{ id: watch, title: "時計", description: "時計", tags: ["時計"] }],
+      candidates: [
+        { id: watch, title: "時計", description: "時計", tags: ["時計"], url: expect.any(String) },
+      ],
       hasMore: false,
     });
   });

@@ -4,6 +4,7 @@ import type { captureActions } from "../../modules/capture/application.ts";
 import type { itemActions } from "../../modules/item/application.ts";
 import type { exchangeActions } from "../../modules/exchange/application.ts";
 import type { discoveryActions } from "../../modules/discovery/application.ts";
+import type { OwnerChoice } from "../../modules/item/domain.ts";
 import type { Digest, Result } from "../../modules/shared/domain.ts";
 import { errorMessages } from "./messages.ts";
 import type { ErrorCode } from "./messages.ts";
@@ -16,7 +17,11 @@ export type Actions = ReturnType<typeof discoveryActions> &
   ReturnType<typeof exchangeActions> &
   Omit<Capture, "confirm"> & {
     origin: string;
-    confirm: (captureId: Digest, confirmationId: string) => ReturnType<Items["register"]>;
+    confirm: (
+      captureId: Digest,
+      confirmationId: string,
+      choice: OwnerChoice,
+    ) => ReturnType<Items["register"]>;
     report: () => Promise<MatchingReport | null>;
   };
 export function operation<T extends GenericSchema>(

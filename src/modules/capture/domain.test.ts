@@ -3,10 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { digest } from "../shared/domain.ts";
 import { acceptVideo, approvedDraft, capture, reviewDraft, uploadedVideo } from "./domain.ts";
 
-const draft = {
-  videoAnalysis: { title: "文庫本", description: "表紙に傷", tags: ["本"] },
-  preference: null,
-};
+const draft = { title: "文庫本", description: "表紙に傷", tags: ["本"] };
 const approval = parse(digest, "最新の同意");
 const stages = {
   期限切れ: null,
@@ -60,26 +57,14 @@ describe("登録案の確認", () => {
     },
   );
 
-  it.each([
-    { given: undefined, searchable: false },
-    { given: false, searchable: false },
-    { given: true, searchable: true },
-  ])(
-    "動画の確認後に公開指定が $given の案を出した時、公開するかが $searchable の案になること",
-    ({ given, searchable }) => {
-      const input = { ...draft, searchable: given };
+  it("動画の確認後に登録案を出した時、同意を求める案として受け付けること", () => {
+    const result = reviewDraft(stages.確認済み, draft);
 
-      const result = reviewDraft(stages.確認済み, input);
-
-      expect(result).toEqual({ ok: true, value: { ...draft, searchable } });
-    },
-  );
+    expect(result).toEqual({ ok: true, value: draft });
+  });
 
   it("正規化後のタグが上限を超える時、本人に同意を求める前に拒否されること", () => {
-    const input = {
-      ...draft,
-      videoAnalysis: { ...draft.videoAnalysis, tags: ["㍍".repeat(17)] },
-    };
+    const input = { ...draft, tags: ["㍍".repeat(17)] };
 
     const result = reviewDraft(stages.確認済み, input);
 
