@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Item, LikedCard } from "../../contract.ts";
 import { buttonStyle } from "../../ui/button.ts";
+import { ignoreUnless, useNoDoubleTap } from "../../ui/double-tap.ts";
 import { nameOf } from "../../ui/item.ts";
 import { Link } from "../../ui/navigation.tsx";
 import { Thumbnail } from "../../ui/picture.tsx";
@@ -17,6 +18,7 @@ export function LikesSheet({
   onRemove: (card: LikedCard) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const meantForThisRow = useNoDoubleTap(likes.map(({ id }) => id).join());
   return (
     <Sheet
       title="ほしい品"
@@ -56,7 +58,7 @@ export function LikesSheet({
           "「ほしい」を選んだ品が、ここに並びます。"
         )}
       </SheetDescription>
-      <ul className="mt-18 grid gap-14">
+      <ul onClickCapture={ignoreUnless(meantForThisRow)} className="mt-18 grid gap-14">
         {likes.map((card) => (
           <li key={card.id} className="flex flex-wrap items-center gap-13">
             <span className="size-58 flex-none overflow-hidden rounded-tile bg-well text-[min(1.25rem,34px)]">

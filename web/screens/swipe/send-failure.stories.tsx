@@ -472,6 +472,7 @@ export const 前の渡す品から外した返事: Story = {
     deckOfGame.resolve({ ...deck, cards: deck.cards.slice(2), likes: cameraLiked });
     await expectTop("ステンレスケトル");
     removals.answers[0]?.arrive();
+    await waitOutDoubleTap();
 
     await removeCamera();
     await waitFor(() => expect(removals.answers).toHaveLength(2));
