@@ -20,13 +20,15 @@ export const ignoreUnless = (meant: (pressedAt: number) => boolean) => (event: M
   }
 };
 
-export const stayOpenUnless =
-  (meant: (pressedAt: number) => boolean, onOpenChange: (open: boolean) => void) =>
-  (open: boolean, details: { reason: string; event?: Event; cancel: () => void }) => {
-    const pressedAway = details.reason === "outside-press" || details.reason === "trigger-press";
-    if (!open && pressedAway && details.event && !meant(details.event.timeStamp)) {
-      details.cancel();
-      return;
-    }
-    onOpenChange(open);
-  };
+export function cancelCloseUnless(
+  meant: (pressedAt: number) => boolean,
+  open: boolean,
+  { reason, event, cancel }: { reason: string; event?: Event; cancel: () => void },
+) {
+  const closedByPress = !open && (reason === "outside-press" || reason === "trigger-press");
+  const canceled = closedByPress && event !== undefined && !meant(event.timeStamp);
+  if (canceled) {
+    cancel();
+  }
+  return canceled;
+}

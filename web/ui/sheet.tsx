@@ -8,7 +8,7 @@ import {
 } from "@ui-sdk/react/drawer";
 import { useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
-import { ignoreUnless, stayOpenUnless, useNoDoubleTap } from "./double-tap.ts";
+import { cancelCloseUnless, ignoreUnless, useNoDoubleTap } from "./double-tap.ts";
 import { PassIcon } from "./icons.tsx";
 
 export { DrawerDescription as SheetDescription } from "@ui-sdk/react/drawer";
@@ -45,7 +45,15 @@ export function Sheet({
   const side = useSheetSide();
   const meantForThisSheet = useNoDoubleTap(open);
   return (
-    <Drawer side={side} open={open} onOpenChange={stayOpenUnless(meantForThisSheet, onOpenChange)}>
+    <Drawer
+      side={side}
+      open={open}
+      onOpenChange={(next, details) => {
+        if (!cancelCloseUnless(meantForThisSheet, next, details)) {
+          onOpenChange(next);
+        }
+      }}
+    >
       {trigger ? (
         <DrawerTrigger aria-label={trigger.label} className={trigger.className}>
           {trigger.children}

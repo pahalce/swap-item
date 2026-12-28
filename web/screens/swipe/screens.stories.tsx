@@ -538,7 +538,7 @@ export const 渡す品の二度押し: Story = {
 };
 
 export const 渡す品の外への二度押し: Story = {
-  name: "渡す品の選択が開いた直後に、二度押しの2回目が選択の外に当たった時、開いたままで、その後は閉じられること",
+  name: "渡す品の選択が開いた直後に、二度押しの2回目が選択の外に当たった時、開いたままでフォーカスも中に残り、その後は閉じられること",
   play: async ({ canvas }) => {
     const offers = await openOffers();
 
@@ -546,6 +546,7 @@ export const 渡す品の外への二度押し: Story = {
 
     await waitOutDoubleTap();
     await expect(offers).toBeVisible();
+    await expect(offers.contains(document.activeElement)).toBe(true);
     await userEvent.click(canvas.getByRole("combobox"));
     await expectOffersClosed();
   },
