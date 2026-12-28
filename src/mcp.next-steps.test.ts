@@ -38,7 +38,7 @@ describe("AIに返す、本人が次にすること", () => {
   );
 
   it("公開して登録した直後で「ほしい」が0件の時、その品を選んだスワイプのURLを返すこと", async () => {
-    const result = await publish("a", { videoAnalysis: book, searchable: true });
+    const result = await publish("a", book, { searchable: true });
 
     const { id } = parse(object({ id: string() }), result);
     expect(stepsIn(result)).toMatchObject([

@@ -4,7 +4,7 @@ import { toStandardJsonSchema } from "@valibot/to-json-schema";
 import { unexpectedFailure } from "./messages.ts";
 import type { Actions } from "./operation.ts";
 import { discoveryOperations } from "./operations/discovery.ts";
-import { captureOperations, videoInstructions } from "./operations/capture.ts";
+import { captureOperations } from "./operations/capture.ts";
 import { itemOperations } from "./operations/item.ts";
 import { matchingOperations } from "./operations/matching.ts";
 import { exchangeOperations } from "./operations/exchange.ts";
@@ -39,8 +39,7 @@ export async function handleMcp(req: Request, actions: Actions) {
     { name: "swap-item", version: "1.0.0" },
     {
       instructions:
-        videoInstructions +
-        " 応答のnextStepsは、本人の今の段階と次にすること。結果と一緒に本人へ伝える。マッチへの返事には必ず本人の明示的な判断を待つ。",
+        "応答のnextStepsは、本人の今の段階と次にすること。結果と一緒に本人へ伝える。マッチへの返事には必ず本人の明示的な判断を待つ。",
     },
   );
   for (const tool of operations) {

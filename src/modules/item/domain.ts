@@ -7,7 +7,6 @@ import {
   minLength,
   nullable,
   object,
-  optional,
   parse,
   picklist,
   pipe,
@@ -31,15 +30,17 @@ export const tagsInput = pipe(array(text(64)), minLength(1), maxLength(20));
 export const tags = pipe(tagsInput, brand("Tags"));
 export type Tags = InferOutput<typeof tags>;
 
-export const registerItem = strictObject({
-  videoAnalysis: strictObject({
-    title: pipe(string(), maxLength(120), regex(/^[^\r\n]*\S[^\r\n]*$/)),
-    description: text(1000),
-    tags: tagsInput,
-  }),
-  preference: optional(text(500)),
-  searchable: optional(boolean()),
+export const itemDraft = strictObject({
+  title: pipe(string(), maxLength(120), regex(/^[^\r\n]*\S[^\r\n]*$/)),
+  description: text(1000),
+  tags: tagsInput,
 });
+export type ItemDraft = InferOutput<typeof itemDraft>;
+export const ownerChoice = strictObject({
+  preference: nullable(text(500)),
+  searchable: boolean(),
+});
+export type OwnerChoice = InferOutput<typeof ownerChoice>;
 export const setVisibility = strictObject({ itemId: itemIdInput, searchable: boolean() });
 export const removeItem = strictObject({ itemId: itemIdInput });
 
@@ -74,17 +75,18 @@ export function searchText(description: string | null, values: Tags, title: stri
 }
 
 export function draftItem(
-  { videoAnalysis, preference, searchable }: InferOutput<typeof registerItem>,
+  draft: ItemDraft,
+  { preference, searchable }: OwnerChoice,
   source: { id: ItemId; video: string; photo: string | null },
 ): Item {
   return {
     id: source.id,
-    title: videoAnalysis.title.trim(),
-    description: videoAnalysis.description.trim(),
+    title: draft.title.trim(),
+    description: draft.description.trim(),
     preference: preference?.trim() ?? null,
     photo: source.photo,
     video: source.video,
-    tags: parse(tags, normalize(videoAnalysis.tags)),
+    tags: parse(tags, normalize(draft.tags)),
     status: searchable ? "listed" : "private",
   };
 }
