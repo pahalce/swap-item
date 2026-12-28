@@ -7,6 +7,7 @@ import {
   book,
   card,
   cards,
+  changeOffer,
   deck,
   expectTop,
   fakeClient,
@@ -127,13 +128,9 @@ export const 渡す品の連続変更: Story = {
     });
     await mount(<SwipeScreen {...args} client={client} />);
 
-    const pick = async (name: string) => {
-      await userEvent.click(canvas.getByRole("combobox"));
-      await userEvent.click(await screen.findByRole("option", { name }));
-    };
-    await pick("ボードゲーム");
+    await changeOffer("ボードゲーム");
     await waitFor(() => expect(client.deck).toHaveBeenCalledWith(game.id));
-    await pick("使わないカメラ");
+    await changeOffer("使わないカメラ");
     await expectTop("アコースティックギター");
 
     slowDeck.resolve({ ...deck, cards: cards.slice(2) });
@@ -159,8 +156,7 @@ export const 渡す品を変えた後のマッチ: Story = {
     await mount(<SwipeScreen {...args} client={client} />);
 
     await throwCard(160);
-    await userEvent.click(canvas.getByRole("combobox"));
-    await userEvent.click(await screen.findByRole("option", { name: "ボードゲーム" }));
+    await changeOffer("ボードゲーム");
 
     slowMatch.resolve({ proposalId: "p1" });
 

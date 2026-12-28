@@ -8,7 +8,7 @@ import {
 } from "@ui-sdk/react/drawer";
 import { useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
-import { ignoreUnless, useNoDoubleTap } from "./double-tap.ts";
+import { cancelCloseUnless, ignoreUnless, useNoDoubleTap } from "./double-tap.ts";
 import { PassIcon } from "./icons.tsx";
 
 export { DrawerDescription as SheetDescription } from "@ui-sdk/react/drawer";
@@ -49,15 +49,9 @@ export function Sheet({
       side={side}
       open={open}
       onOpenChange={(next, details) => {
-        if (
-          details.reason === "outside-press" &&
-          details.event &&
-          !meantForThisSheet(details.event.timeStamp)
-        ) {
-          details.cancel();
-          return;
+        if (!cancelCloseUnless(meantForThisSheet, next, details)) {
+          onOpenChange(next);
         }
-        onOpenChange(next);
       }}
     >
       {trigger ? (

@@ -19,3 +19,16 @@ export const ignoreUnless = (meant: (pressedAt: number) => boolean) => (event: M
     event.stopPropagation();
   }
 };
+
+export function cancelCloseUnless(
+  meant: (pressedAt: number) => boolean,
+  open: boolean,
+  { reason, event, cancel }: { reason: string; event?: Event; cancel: () => void },
+) {
+  const closedByPress = !open && (reason === "outside-press" || reason === "trigger-press");
+  const canceled = closedByPress && event !== undefined && !meant(event.timeStamp);
+  if (canceled) {
+    cancel();
+  }
+  return canceled;
+}

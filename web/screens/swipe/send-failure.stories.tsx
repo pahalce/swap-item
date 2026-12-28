@@ -7,6 +7,7 @@ import { toaster } from "../../ui/toast.tsx";
 import {
   book,
   card,
+  changeOffer,
   deck,
   expectTop,
   fakeClient,
@@ -462,8 +463,7 @@ export const 前の渡す品から外した返事: Story = {
     deckOfGame = Promise.withResolvers();
   },
   play: async ({ args, canvas }) => {
-    await userEvent.click(canvas.getByRole("combobox"));
-    await userEvent.click(await screen.findByRole("option", { name: "ボードゲーム" }));
+    await changeOffer("ボードゲーム");
     await waitFor(() => expect(args.client.deck).toHaveBeenCalledOnce());
     await userEvent.click(await canvas.findByRole("button", { name: "ほしい 1件" }));
     await waitOutDoubleTap();

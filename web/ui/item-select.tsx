@@ -6,8 +6,10 @@ import {
   SelectLabel,
   SelectTrigger,
 } from "@ui-sdk/react/select";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { Item } from "../contract.ts";
+import { cancelCloseUnless, ignoreUnless, useNoDoubleTap } from "./double-tap.ts";
 import { CheckIcon } from "./icons.tsx";
 import { nameOf } from "./item.ts";
 import { Thumbnail } from "./picture.tsx";
@@ -33,8 +35,20 @@ export function ItemSelect<T extends Item>({
   noteOn?: (item: T) => string | null;
   children: ReactNode;
 }) {
+  const [open, setOpen] = useState(false);
+  const meantForThisSelect = useNoDoubleTap(open);
+  const content = useRef<HTMLDivElement>(null);
+  const focusContentAfterPress = () => setTimeout(() => content.current?.focus());
   return (
     <Select
+      open={open}
+      onOpenChange={(next, details) => {
+        if (cancelCloseUnless(meantForThisSelect, next, details)) {
+          focusContentAfterPress();
+        } else {
+          setOpen(next);
+        }
+      }}
       value={selected.id}
       onValueChange={(id) => id && id !== selected.id && onChange(id)}
       items={items.map((item) => ({ value: item.id, label: nameOf(item) }))}
@@ -43,7 +57,11 @@ export function ItemSelect<T extends Item>({
       <SelectTrigger aria-label={`${label} ${nameOf(selected)}`} className={className}>
         {children}
       </SelectTrigger>
-      <SelectContent className="grid max-h-[min(var(--available-height),60dvh)] max-w-[min(92vw,380px)] min-w-(--anchor-width) gap-2 overflow-y-auto rounded-tile border border-line bg-card p-6 text-ink shadow-float outline-none data-[presentation=popover]:origin-(--transform-origin) data-[presentation=popover]:transition-[opacity,scale] data-[presentation=popover]:duration-150 data-[presentation=popover]:data-ending-style:opacity-0 data-[presentation=popover]:data-starting-style:opacity-0 motion-safe:data-[presentation=popover]:data-ending-style:scale-97 motion-safe:data-[presentation=popover]:data-starting-style:scale-97 data-[presentation=sheet]:w-full data-[presentation=sheet]:max-w-none data-[presentation=sheet]:rounded-t-card data-[presentation=sheet]:rounded-b-none data-[presentation=sheet]:border-0 data-[presentation=sheet]:px-12 data-[presentation=sheet]:pt-14 data-[presentation=sheet]:pb-[calc(16px+env(safe-area-inset-bottom,0px))]">
+      <SelectContent
+        ref={content}
+        onClickCapture={ignoreUnless(meantForThisSelect)}
+        className="grid max-h-[min(var(--available-height),60dvh)] max-w-[min(92vw,380px)] min-w-(--anchor-width) gap-2 overflow-y-auto rounded-tile border border-line bg-card p-6 text-ink shadow-float outline-none data-[presentation=popover]:origin-(--transform-origin) data-[presentation=popover]:transition-[opacity,scale] data-[presentation=popover]:duration-150 data-[presentation=popover]:data-ending-style:opacity-0 data-[presentation=popover]:data-starting-style:opacity-0 motion-safe:data-[presentation=popover]:data-ending-style:scale-97 motion-safe:data-[presentation=popover]:data-starting-style:scale-97 data-[presentation=sheet]:w-full data-[presentation=sheet]:max-w-none data-[presentation=sheet]:rounded-t-card data-[presentation=sheet]:rounded-b-none data-[presentation=sheet]:border-0 data-[presentation=sheet]:px-12 data-[presentation=sheet]:pt-14 data-[presentation=sheet]:pb-[calc(16px+env(safe-area-inset-bottom,0px))]"
+      >
         <SelectLabel className="px-6 py-4 font-display text-label font-bold text-sub">
           {label}を選ぶ
         </SelectLabel>

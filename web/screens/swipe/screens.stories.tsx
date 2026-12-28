@@ -6,6 +6,7 @@ import {
   book,
   card,
   cards,
+  changeOffer,
   deck,
   expectTop,
   fakeClient,
@@ -245,8 +246,7 @@ const matchedWithTwoOffers = {
   },
   play: async ({ canvas }) => {
     await matchAndDecideLater();
-    await userEvent.click(canvas.getByRole("combobox"));
-    await userEvent.click(await screen.findByRole("option", { name: "ボードゲーム" }));
+    await changeOffer("ボードゲーム");
     await expectTop("フィルムカメラ");
     await matchAndDecideLater();
   },
@@ -503,8 +503,7 @@ export const 渡す品を変える: Story = {
     }),
   },
   play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByRole("combobox"));
-    await userEvent.click(await screen.findByRole("option", { name: "ボードゲーム" }));
+    await changeOffer("ボードゲーム");
 
     await expectTop("ステンレスケトル");
     await expect(canvas.getByRole("combobox")).toHaveAccessibleName("渡す品 ボードゲーム");
@@ -512,6 +511,67 @@ export const 渡す品を変える: Story = {
 
     await userEvent.keyboard("{ArrowRight}");
     await expectTop("アコースティックギター");
+  },
+};
+
+const openOffers = async () => {
+  await userEvent.click(screen.getByRole("combobox"));
+  return screen.findByRole("listbox");
+};
+const expectOffersClosed = () => waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+
+export const 渡す品の二度押し: Story = {
+  name: "渡す品の選択が開いた直後に、二度押しの2回目が別の品に当たった時、渡す品は変わらず開いたままで、その後は選べること",
+  play: async ({ canvas }) => {
+    const offers = await openOffers();
+    const another = within(offers).getByRole("option", { name: "ボードゲーム" });
+
+    await userEvent.click(another);
+
+    await waitOutDoubleTap();
+    await waitFor(() => expect(offers).toBeVisible());
+    await expect(canvas.getByRole("combobox")).toHaveAccessibleName("渡す品 小説の文庫本セット");
+    await userEvent.click(another);
+    await expectOffersClosed();
+    await expect(canvas.getByRole("combobox")).toHaveAccessibleName("渡す品 ボードゲーム");
+  },
+};
+
+const staysOpenUntilMeant = async (pressed: () => HTMLElement) => {
+  const offers = await openOffers();
+
+  await userEvent.click(pressed());
+
+  await waitOutDoubleTap();
+  await waitFor(() => expect(offers).toBeVisible());
+  await expect(offers.contains(document.activeElement)).toBe(true);
+  await userEvent.click(pressed());
+  await expectOffersClosed();
+};
+
+export const 渡す品の外への二度押し: Story = {
+  name: "渡す品の選択が開いた直後に、二度押しの2回目が選択の外に当たった時、開いたままでフォーカスも中に残り、その後は閉じられること",
+  play: () => staysOpenUntilMeant(() => document.body),
+};
+
+export const 渡す品のボタンの二度押し: Story = {
+  name: "渡す品の選択が開いた直後に、二度押しの2回目が開くボタンに当たった時、開いたままでフォーカスも中に残り、その後は閉じられること",
+  play: ({ canvas }) => staysOpenUntilMeant(() => canvas.getByRole("combobox")),
+};
+
+export const 渡す品のキーボード操作: Story = {
+  name: "渡す品の選択をキーボードで開いて続けて選んだ時、待たずに渡す品が変わること",
+  play: async ({ canvas }) => {
+    canvas.getByRole("combobox").focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(screen.getByRole("option", { name: "小説の文庫本セット" })).toHaveFocus(),
+    );
+
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+
+    await expectOffersClosed();
+    await expect(canvas.getByRole("combobox")).toHaveAccessibleName("渡す品 ボードゲーム");
   },
 };
 
