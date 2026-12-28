@@ -1,6 +1,6 @@
 import { parse } from "valibot";
 import { itemId } from "../item/domain.ts";
-import type { ItemId } from "../item/domain.ts";
+import type { ItemDraft, ItemId, OwnerChoice } from "../item/domain.ts";
 import { err, ok } from "../shared/domain.ts";
 import type { Digest, OwnerId, Result } from "../shared/domain.ts";
 import {
@@ -11,7 +11,7 @@ import {
   uploadedVideo,
   videoAccessLifetimeMs,
 } from "./domain.ts";
-import type { CaptureGate, Draft } from "./domain.ts";
+import type { CaptureGate } from "./domain.ts";
 import type { CaptureStore } from "./ports.ts";
 
 export function captureActions(
@@ -53,7 +53,8 @@ export function captureActions(
     forOwner<T, E>(
       owner: OwnerId,
       register: (
-        draft: Draft,
+        draft: ItemDraft,
+        choice: OwnerChoice,
         source: { id: ItemId; still: boolean; gate: CaptureGate },
       ) => Promise<Result<T, E>>,
     ) {
@@ -80,7 +81,7 @@ export function captureActions(
           });
           return granted ? ok(token) : err("capture_unavailable");
         },
-        async review(captureId: Digest, input: Draft) {
+        async review(captureId: Digest, input: ItemDraft) {
           const draft = reviewDraft(await store.findUnexpired(captureId, now(), owner), input);
           if (!draft.ok) {
             return draft;
@@ -95,7 +96,7 @@ export function captureActions(
           });
           return saved ? ok({ confirmationId, draft: draft.value }) : err("capture_unavailable");
         },
-        async confirm(captureId: Digest, confirmationId: string) {
+        async confirm(captureId: Digest, confirmationId: string, choice: OwnerChoice) {
           const approval = await hash(confirmationId);
           const approved = approvedDraft(
             await store.findUnexpired(captureId, now(), owner),
@@ -104,7 +105,7 @@ export function captureActions(
           if (!approved.ok) {
             return approved;
           }
-          return register(approved.value.draft, {
+          return register(approved.value.draft, choice, {
             id: approved.value.videoId,
             still: approved.value.still,
             gate: { capture: captureId, approval },

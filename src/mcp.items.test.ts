@@ -92,24 +92,20 @@ describe("チャットでの動画解析", () => {
     expect(guide).toHaveProperty("captureUrl");
     expect(await call(user, "list_items")).toEqual([]);
   });
-  it("動画解析結果と交換希望を登録した時、タイトルで検索できて希望は本人にだけ表示されること", async () => {
-    const videoAnalysis = {
+  it("登録案に同意して交換希望を伝えた時、タイトルで検索できて希望は本人にだけ表示されること", async () => {
+    const draft = {
       title: "青いフィルムカメラ",
       description: "右側面に小さな傷",
       tags: ["カメラ"],
     };
 
-    await publish("a", {
-      videoAnalysis,
-      preference: "洗濯機がほしい",
-      searchable: true,
-    });
+    await publish("a", draft, { preference: "洗濯機がほしい", searchable: true });
     const result = await call("b", "search_items", { keywords: ["フィルム"] });
 
-    expect(result).toMatchObject({ items: [videoAnalysis] });
+    expect(result).toMatchObject({ items: [draft] });
     expect(JSON.stringify(result)).not.toContain("洗濯機");
     expect(await call("a", "list_items")).toMatchObject([
-      { ...videoAnalysis, photo: null, preference: "洗濯機がほしい" },
+      { ...draft, photo: null, preference: "洗濯機がほしい" },
     ]);
   });
 });
@@ -123,6 +119,13 @@ describe("操作できない理由の案内", () => {
     expect(result).toEqual(rejected("動画がまだ届いていません"));
   });
 
+  it("公開するかを指定せずに登録を頼んだ時、足りない項目名を返して登録しないこと", async () => {
+    const result = await publish("a", book, { searchable: undefined });
+
+    expect(result).toEqual(rejected("searchable: "));
+    expect(await call("a", "list_items")).toEqual([]);
+  });
+
   it("撮影した動画を取得する前に登録案を出した時、動画の確認を促す理由を返すこと", async () => {
     const { captureId, captureUrl } = parse(
       object({ captureId: string(), captureUrl: string() }),
@@ -130,7 +133,7 @@ describe("操作できない理由の案内", () => {
     );
     await postVideo({ DB: d1.db, PHOTOS: d1.photos }, captureUrl);
 
-    const result = await call("a", "review_item", { captureId, videoAnalysis: book });
+    const result = await call("a", "review_item", { captureId, ...book });
 
     expect(result).toEqual(rejected("get_capture_video"));
   });

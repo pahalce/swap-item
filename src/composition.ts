@@ -65,8 +65,8 @@ export function services(binding: D1Database, photos: Pick<R2Bucket, "delete">) 
       );
       return {
         report: () => currentReport(db, owner, Date.now()),
-        ...capture.forOwner(owner, (draft, { id, still, gate }) =>
-          items.register(draft, {
+        ...capture.forOwner(owner, (draft, choice, { id, still, gate }) =>
+          items.register(draft, choice, {
             id,
             video: videoPath(id),
             photo: still ? photoPath(id) : null,

@@ -61,7 +61,8 @@ export async function videoUrlOf(env: TestEnv, token: string, captureId: string)
 export async function finishVideo(
   env: TestEnv,
   token: string,
-  input: object,
+  draft: object,
+  choice: object = {},
   still: Uint8Array | null = null,
 ) {
   const { captureId, captureUrl } = await prepareItem(env, token);
@@ -70,7 +71,13 @@ export async function finishVideo(
   await (await app.request(videoUrl, {}, env)).arrayBuffer();
   const { confirmationId } = parse(
     object({ confirmationId: string() }),
-    await callTool(env, token, "review_item", { captureId, ...input }),
+    await callTool(env, token, "review_item", { captureId, ...draft }),
   );
-  return callTool(env, token, "register_item", { captureId, confirmationId, confirmed: true });
+  return callTool(env, token, "register_item", {
+    captureId,
+    confirmationId,
+    confirmed: true,
+    searchable: false,
+    ...choice,
+  });
 }

@@ -26,7 +26,7 @@ export function setupMcp() {
   async function call(user: string, name: string, args?: unknown) {
     return callTool({ DB: d1.db, PHOTOS: d1.photos }, await tokenOf(user), name, args);
   }
-  async function publish(user: string, input: object) {
+  async function publish(user: string, draft: object, choice: object = {}) {
     const { captureId, captureUrl } = parse(
       object({ captureId: string(), captureUrl: string() }),
       await call(user, "prepare_item"),
@@ -39,9 +39,15 @@ export function setupMcp() {
     await (await app.request(videoUrl, {}, { DB: d1.db, PHOTOS: d1.photos })).arrayBuffer();
     const { confirmationId } = parse(
       object({ confirmationId: string() }),
-      await call(user, "review_item", { captureId, ...input }),
+      await call(user, "review_item", { captureId, ...draft }),
     );
-    return call(user, "register_item", { captureId, confirmationId, confirmed: true });
+    return call(user, "register_item", {
+      captureId,
+      confirmationId,
+      confirmed: true,
+      searchable: false,
+      ...choice,
+    });
   }
 
   function list(user: string, description: string) {
@@ -64,13 +70,10 @@ export function setupMcp() {
       searchable?: boolean;
     },
   ) {
-    const { description, title = description, tags, ...terms } = input;
+    const { description, title = description, tags, searchable = false } = input;
     return parse(
       object({ id: string() }),
-      await publish(user, {
-        videoAnalysis: { title, description, tags },
-        ...terms,
-      }),
+      await publish(user, { title, description, tags }, { searchable }),
     ).id;
   }
   function vote(user: string, proposalId: string | undefined, decision = "approve") {

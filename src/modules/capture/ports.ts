@@ -1,6 +1,6 @@
-import type { ItemId } from "../item/domain.ts";
+import type { ItemDraft, ItemId } from "../item/domain.ts";
 import type { Digest, OwnerId } from "../shared/domain.ts";
-import type { Capture, Draft } from "./domain.ts";
+import type { Capture } from "./domain.ts";
 
 type StillAllowed = boolean;
 
@@ -25,7 +25,7 @@ export type CaptureStore = {
   saveViewedReview: (review: {
     capture: Digest;
     owner: OwnerId;
-    draft: Draft;
+    draft: ItemDraft;
     approval: Digest;
     now: number;
   }) => Promise<StillAllowed>;

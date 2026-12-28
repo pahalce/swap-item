@@ -107,12 +107,9 @@ describe("商品の閲覧", () => {
   });
 });
 
-function publish(token: string, terms: object = {}, still: Uint8Array | null = null) {
-  const input = {
-    videoAnalysis: { title: "文庫本", description: "表紙に傷", tags: ["本"] },
-    ...terms,
-  };
-  return finishVideo(env(), token, input, still);
+function publish(token: string, choice: object = {}, still: Uint8Array | null = null) {
+  const draft = { title: "文庫本", description: "表紙に傷", tags: ["本"] };
+  return finishVideo(env(), token, draft, choice, still);
 }
 function upload(
   url: string,
@@ -534,14 +531,17 @@ async function start(token: string) {
   return { captureId };
 }
 describe("動画を確認してから会話で登録", () => {
-  const draft = { videoAnalysis: { title: "カメラ", description: "角に傷", tags: ["カメラ"] } };
+  const draft = { title: "カメラ", description: "角に傷", tags: ["カメラ"] };
   it("元動画のURLを発行し直した時、最後の1つだけが使え、動画取得前は登録案を作れないこと", async () => {
     const { token } = await member();
     const input = await start(token);
 
     const old = await videoUrlOf(env(), token, input.captureId);
     const url = await videoUrlOf(env(), token, input.captureId);
-    const early = await callTool(env(), token, "review_item", { ...input, ...draft });
+    const early = await callTool(env(), token, "review_item", {
+      ...input,
+      ...draft,
+    });
     const video = await request(url);
 
     expect(early).toEqual(rejected("先にget_capture_video"));
@@ -558,13 +558,19 @@ describe("動画を確認してから会話で登録", () => {
         object({ confirmationId: string() }),
         await callTool(env(), token, "review_item", {
           ...input,
-          videoAnalysis: { ...draft.videoAnalysis, title },
+          ...draft,
+          title,
         }),
       );
     const first = await review("カメラ");
     const final = await review("一眼レフ");
     const register = (version: object, confirmed: boolean) =>
-      callTool(env(), token, "register_item", { ...input, ...version, confirmed });
+      callTool(env(), token, "register_item", {
+        ...input,
+        ...version,
+        confirmed,
+        searchable: false,
+      });
     const stale = await register(first, true);
     const declined = await register(final, false);
     const before = await callTool(env(), token, "list_items");

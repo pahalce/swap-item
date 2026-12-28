@@ -1,19 +1,18 @@
 import { parse, safeParse } from "valibot";
 import { describe, expect, it } from "vite-plus/test";
-import { draftItem, itemId, registerItem, searchText, toTags } from "./domain.ts";
+import { draftItem, itemId, itemDraft, searchText, toTags } from "./domain.ts";
 
 const source = { id: parse(itemId, "品"), video: "/items/videos/品", photo: null };
-const videoAnalysis = { title: " 文庫本 ", description: "表紙に傷", tags: ["本"] };
+const draft = { title: " 文庫本 ", description: "表紙に傷", tags: ["本"] };
 
 describe("登録する品の状態", () => {
   it.each([
-    { searchable: undefined, status: "private" },
     { searchable: false, status: "private" },
     { searchable: true, status: "listed" },
   ])("公開の指定が $searchable の時、$status の品になること", ({ searchable, status }) => {
-    const input = { videoAnalysis, searchable };
+    const choice = { searchable };
 
-    const item = draftItem(input, source);
+    const item = draftItem(draft, choice, source);
 
     expect(item).toMatchObject({ title: "文庫本", status });
   });
@@ -28,20 +27,18 @@ describe("登録する品の文面", () => {
     { title: "\n文庫本", accepted: false },
     { title: "文庫本\n", accepted: false },
   ])("品名が $title の時、1行の文字なら受け付けること（$accepted）", ({ title, accepted }) => {
-    const input = { videoAnalysis: { ...videoAnalysis, title } };
+    const input = { ...draft, title };
 
-    const { success } = safeParse(registerItem, input);
+    const { success } = safeParse(itemDraft, input);
 
     expect(success).toBe(accepted);
   });
 
   it("説明と希望の前後に空白がある時、取り除いて登録すること", () => {
-    const input = {
-      videoAnalysis: { ...videoAnalysis, description: " 表紙に傷 " },
-      preference: " 靴がほしい ",
-    };
+    const input = { ...draft, description: " 表紙に傷 " };
+    const choice = { preference: " 靴がほしい ", searchable: false };
 
-    const item = draftItem(input, source);
+    const item = draftItem(input, choice, source);
 
     expect(item).toMatchObject({ description: "表紙に傷", preference: "靴がほしい" });
   });
@@ -59,9 +56,9 @@ describe("登録する品の文面", () => {
 
 describe("タグの正規化", () => {
   it("全角・大文字・重複を含むタグを指定した時、同じ表記にそろえて重複を除くこと", () => {
-    const input = { videoAnalysis: { ...videoAnalysis, tags: ["ＣＤ", "cd ", "美品"] } };
+    const input = { ...draft, tags: ["ＣＤ", "cd ", "美品"] };
 
-    const item = draftItem(input, source);
+    const item = draftItem(input, { searchable: false }, source);
 
     expect(item).toMatchObject({ tags: ["cd", "美品"] });
   });
