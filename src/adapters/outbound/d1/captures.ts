@@ -2,7 +2,7 @@ import { and, eq, gt, lte, isNull, inArray } from "drizzle-orm";
 import { parse, safeParse } from "valibot";
 import { capture } from "../../../modules/capture/domain.ts";
 import type { CaptureStore } from "../../../modules/capture/ports.ts";
-import { itemId, registerItem } from "../../../modules/item/domain.ts";
+import { itemDraft, itemId } from "../../../modules/item/domain.ts";
 import { digest } from "../../../modules/shared/domain.ts";
 import type { Digest, OwnerId } from "../../../modules/shared/domain.ts";
 import type { Database } from "./client.ts";
@@ -48,7 +48,7 @@ export function d1Captures(db: Database): CaptureStore {
         return parse(capture, { stage: "awaiting_video" });
       }
       const video = { videoId: row.video, still: row.still };
-      const draft = safeParse(registerItem, row.draft);
+      const draft = safeParse(itemDraft, row.draft);
       return parse(
         capture,
         row.approval !== null && draft.success

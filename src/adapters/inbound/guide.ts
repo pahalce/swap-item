@@ -15,6 +15,28 @@ const example = (words: string) => html`<blockquote>${words}</blockquote>`;
 
 const firstRequest = "交換できる品を紹介して";
 
+const chatgptRequest = (origin: string) => `swap-itemをMCPサーバーとして追加して。
+名前: swap-item
+URL: ${origin}/mcp
+「codex mcp add swap-item --url ${origin}/mcp」を実行して、ログイン画面を開いて。
+コマンドを使えない時は、~/.codex/config.toml に追加して、設定の「MCP servers」でログインする方法を教えて。`;
+
+const grokRequest = (origin: string) => `swap-itemをMCPサーバーとして追加して。
+名前: swap-item
+種類: Remote HTTPS
+URL: ${origin}/mcp
+認証: OAuth（クライアントは動的登録。クライアントIDやシークレットの入力は不要）
+接続用のログイン画面を開いて。
+つながったら、${firstRequest}。`;
+
+const claudeInstallLink = (origin: string) =>
+  "https://claude.ai/customize/connectors?" +
+  new URLSearchParams({
+    modal: "add-custom-connector",
+    connectorName: "swap-item",
+    connectorUrl: origin + "/mcp",
+  }).toString();
+
 const museRequest = (origin: string) => `カスタムコネクターを作って。
 名前: swap-item
 種類: リモートMCPサーバー（Streamable HTTP）
@@ -23,78 +45,134 @@ URL: ${origin}/mcp
 接続用のログイン画面を開いて。
 つながったら、${firstRequest}。`;
 
-function connection(origin: string) {
-  return html`<p>ChatGPTには、このURLを登録します。Museには、下の手順の文面を送ります。</p>
-    <div class="copy">
-      <input
-        id="mcp-url"
-        aria-label="MCPサーバーのURL"
-        value="${origin}/mcp"
-        readonly
-        spellcheck="false"
-      />
-      <button
-        type="button"
-        class="${buttonStyle("ink")}"
-        data-copy="mcp-url"
-        aria-label="MCPサーバーのURLをコピー"
-      >
-        コピー
-      </button>
+const allow = html`<li>
+  swap-itemの画面が開いたら、Googleでログインして「許可してつなぐ」を押します。
+</li>`;
+
+const confirmReplies = html`<li>
+  ツールの許可を選べる場合は、マッチへの返事（<code>respond_to_proposal</code>）を「常に許可」にせず、毎回確認する設定にします。
+</li>`;
+
+function copyButton(id: string, label: string) {
+  return html`<button
+    type="button"
+    class="${buttonStyle("ink")}"
+    data-copy="${id}"
+    aria-label="${label}をコピー"
+  >
+    コピー
+  </button>`;
+}
+
+const copied = (id: string) => html`<p class="note copied" id="${id}-copied" role="status"></p>`;
+
+function request(id: string, label: string, words: string) {
+  return html`<div class="copy">
+      <textarea id="${id}" aria-label="${label}" rows="7" readonly spellcheck="false">
+${words}</textarea>
+      ${copyButton(id, label)}
     </div>
-    <p class="note copied" id="mcp-url-copied" role="status"></p>
+    ${copied(id)}`;
+}
+
+function serverUrl(id: string, label: string, origin: string) {
+  return html`<div class="copy">
+      <input id="${id}" aria-label="${label}" value="${origin}/mcp" readonly spellcheck="false" />
+      ${copyButton(id, label)}
+    </div>
+    ${copied(id)}`;
+}
+
+function connection(origin: string) {
+  return html`<p>使っているAIを選んでください。</p>
     <details name="ai">
-      <summary>ChatGPTの手順</summary>
+      <summary>ChatGPT（パソコンのアプリ）</summary>
       <ol>
         <li>
-          Web版のChatGPTで「Plugins」を開き、＋ボタンから「Add custom MCP server」を選びます。
+          次の文面をコピーして、ChatGPTのアプリのWorkかCodexのチャットに送ります。
+          ${request("chatgpt-request", "ChatGPTに送る文面", chatgptRequest(origin))}
         </li>
-        <li>名前に「swap-item」、「Connection」に上のURLを入力します。</li>
-        <li>認証に「OAuth」を選びます。IDやシークレットの欄は空のままで構いません。</li>
-        <li>注意事項を確認して「Create as a plugin」を選びます。</li>
-        <li>swap-itemの画面が開いたら、Googleでログインして「許可してつなぐ」を押します。</li>
+        ${allow}
+        <li>アプリを再起動して、新しいチャットで話しかけます。</li>
+      </ol>
+    </details>
+    <details name="ai">
+      <summary>ChatGPT（Web版・dots）</summary>
+      <ol>
         <li>
-          新しいチャットで「@」を入力し、swap-itemを選んで「${firstRequest}」と送ります。選択はメッセージごとに必要です。
+          <a href="https://chatgpt.com/plugins">Plugins</a>を開き、＋ボタンから「Add custom MCP
+          server」を選びます。
+        </li>
+        <li>
+          名前に「swap-item」、「Connection」に次のURLを入力します。
+          ${serverUrl("chatgpt-url", "ChatGPTに入力するURL", origin)}
+        </li>
+        <li>認証に「OAuth」を選びます。IDやシークレットの欄は空のままで構いません。</li>
+        <li>
+          注意事項を確認して「Create as a plugin」を選び、できたプラグインをインストールします。
+        </li>
+        ${allow}
+        <li>
+          新しいチャットで「@」を入力し、swap-itemを選んでから話しかけます。選択はメッセージごとに必要です。dotsには、swap-itemを使うように伝えます。
         </li>
       </ol>
       <p class="note">
-        ChatGPT Business・Enterprise・EduのWeb版で使えます。ワークスペースで「Create plugins with
+        ChatGPT Business・Enterprise・Eduで使えます。ワークスペースで「Create plugins with
         MCPs」の権限が必要です。
       </p>
     </details>
     <details name="ai">
-      <summary>Museの手順</summary>
+      <summary>Claude・Claude Duet</summary>
+      <ol>
+        <li>
+          次のボタンでClaudeを開き、名前とURLを確かめて「Add」を押します。
+          <div class="my-12">
+            <a class="${buttonStyle("ink")}" href="${claudeInstallLink(origin)}"
+              >Claudeに追加する</a
+            >
+          </div>
+        </li>
+        <li>「Connect」が出たら押します。</li>
+        ${allow} ${confirmReplies}
+        <li>Claudeか、同じアカウントのClaude Duetで話しかけます。</li>
+      </ol>
+      <p class="note">TeamとEnterpriseでは、先に組織のオーナーがコネクターを追加します。</p>
+    </details>
+    <details name="ai">
+      <summary>Grok Bot</summary>
+      <ol>
+        <li>
+          次の文面をコピーして、Grok Botのチャットに送ります。
+          ${request("grok-request", "Grok Botに送る文面", grokRequest(origin))}
+        </li>
+        <li>「Connect」が出たら押します。</li>
+        ${allow} ${confirmReplies}
+      </ol>
+    </details>
+    <details name="ai">
+      <summary>Muse</summary>
       <ol>
         <li>
           次の文面をコピーして、Museのチャットに送ります。
-          <div class="copy">
-            <textarea
-              id="muse-request"
-              aria-label="Museに送る文面"
-              rows="7"
-              readonly
-              spellcheck="false"
-            >
-${museRequest(origin)}</textarea>
-            <button
-              type="button"
-              class="${buttonStyle("ink")}"
-              data-copy="muse-request"
-              aria-label="Museに送る文面をコピー"
-            >
-              コピー
-            </button>
-          </div>
-          <p class="note copied" id="muse-request-copied" role="status"></p>
+          ${request("muse-request", "Museに送る文面", museRequest(origin))}
         </li>
-        <li>swap-itemの画面が開いたら、Googleでログインして「許可してつなぐ」を押します。</li>
+        ${allow} ${confirmReplies}
+      </ol>
+    </details>
+    <details name="ai">
+      <summary>ほかのAI</summary>
+      <p>Claude Codeなど、パソコンで動き、MCPとOAuthに対応したAIで使えます。</p>
+      <ol>
         <li>
-          ツールの許可を選べる場合は、マッチへの返事（<code>respond_to_proposal</code>）を「常に許可」にせず、毎回確認する設定にします。
+          AIのMCPの設定に、次のURLをStreamable HTTPのサーバーとして追加します。
+          ${serverUrl("mcp-url", "MCPサーバーのURL", origin)}
         </li>
+        <li>認証にOAuthを選び、AIからログイン画面を開きます。</li>
+        ${allow}
       </ol>
     </details>
     <p class="note">
-      AIの画面の表示は変わることがあります。両方つないでも、同じGoogleアカウントなら同じ品とマッチを扱えます。接続は「<a
+      AIの画面の表示は変わることがあります。いくつつないでも、同じGoogleアカウントなら同じ品とマッチを扱えます。接続は「<a
         href="/account"
         >アカウント</a
       >」からいつでも解除できます。
@@ -113,17 +191,16 @@ export function guidePage(origin: string, nonce: string, viewer: { unanswered: n
         </div>
       </div>
       <div class="narrow guide-steps">
-        ${step(1, "ChatGPTかMuseをつなぐ", connection(origin))}
+        ${step(1, "AIをつなぐ", connection(origin))}
         ${step(
           2,
           "交換できる品を見る",
           html`<p>
-              つないだAIが品を紹介します。探したい物があれば、続けて話しかけてください。「<a
-                href="/items"
+              つないだAIに話しかけると、品を紹介したり、ほしい物を探したりします。「<a href="/items"
                 >みんなの品</a
               >」でも見られます。
             </p>
-            ${example("キャンプでお湯を沸かせるものを探して")}`,
+            ${example(firstRequest)}`,
         )}
         ${step(
           3,
@@ -154,10 +231,10 @@ export function guidePage(origin: string, nonce: string, viewer: { unanswered: n
         )}
         ${step(
           5,
-          "マッチしたら、交換するか決める",
+          "交換するか決める",
           html`<p>
             「<a href="/items/proposals">マッチ</a
-            >」で品物の状態を動画で確かめて決めます。2人とも「交換する」と決めると成立します。返事は取り消せません。
+            >」したら、品物の状態を動画で確かめて決めます。2人とも「交換する」と決めると成立します。返事は取り消せません。
           </p>`,
         )}
         <section class="step">

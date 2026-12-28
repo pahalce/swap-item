@@ -191,6 +191,16 @@ describe("使い方", () => {
 
     expect(page).toContain(`value="${origin}/mcp"`);
     expect(page).toContain(`URL: ${origin}/mcp\n`);
+    expect(page).toContain(`codex mcp add swap-item --url ${origin}/mcp`);
+  });
+
+  it("Claudeに追加するリンクが、名前とURLを入力した画面を開くこと", async () => {
+    const page = await (await open("/guide")).text();
+
+    const link = /href="([^"]+modal=add-custom-connector[^"]*)"/u.exec(page)?.[1] ?? "";
+    const { searchParams } = new URL(link.replaceAll("&amp;", "&"));
+    expect(searchParams.get("connectorName")).toBe("swap-item");
+    expect(searchParams.get("connectorUrl")).toBe(`${origin}/mcp`);
   });
 
   it("上から読んだ時、出品の手順より前に、受け渡しができるかが分かること", async () => {
