@@ -99,25 +99,91 @@ describe("チャットでの動画解析", () => {
     expect(guide).toMatchObject({ instructions: expect.stringContaining("ログイン") });
     expect(guide).toMatchObject({ instructions: expect.stringContaining("製造番号") });
   });
-  it("動画解析結果と交換希望を登録した時、タイトルで検索できて希望は本人にだけ表示されること", async () => {
-    const videoAnalysis = {
+  it("登録案に同意して交換希望を伝えた時、タイトルで検索できて希望は本人にだけ表示されること", async () => {
+    const draft = {
       title: "青いフィルムカメラ",
       description: "右側面に小さな傷",
       tags: ["カメラ"],
     };
 
-    await publish("a", {
-      videoAnalysis,
-      preference: "洗濯機がほしい",
-      searchable: true,
-    });
+    await publish("a", draft, { preference: "洗濯機がほしい", searchable: true });
     const result = await call("b", "search_items", { keywords: ["フィルム"] });
 
-    expect(result).toMatchObject({ items: [videoAnalysis] });
+    expect(result).toMatchObject({ items: [draft] });
     expect(JSON.stringify(result)).not.toContain("洗濯機");
     expect(await call("a", "list_items")).toMatchObject([
-      { ...videoAnalysis, preference: "洗濯機がほしい" },
+      { ...draft, preference: "洗濯機がほしい" },
     ]);
+  });
+});
+
+describe("希望メモの変更", () => {
+  it("公開中の品のメモを変えた時、公開したまま、新しいメモが本人にだけ見えること", async () => {
+    const { id: itemId } = parse(
+      object({ id: string() }),
+      await publish("a", book, { preference: "靴がほしい", searchable: true }),
+    );
+
+    const changed = await call("a", "set_preference", { itemId, preference: " 自転車がほしい " });
+    const seenByOther = await call("b", "browse_items");
+
+    expect(changed).toMatchObject({ id: itemId, preference: "自転車がほしい", status: "公開中" });
+    expect(await call("a", "list_items")).toMatchObject([{ preference: "自転車がほしい" }]);
+    expect(seenByOther).toMatchObject({ items: [{ id: itemId }] });
+    expect(JSON.stringify(seenByOther)).not.toContain("自転車");
+  });
+
+  it("登録した品のメモを消した時、希望なしで登録した品と同じメモなしになること", async () => {
+    const { id: itemId } = parse(
+      object({ id: string() }),
+      await publish("a", book, { preference: "靴がほしい" }),
+    );
+    await publish("a", book, { preference: null });
+
+    await call("a", "set_preference", { itemId, preference: null });
+
+    expect(await call("a", "list_items")).toMatchObject([
+      { preference: null },
+      { preference: null },
+    ]);
+  });
+
+  it("空白だけのメモを指定した時、断って元のメモを残すこと", async () => {
+    const { id: itemId } = parse(
+      object({ id: string() }),
+      await publish("a", book, { preference: "靴がほしい" }),
+    );
+
+    const result = await call("a", "set_preference", { itemId, preference: " " });
+
+    expect(result).toEqual(rejected("入力形式を確認してください。preference: "));
+    expect(await call("a", "list_items")).toMatchObject([{ preference: "靴がほしい" }]);
+  });
+
+  it("他人の品を指定した時、存在しない品と同じ理由で断り、メモを変えないこと", async () => {
+    const itemId = await list("b", "時計");
+
+    const others = await call("a", "set_preference", { itemId, preference: "靴がほしい" });
+    const unknown = await call("a", "set_preference", {
+      itemId: crypto.randomUUID(),
+      preference: "靴がほしい",
+    });
+
+    expect(others).toEqual(rejected("見つかりません"));
+    expect(others).toEqual(unknown);
+    expect(await call("b", "list_items")).toMatchObject([{ preference: null }]);
+  });
+
+  it("交換済みの品を指定した時、交換済みと伝え、メモを変えないこと", async () => {
+    const itemId = await list("a", "本");
+    const id = await match("a", itemId, "b", await list("b", "時計"));
+    await vote("a", id);
+    await vote("b", id);
+
+    const result = await call("a", "set_preference", { itemId, preference: "靴がほしい" });
+
+    expect(result).toEqual(rejected("交換済み"));
+    expect(await call("a", "list_items")).toMatchObject([{ preference: null }]);
   });
 });
 
@@ -130,6 +196,16 @@ describe("操作できない理由の案内", () => {
     expect(result).toEqual(rejected("動画がまだ届いていません"));
   });
 
+  it.each([{ field: "searchable" }, { field: "preference" }])(
+    "本人の答えの $field を渡さずに登録を頼んだ時、足りない項目名を返して登録しないこと",
+    async ({ field }) => {
+      const result = await publish("a", book, { [field]: undefined });
+
+      expect(result).toEqual(rejected(`${field}: `));
+      expect(await call("a", "list_items")).toEqual([]);
+    },
+  );
+
   it("撮影した動画を取得する前に登録案を出した時、動画の確認を促す理由を返すこと", async () => {
     const { captureId, captureUrl } = parse(
       object({ captureId: string(), captureUrl: string() }),
@@ -137,7 +213,7 @@ describe("操作できない理由の案内", () => {
     );
     await postVideo({ DB: d1.db, PHOTOS: d1.photos }, captureUrl);
 
-    const result = await call("a", "review_item", { captureId, videoAnalysis: book });
+    const result = await call("a", "review_item", { captureId, ...book });
 
     expect(result).toEqual(rejected("get_capture_video"));
   });

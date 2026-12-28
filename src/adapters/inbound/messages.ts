@@ -1,5 +1,4 @@
 import { handover } from "../../../web/handover.ts";
-import type { Draft } from "../../modules/capture/domain.ts";
 import type { emptySearch, Interest } from "../../modules/discovery/domain.ts";
 import type { Offer } from "../../modules/exchange/domain.ts";
 import { maxActiveItems } from "../../modules/item/domain.ts";
@@ -101,10 +100,6 @@ export const filming = {
   privacy:
     "公開すると、ログインした全員に音声ごと見えます。顔・住所・製造番号は映さないでください。",
 };
-
-export function draftVisibility(draft: Draft) {
-  return draft.searchable ? "ログインした利用者に公開" : "本人だけ";
-}
 
 export function answeredStatus({ status, decision }: Pick<Offer, "status" | "decision">) {
   switch (status) {

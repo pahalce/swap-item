@@ -1,5 +1,4 @@
-import type { Draft } from "../../../modules/capture/domain.ts";
-import type { Tags } from "../../../modules/item/domain.ts";
+import type { ItemDraft, Tags } from "../../../modules/item/domain.ts";
 import { decision, status } from "../../../modules/exchange/domain.ts";
 import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
@@ -86,7 +85,7 @@ type NotReviewedYet = Record<string, never>;
 export const itemCaptures = sqliteTable("item_captures", {
   digest: text().primaryKey(),
   owner: text().notNull(),
-  draft: text({ mode: "json" }).$type<Draft | NotReviewedYet>().notNull(),
+  draft: text({ mode: "json" }).$type<ItemDraft | NotReviewedYet>().notNull(),
   expiresAt: integer("expires_at").notNull(),
 });
 

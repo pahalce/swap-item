@@ -67,7 +67,7 @@ describe("交換基盤", () => {
     ]);
   });
 
-  it("MCPのツールを取得した時、17操作すべてを説明と入力の形つきで利用できること", async () => {
+  it("MCPのツールを取得した時、18操作すべてを説明と入力の形つきで利用できること", async () => {
     const names = [
       "search_items",
       "browse_items",
@@ -78,6 +78,7 @@ describe("交換基盤", () => {
       "register_item",
       "list_items",
       "set_visibility",
+      "set_preference",
       "remove_item",
       "prepare_item",
       "get_capture_video",
@@ -122,10 +123,10 @@ describe("交換基盤", () => {
 
   it.each([
     { field: "photo", input: { photo: "https://example.org/book.jpg", tags: ["本"] } },
-    { field: "videoAnalysis.description", input: { videoAnalysis: { ...book, description: "" } } },
-    { field: "videoAnalysis.tags", input: { videoAnalysis: { ...book, tags: [] } } },
-    { field: "video", input: { videoAnalysis: book, video: "data:video/mp4;base64,AAAA" } },
-    { field: "owner", input: { videoAnalysis: book, owner: "b" } },
+    { field: "description", input: { ...book, description: "" } },
+    { field: "tags", input: { ...book, tags: [] } },
+    { field: "video", input: { ...book, video: "data:video/mp4;base64,AAAA" } },
+    { field: "owner", input: { ...book, owner: "b" } },
   ])(
     "登録内容の $field が不正な時、項目名を含む入力形式のエラーを日本語で返すこと",
     async ({ field, input }) => {
@@ -185,21 +186,21 @@ describe("自由探索と、自分の品をほしい人", () => {
   });
   it.each([
     {
-      input: { videoAnalysis: book },
+      searchable: false,
       expected: { status: "非公開", nextActions: [{ action: "set_visibility" }] },
       found: false,
     },
     {
-      input: { videoAnalysis: book, searchable: true },
+      searchable: true,
       expected: { status: "公開中", nextActions: [] },
       found: true,
     },
   ])(
     "登録時の公開指定に応じて、登録結果に公開状態と次の手順が含まれ他人の一覧に反映されること（$expected.status）",
-    async ({ input, expected, found }) => {
+    async ({ searchable, expected, found }) => {
       const user = "a";
 
-      const registered = await publish(user, input);
+      const registered = await publish(user, book, { searchable });
       const browsed = await call("b", "browse_items");
 
       expect(registered).toMatchObject({ description: "文庫本", tags: ["本"], ...expected });
