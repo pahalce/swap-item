@@ -195,11 +195,7 @@ export function guidePage(origin: string, nonce: string, viewer: { unanswered: n
         ${step(
           2,
           "交換できる品を見る",
-          html`<p>
-              つないだAIに話しかけると、品を紹介したり、ほしい物を探したりします。「<a href="/items"
-                >みんなの品</a
-              >」でも見られます。
-            </p>
+          html`<p>つないだAIに話しかけます。「<a href="/items">みんなの品</a>」でも見られます。</p>
             ${example(firstRequest)}`,
         )}
         ${step(
