@@ -2,8 +2,16 @@ import type { InferOutput } from "valibot";
 import type { CaptureGate } from "../capture/domain.ts";
 import { err, ok } from "../shared/domain.ts";
 import type { OwnerId, Result } from "../shared/domain.ts";
-import { draftItem } from "./domain.ts";
-import type { Item, ItemDraft, ItemId, OwnerChoice, removeItem, setVisibility } from "./domain.ts";
+import { draftItem, toPreference } from "./domain.ts";
+import type {
+  Item,
+  ItemDraft,
+  ItemId,
+  OwnerChoice,
+  removeItem,
+  setPreference,
+  setVisibility,
+} from "./domain.ts";
 import type { ItemRepository } from "./ports.ts";
 
 export function itemActions(
@@ -18,6 +26,13 @@ export function itemActions(
     )
       ? "item_exchanged"
       : "item_not_found";
+  const itemAfter = async (id: ItemId, changed: boolean) => {
+    if (!changed) {
+      return err(await whyUnchanged(id));
+    }
+    const item = (await repository.inventory(owner)).find((entry) => entry.id === id);
+    return item ? ok(item) : err("item_not_found");
+  };
   return {
     async register(
       draft: ItemDraft,
@@ -36,11 +51,11 @@ export function itemActions(
       const changed = searchable
         ? await repository.publish(owner, itemId)
         : await repository.hideWithLikes(owner, itemId);
-      if (!changed) {
-        return err(await whyUnchanged(itemId));
-      }
-      const item = (await repository.inventory(owner)).find((entry) => entry.id === itemId);
-      return item ? ok(item) : err("item_not_found");
+      return itemAfter(itemId, changed);
+    },
+    async setPreference({ itemId, preference }: InferOutput<typeof setPreference>) {
+      const changed = await repository.replacePreference(owner, itemId, toPreference(preference));
+      return itemAfter(itemId, changed);
     },
     async removeItem({ itemId }: InferOutput<typeof removeItem>) {
       const removed = await repository.removeWithProposals(owner, itemId);

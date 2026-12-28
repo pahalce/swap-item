@@ -36,6 +36,12 @@ export const unexpectedFailure = "処理できませんでした。少し待っ�
 
 export type ErrorCode = keyof typeof errorMessages;
 
+export const itemStatus = {
+  private: "非公開",
+  listed: "公開中",
+  exchanged: "交換済み",
+} as const satisfies Record<Item["status"], string>;
+
 const itemUrl = (origin: string, id: ItemId) => new URL("/items/" + id, origin).href;
 
 export const withUrl = <T extends { id: ItemId }>(origin: string, item: T) => ({
@@ -53,18 +59,10 @@ function withoutMedia<T extends Pick<Item, "photo" | "video">>(item: T) {
   return rest;
 }
 
-export function describeOffer(origin: string, offer: Offer) {
-  const { viewable, ...receive } = withoutMedia(offer.receive);
-  return {
-    ...offer,
-    handover,
-    proposalUrl: new URL("/items/proposals/" + offer.id, origin).href,
-    give: withUrl(origin, withoutMedia(offer.give)),
-    receive: viewable ? withUrl(origin, receive) : receive,
-  };
-}
-
-export const describeItem = (origin: string, item: Item) => withUrl(origin, withoutMedia(item));
+export const describeItem = (origin: string, item: Item) => ({
+  ...withUrl(origin, withoutMedia(item)),
+  status: itemStatus[item.status],
+});
 
 const guidance: Record<Step["stage"], string> = {
   unregistered:
@@ -81,7 +79,6 @@ const guidance: Record<Step["stage"], string> = {
 
 export function describeSteps(steps: Progress["steps"], origin: string) {
   return steps.map((step) => ({
-    stage: step.stage,
     message: guidance[step.stage],
     ...(step.stage === "unregistered"
       ? null
@@ -114,7 +111,7 @@ export function searchHint(empty: ReturnType<typeof emptySearch>) {
 }
 
 export const noMoreCandidates =
-  "新しく紹介できる候補はありません。excludeItemIdsで指定した品、本人が見送った品、マッチした品などは候補から除いています。この品をほしい人がほかにいる場合もあるため、本人に「ほしい人がいない」とは伝えないでください。";
+  "この品をほしい人の品で、新しく紹介できるものはありません。excludeItemIdsで指定した品、本人が見送った品、マッチした品などは除いています。この品をほしい人がほかにいる場合もあるため、本人に「ほしい人がいない」とは伝えないでください。";
 
 export const filming = {
   subject: "全体・型番・傷・動く様子をゆっくり映してください。",
@@ -122,3 +119,39 @@ export const filming = {
   privacy:
     "公開すると、ログインした全員に音声ごと見えます。顔・住所・製造番号は映さないでください。",
 };
+
+export function answeredStatus({ status, decision }: Pick<Offer, "status" | "decision">) {
+  switch (status) {
+    case "pending":
+      return "相手の返事待ち";
+    case "accepted":
+      return "交換成立";
+    case "declined":
+      return decision === "decline"
+        ? "終了（「交換しない」と決めた）"
+        : "終了（相手が「交換しない」と決めた）";
+    case "cancelled":
+      return "終了（この交換は選べなくなった）";
+  }
+}
+
+function matchStatus(offer: Offer) {
+  if (offer.status === "pending" && offer.decision === null) {
+    return offer.approvals
+      ? "本人の返事待ち（相手は「交換する」と決めた）"
+      : "本人の返事待ち（相手もまだ決めていない）";
+  }
+  return answeredStatus(offer);
+}
+
+export function describeMatch(origin: string, offer: Offer) {
+  const { viewable, ...receive } = withoutMedia(offer.receive);
+  return {
+    id: offer.id,
+    status: matchStatus(offer),
+    handover,
+    give: withUrl(origin, withoutMedia(offer.give)),
+    receive: viewable ? withUrl(origin, receive) : receive,
+    matchUrl: new URL("/items/proposals/" + offer.id, origin).href,
+  };
+}

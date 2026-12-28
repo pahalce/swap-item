@@ -9,15 +9,24 @@ const { d1, call, list, register, like, match, vote, publish } = setupMcp();
 const guided = object({
   nextSteps: array(
     object({
-      stage: string(),
       message: string(),
       items: optional(array(object({ id: string(), swipeUrl: optional(string()) }))),
     }),
   ),
 });
 const stepsIn = (result: unknown) => parse(guided, result).nextSteps;
+const guidedBy = {
+  unregistered: "prepare_item",
+  answering: "list_proposals",
+  choosing: "swipeUrl",
+  waiting: "prepare_matching_updates",
+  unpublished: "set_visibility",
+};
 const stagesIn = (result: unknown) =>
-  stepsIn(result).map(({ stage, items }) => [stage, items?.map(({ id }) => id)]);
+  stepsIn(result).map(({ message, items }) => [
+    Object.entries(guidedBy).find(([, next]) => message.includes(next))?.[0],
+    items?.map(({ id }) => id),
+  ]);
 const stagesOf = async (user: string) => stagesIn(await call(user, "list_items"));
 
 describe("AIに返す、本人が次にすること", () => {
@@ -30,9 +39,7 @@ describe("AIに返す、本人が次にすること", () => {
     async (tool) => {
       const result = await call("a", tool);
 
-      expect(stepsIn(result)).toEqual([
-        { stage: "unregistered", message: expect.stringContaining("prepare_item") },
-      ]);
+      expect(stepsIn(result)).toEqual([{ message: expect.stringContaining("prepare_item") }]);
       expect(result).not.toHaveProperty("report");
     },
   );
@@ -42,7 +49,7 @@ describe("AIに返す、本人が次にすること", () => {
 
     const { id } = parse(object({ id: string() }), result);
     expect(stepsIn(result)).toMatchObject([
-      { stage: "choosing", items: [{ id, swipeUrl: `${origin}/items/swipe?item=${id}` }] },
+      { items: [{ id, swipeUrl: `${origin}/items/swipe?item=${id}` }] },
     ]);
   });
 
@@ -54,7 +61,6 @@ describe("AIに返す、本人が次にすること", () => {
 
     expect(stepsIn(result)).toMatchObject([
       {
-        stage: "waiting",
         message: expect.stringMatching(/知らせは届きません.*prepare_matching_updates/su),
         items: [{ id: itemId }],
       },
@@ -130,7 +136,7 @@ describe("AIに返す、本人が次にすること", () => {
 
     const answered = await vote("a", id);
 
-    expect(answered).toEqual({ status: "pending" });
+    expect(answered).toEqual({ status: "相手の返事待ち" });
   });
 
   it("持っていた品がすべて交換済みになった時、次に渡す品の出品を返すこと", async () => {

@@ -10,6 +10,11 @@ export type ItemRepository = {
   inventory: (owner: OwnerId) => Promise<Array<Item>>;
   publish: (owner: OwnerId, id: ItemId) => Promise<boolean>;
   hideWithLikes: (owner: OwnerId, id: ItemId) => Promise<boolean>;
+  replacePreference: (
+    owner: OwnerId,
+    id: ItemId,
+    preference: Item["preference"],
+  ) => Promise<boolean>;
   removeWithProposals: (
     owner: OwnerId,
     id: ItemId,

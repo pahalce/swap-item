@@ -164,7 +164,7 @@ export function consentUnavailablePage() {
     html`<section class="panel ${panelStyle}">
       <h1>接続できませんでした</h1>
       <p>
-        接続の途中で時間が経ったか、対応していないAIからの接続です。ChatGPTかMuseに戻って、もう一度つないでください。
+        接続の途中で時間が経ったか、対応していないAIからの接続です。AIに戻って、もう一度つないでください。
       </p>
       <p><a href="/guide">使い方</a></p>
     </section>`,

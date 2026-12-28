@@ -51,7 +51,7 @@ describe("交換基盤", () => {
     });
   });
 
-  it("別の利用者が品物や提案のIDを指定した時、閲覧も変更もできないこと", async () => {
+  it("別の利用者が品物やマッチのIDを指定した時、閲覧も変更もできないこと", async () => {
     const itemId = await list("a", "本");
     const id = await match("a", itemId, "b", await list("b", "時計"));
 
@@ -62,10 +62,12 @@ describe("交換基盤", () => {
     expect(decision).toEqual(rejected("返事ができるマッチが見つかりません"));
     expect(await call("c", "list_items")).toMatchObject({ items: [] });
     expect(await call("c", "list_proposals")).toMatchObject({ proposals: [] });
-    expect(await call("a", "list_proposals")).toMatchObject({ proposals: [{ status: "pending" }] });
+    expect(await call("a", "list_proposals")).toMatchObject({
+      proposals: [{ status: expect.stringContaining("本人の返事待ち") }],
+    });
   });
 
-  it("MCPのツールを取得した時、17操作すべてを説明と入力の形つきで利用できること", async () => {
+  it("MCPのツールを取得した時、18操作すべてを説明と入力の形つきで利用できること", async () => {
     const names = [
       "search_items",
       "browse_items",
@@ -76,6 +78,7 @@ describe("交換基盤", () => {
       "register_item",
       "list_items",
       "set_visibility",
+      "set_preference",
       "remove_item",
       "prepare_item",
       "get_capture_video",
@@ -184,12 +187,12 @@ describe("自由探索と、自分の品をほしい人", () => {
   it.each([
     {
       searchable: false,
-      expected: { status: "private" },
+      expected: { status: "非公開" },
       found: false,
     },
     {
       searchable: true,
-      expected: { status: "listed" },
+      expected: { status: "公開中" },
       found: true,
     },
   ])(
@@ -257,7 +260,7 @@ describe("自由探索と、自分の品をほしい人", () => {
     const result = await call("a", "find_exchange_candidates", { itemId });
 
     expect(result).toEqual({
-      candidates: [
+      items: [
         { id: watch, title: "時計", description: "時計", tags: ["時計"], url: expect.any(String) },
       ],
       hasMore: false,
@@ -296,7 +299,7 @@ describe("自由探索と、自分の品をほしい人", () => {
       },
     },
   ])(
-    "交換の候補が0件の時、ほしい人がいないと決めつけず、次にすることを返すこと（$condition）",
+    "紹介できる品が0件の時、ほしい人がいないと決めつけず、次にすることを返すこと（$condition）",
     async ({ prepare }) => {
       const itemId = await list("a", "文庫本");
       const input = await prepare(itemId, await list("b", "時計"));
@@ -304,7 +307,7 @@ describe("自由探索と、自分の品をほしい人", () => {
       const result = await call("a", "find_exchange_candidates", { itemId, ...input });
 
       expect(result).toEqual({
-        candidates: [],
+        items: [],
         hasMore: false,
         hint: expect.stringContaining("「ほしい人がいない」とは伝えないでください"),
         nextSteps: [expect.objectContaining({ items: [expect.objectContaining({ id: itemId })] })],
