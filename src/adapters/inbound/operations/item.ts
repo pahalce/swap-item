@@ -31,7 +31,7 @@ export const itemOperations = [
   operation(
     "set_preference",
     {
-      description: "本人の未交換の品の希望メモを置き換える。nullでメモなしになる。",
+      description: "本人の未交換の品の希望メモを置き換える。",
       inputSchema: setPreference,
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     },

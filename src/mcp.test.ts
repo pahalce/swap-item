@@ -123,7 +123,6 @@ describe("交換基盤", () => {
     { field: "photo", input: { photo: "https://example.org/book.jpg", tags: ["本"] } },
     { field: "videoAnalysis.description", input: { videoAnalysis: { ...book, description: "" } } },
     { field: "videoAnalysis.tags", input: { videoAnalysis: { ...book, tags: [] } } },
-    { field: "preference", input: { videoAnalysis: book } },
     { field: "preference", input: { videoAnalysis: book, preference: " " } },
     { field: "video", input: { videoAnalysis: book, video: "data:video/mp4;base64,AAAA" } },
     { field: "owner", input: { videoAnalysis: book, owner: "b" } },
@@ -141,6 +140,15 @@ describe("交換基盤", () => {
       });
     },
   );
+
+  it("希望の有無を示さずに登録案を出した時、足りない項目名を日本語で返すこと", async () => {
+    const result = await call("a", "review_item", {
+      captureId: "a".repeat(64),
+      videoAnalysis: book,
+    });
+
+    expect(result).toEqual(rejected("入力形式を確認してください。preference: "));
+  });
 
   it("引数を付けずに品の削除を頼んだ時、足りない項目名を日本語で返すこと", async () => {
     const result = await call("a", "remove_item");
