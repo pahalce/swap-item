@@ -197,8 +197,9 @@ describe("使い方", () => {
   it("上から読んだ時、出品の手順より前に、受け渡しができるかが分かること", async () => {
     const page = await (await open("/guide")).text();
 
-    const [beforeListing] = page.split("出品する</h2>");
-    expect(beforeListing).toContain(handover);
+    const listing = page.indexOf("出品する</h2>");
+    expect(page.slice(0, listing)).toContain(handover);
+    expect(listing).toBeGreaterThan(0);
   });
 
   it("ログインした人が開いた時、ログインを求めず自分の画面へ進めること", async () => {
