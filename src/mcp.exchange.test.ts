@@ -18,19 +18,21 @@ describe("交換の提案と回答", () => {
     const first = await vote("a", id);
     const last = await vote("b", id);
 
-    expect(mine).toMatchObject([
-      {
-        id,
-        give: { description: "本" },
-        receive: { description: "時計", videoUrl: expect.stringContaining("/items/watch/") },
-      },
-    ]);
-    expect(theirs).toMatchObject([
-      { id, give: { description: "時計" }, receive: { description: "本" } },
-    ]);
-    expect(first).toEqual({ status: "pending" });
-    expect(last).toEqual({ status: "accepted" });
-    expect(await call("a", "list_items")).toMatchObject([{ status: "exchanged" }]);
+    expect(mine).toMatchObject({
+      proposals: [
+        {
+          id,
+          give: { description: "本" },
+          receive: { description: "時計", videoUrl: expect.stringContaining("/items/watch/") },
+        },
+      ],
+    });
+    expect(theirs).toMatchObject({
+      proposals: [{ id, give: { description: "時計" }, receive: { description: "本" } }],
+    });
+    expect(first).toMatchObject({ status: "pending" });
+    expect(last).toMatchObject({ status: "accepted" });
+    expect(await call("a", "list_items")).toMatchObject({ items: [{ status: "exchanged" }] });
   });
 
   it("一人が辞退した時、回答を上書きできず、「ほしい」に入れ直しても提案が届かないこと", async () => {
@@ -45,12 +47,12 @@ describe("交換の提案と回答", () => {
     const again = await call("a", "register_interest", { itemId, targetId });
 
     expect(change).toEqual(rejected("返事済み"));
-    expect(decline).toEqual({ status: "declined" });
+    expect(decline).toMatchObject({ status: "declined" });
     expect(again).toMatchObject({ proposalId: null });
-    expect(await call("b", "list_proposals")).toMatchObject([
-      { status: "declined", decision: "decline" },
-    ]);
-    expect(await call("a", "list_items")).toMatchObject([{ status: "listed" }]);
+    expect(await call("b", "list_proposals")).toMatchObject({
+      proposals: [{ status: "declined", decision: "decline" }],
+    });
+    expect(await call("a", "list_items")).toMatchObject({ items: [{ status: "listed" }] });
   });
 
   it("同じ提案に全員が同時に承認した時、回答を失わずに成立すること", async () => {
@@ -59,7 +61,9 @@ describe("交換の提案と回答", () => {
     const results = await Promise.all(["a", "b"].map((user) => vote(user, id)));
 
     expect(results).not.toContainEqual({ rejected: expect.any(String) });
-    expect(await call("a", "list_proposals")).toMatchObject([{ status: "accepted" }]);
+    expect(await call("a", "list_proposals")).toMatchObject({
+      proposals: [{ status: "accepted" }],
+    });
   });
 
   it("同じ品の複数の提案に同時に最終承認が届いた時、一件だけ成立すること", async () => {
@@ -70,11 +74,11 @@ describe("交換の提案と回答", () => {
 
     const results = await Promise.all([vote("b", b), vote("c", c)]);
 
-    expect(results).toContainEqual({ status: "accepted" });
+    expect(results).toContainEqual(expect.objectContaining({ status: "accepted" }));
     expect(results).toContainEqual(rejected("返事ができるマッチが見つかりません"));
-    expect(await call("a", "list_proposals")).toEqual(
-      expect.arrayContaining([expect.objectContaining({ status: "cancelled" })]),
-    );
+    expect(await call("a", "list_proposals")).toMatchObject({
+      proposals: expect.arrayContaining([expect.objectContaining({ status: "cancelled" })]),
+    });
   });
 
   it("相手が承認した後に自分の品を非公開にした時、提案が無効になり承認できないこと", async () => {
@@ -84,7 +88,9 @@ describe("交換の提案と回答", () => {
     await call("a", "set_visibility", { itemId, searchable: false });
 
     expect(await vote("a", id)).toEqual(rejected("返事ができるマッチが見つかりません"));
-    expect(await call("b", "list_proposals")).toMatchObject([{ status: "cancelled" }]);
+    expect(await call("b", "list_proposals")).toMatchObject({
+      proposals: [{ status: "cancelled" }],
+    });
   });
 });
 
@@ -95,7 +101,7 @@ it("提案に自分だけが承認した時、すぐ報告に反映され、自�
   const mine = await call("a", "matching_report");
   const theirs = await call("b", "matching_report");
 
-  expect(mine).toEqual({
+  expect(mine).toMatchObject({
     report: {
       checkedAt: expect.any(Number),
       searching: 1,

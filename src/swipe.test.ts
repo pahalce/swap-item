@@ -203,7 +203,9 @@ describe("スワイプの記録", () => {
     expect(await me.deck(mine)).toMatchObject({ cards: [], likes: [camera] });
     for (const { token } of [me, someone]) {
       const proposals = await callTool(env(), token, "list_proposals");
-      expect(proposals).toMatchObject([{ id: match?.proposalId, decision: null }]);
+      expect(proposals).toMatchObject({
+        proposals: [{ id: match?.proposalId, decision: null }],
+      });
     }
   });
   it.each([

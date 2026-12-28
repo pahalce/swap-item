@@ -19,9 +19,9 @@ describe("品物の削除", () => {
     const result = await call("a", "remove_item", { itemId });
 
     expect(result).toEqual({ id: itemId, removed: true });
-    expect(await call("a", "list_items")).toEqual([]);
-    expect(await call("a", "list_proposals")).toEqual([]);
-    expect(await call("b", "list_proposals")).toEqual([]);
+    expect(await call("a", "list_items")).toMatchObject({ items: [] });
+    expect(await call("a", "list_proposals")).toMatchObject({ proposals: [] });
+    expect(await call("b", "list_proposals")).toMatchObject({ proposals: [] });
     expect(await call("b", "browse_items")).toMatchObject({ items: [] });
   });
 
@@ -41,7 +41,7 @@ describe("品物の削除", () => {
     const result = await call("a", "remove_item", { itemId });
 
     expect(result).toEqual(rejected("見つかりません"));
-    expect(await call("b", "list_items")).toMatchObject([{ id: itemId }]);
+    expect(await call("b", "list_items")).toMatchObject({ items: [{ id: itemId }] });
   });
 
   it("交換済みの品を指定した時、削除せず提案の履歴を残すこと", async () => {
@@ -53,7 +53,9 @@ describe("品物の削除", () => {
     const result = await call("a", "remove_item", { itemId });
 
     expect(result).toEqual(rejected("交換済みの品"));
-    expect(await call("a", "list_proposals")).toMatchObject([{ status: "accepted" }]);
+    expect(await call("a", "list_proposals")).toMatchObject({
+      proposals: [{ status: "accepted" }],
+    });
   });
 });
 
@@ -74,7 +76,7 @@ describe("品物の削除の競合", () => {
     const retried = await call("a", "remove_item", { itemId });
 
     expect(conflicted).toEqual(rejected("品は残っています"));
-    expect(remaining).toMatchObject([{ id: itemId }]);
+    expect(remaining).toMatchObject({ items: [{ id: itemId }] });
     expect(retried).toEqual({ id: itemId, removed: true });
   });
 });
@@ -90,7 +92,7 @@ describe("チャットでの動画解析", () => {
       instructions: expect.stringContaining("撮影したよ"),
     });
     expect(guide).toHaveProperty("captureUrl");
-    expect(await call(user, "list_items")).toEqual([]);
+    expect(await call(user, "list_items")).toMatchObject({ items: [] });
   });
   it("動画解析結果と交換希望を登録した時、タイトルで検索できて希望は本人にだけ表示されること", async () => {
     const videoAnalysis = {
@@ -108,9 +110,9 @@ describe("チャットでの動画解析", () => {
 
     expect(result).toMatchObject({ items: [videoAnalysis] });
     expect(JSON.stringify(result)).not.toContain("洗濯機");
-    expect(await call("a", "list_items")).toMatchObject([
-      { ...videoAnalysis, photo: null, preference: "洗濯機がほしい" },
-    ]);
+    expect(await call("a", "list_items")).toMatchObject({
+      items: [{ ...videoAnalysis, photo: null, preference: "洗濯機がほしい" }],
+    });
   });
 });
 

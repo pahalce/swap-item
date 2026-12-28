@@ -1,7 +1,7 @@
 import { strictObject } from "valibot";
 import { respondInput } from "../../../modules/exchange/domain.ts";
 import { ok } from "../../../modules/shared/domain.ts";
-import { operation } from "../operation.ts";
+import { operation, withNextSteps } from "../operation.ts";
 import { withVideoLinks } from "../messages.ts";
 
 export const exchangeOperations = [
@@ -13,7 +13,11 @@ export const exchangeOperations = [
       inputSchema: strictObject({}),
       annotations: { readOnlyHint: true },
     },
-    async (input, actions) => ok(withVideoLinks(actions.origin, await actions.listProposals())),
+    async (_, actions) =>
+      withNextSteps(
+        actions,
+        ok({ proposals: withVideoLinks(actions.origin, await actions.listProposals()) }),
+      ),
   ),
   operation(
     "respond_to_proposal",
@@ -23,6 +27,8 @@ export const exchangeOperations = [
       inputSchema: respondInput,
       annotations: { readOnlyHint: false, destructiveHint: true },
     },
-    (input, actions) => actions.respond(input),
+    async (input, actions) => {
+      return withNextSteps(actions, await actions.respond(input));
+    },
   ),
 ];

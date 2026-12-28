@@ -149,7 +149,7 @@ export function createApp(screens: Screens) {
     if (!pages) {
       return c.body(null, 401);
     }
-    return c.html(reportPanel(await pages.report()));
+    return c.html(reportPanel((await pages.progress()).report));
   });
 
   app.get("/items/videos/:id", async (c) => {
@@ -298,7 +298,7 @@ export function createApp(screens: Screens) {
     if (c.req.path === "/items/mine") {
       const nonce = crypto.randomUUID();
       protect(c, nonce);
-      const [items, report] = await Promise.all([pages.mine(), pages.report()]);
+      const [items, { report }] = await Promise.all([pages.mine(), pages.progress()]);
       return c.html(inventoryPage(items, nonce, report, report?.unanswered ?? 0));
     }
     const query = c.req.query("q")?.trim().slice(0, 200) ?? "";

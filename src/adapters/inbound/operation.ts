@@ -4,10 +4,11 @@ import type { captureActions } from "../../modules/capture/application.ts";
 import type { itemActions } from "../../modules/item/application.ts";
 import type { exchangeActions } from "../../modules/exchange/application.ts";
 import type { discoveryActions } from "../../modules/discovery/application.ts";
+import { ok } from "../../modules/shared/domain.ts";
 import type { Digest, Result } from "../../modules/shared/domain.ts";
-import { errorMessages } from "./messages.ts";
+import { describeSteps, errorMessages } from "./messages.ts";
 import type { ErrorCode } from "./messages.ts";
-import type { MatchingReport } from "../../modules/matching/domain.ts";
+import type { Progress } from "../../modules/matching/domain.ts";
 
 type Items = ReturnType<typeof itemActions>;
 type Capture = ReturnType<ReturnType<typeof captureActions>["forOwner"]>;
@@ -17,8 +18,17 @@ export type Actions = ReturnType<typeof discoveryActions> &
   Omit<Capture, "confirm"> & {
     origin: string;
     confirm: (captureId: Digest, confirmationId: string) => ReturnType<Items["register"]>;
-    report: () => Promise<MatchingReport | null>;
+    progress: () => Promise<Progress>;
   };
+
+export async function withNextSteps<T extends object, E>(actions: Actions, result: Result<T, E>) {
+  if (!result.ok) {
+    return result;
+  }
+  const { steps } = await actions.progress();
+  return ok({ ...result.value, nextSteps: describeSteps(steps, actions.origin) });
+}
+
 export function operation<T extends GenericSchema>(
   name: string,
   config: {

@@ -571,13 +571,13 @@ describe("動画を確認してから会話で登録", () => {
     const results = await Promise.all([register(final, true), register(final, true)]);
     expect(stale).toEqual(rejected("同意を得た登録案が最新でないか、期限が切れています"));
     expect(declined).toEqual(rejected("入力形式を確認してください。confirmed: "));
-    expect(before).toEqual([]);
+    expect(before).toMatchObject({ items: [] });
     expect(results).toHaveLength(2);
     expect(results).toContainEqual(expect.objectContaining({ title: "一眼レフ" }));
     expect(results).toContainEqual(rejected("同意を得た登録案が最新でないか、期限が切れています"));
-    expect(await callTool(env(), token, "list_items")).toMatchObject([
-      { title: "一眼レフ", status: "private" },
-    ]);
+    expect(await callTool(env(), token, "list_items")).toMatchObject({
+      items: [{ title: "一眼レフ", status: "private" }],
+    });
     expect((await request(url)).status).toBe(404);
     expect(await d1.db.prepare("SELECT id FROM pending_videos").first()).toBeNull();
   });

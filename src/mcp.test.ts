@@ -60,9 +60,9 @@ describe("交換基盤", () => {
 
     expect(edit).toEqual(rejected("見つかりません"));
     expect(decision).toEqual(rejected("返事ができるマッチが見つかりません"));
-    expect(await call("c", "list_items")).toEqual([]);
-    expect(await call("c", "list_proposals")).toEqual([]);
-    expect(await call("a", "list_proposals")).toMatchObject([{ status: "pending" }]);
+    expect(await call("c", "list_items")).toMatchObject({ items: [] });
+    expect(await call("c", "list_proposals")).toMatchObject({ proposals: [] });
+    expect(await call("a", "list_proposals")).toMatchObject({ proposals: [{ status: "pending" }] });
   });
 
   it("MCPのツールを取得した時、17操作すべてを説明と入力の形つきで利用できること", async () => {
@@ -151,7 +151,7 @@ describe("交換基盤", () => {
     const result = await call("a", "remove_item", { itemId, owner: "a" });
 
     expect(result).toEqual(rejected("入力形式を確認してください。owner: "));
-    expect(await call("a", "list_items")).toMatchObject([{ id: itemId }]);
+    expect(await call("a", "list_items")).toMatchObject({ items: [{ id: itemId }] });
   });
 });
 
@@ -184,16 +184,16 @@ describe("自由探索と、自分の品をほしい人", () => {
   it.each([
     {
       input: { videoAnalysis: book },
-      expected: { status: "private", nextActions: [{ action: "set_visibility" }] },
+      expected: { status: "private" },
       found: false,
     },
     {
       input: { videoAnalysis: book, searchable: true },
-      expected: { status: "listed", nextActions: [] },
+      expected: { status: "listed" },
       found: true,
     },
   ])(
-    "登録時の公開指定に応じて、登録結果に公開状態と次の手順が含まれ他人の一覧に反映されること（$expected.status）",
+    "登録時の公開指定に応じて、登録結果に公開状態が含まれ他人の一覧に反映されること（$expected.status）",
     async ({ input, expected, found }) => {
       const user = "a";
 
@@ -201,7 +201,7 @@ describe("自由探索と、自分の品をほしい人", () => {
       const browsed = await call("b", "browse_items");
 
       expect(registered).toMatchObject({ description: "文庫本", tags: ["本"], ...expected });
-      expect(await call(user, "list_items")).toMatchObject([expected]);
+      expect(await call(user, "list_items")).toMatchObject({ items: [expected] });
       expect(browsed).toMatchObject({ items: found ? [{ description: "文庫本" }] : [] });
     },
   );
@@ -293,7 +293,7 @@ describe("自由探索と、自分の品をほしい人", () => {
       },
     },
   ])(
-    "交換の候補が0件の時、ほしい人がいないと決めつけずに、次の手順を案内すること（$condition）",
+    "交換の候補が0件の時、ほしい人がいないと決めつけず、次にすることを返すこと（$condition）",
     async ({ prepare }) => {
       const itemId = await list("a", "文庫本");
       const input = await prepare(itemId, await list("b", "時計"));
@@ -303,9 +303,8 @@ describe("自由探索と、自分の品をほしい人", () => {
       expect(result).toEqual({
         candidates: [],
         hasMore: false,
-        hint: expect.stringMatching(
-          /「ほしい人がいない」とは伝えないでください.*register_interest/u,
-        ),
+        hint: expect.stringContaining("「ほしい人がいない」とは伝えないでください"),
+        nextSteps: [expect.objectContaining({ items: [expect.objectContaining({ id: itemId })] })],
       });
     },
   );

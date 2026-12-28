@@ -37,7 +37,7 @@ describe("公開の設定", () => {
     const hidden = await me.call("set_visibility", { itemId, searchable: false });
     const afterwards = await browse();
 
-    expect(published).toMatchObject({ id: itemId, status: "listed", nextActions: [] });
+    expect(published).toMatchObject({ id: itemId, status: "listed" });
     expect(whilePublished).toEqual([itemId]);
     expect(hidden).toMatchObject({ id: itemId, status: "private" });
     expect(afterwards).toEqual([]);
@@ -52,7 +52,7 @@ describe("公開の設定", () => {
 
     await me.call("set_visibility", { itemId, searchable: true });
 
-    expect(await me.call("list_proposals")).toMatchObject([{ status: "pending" }]);
+    expect(await me.call("list_proposals")).toMatchObject({ proposals: [{ status: "pending" }] });
     expect(targets(await other.call("list_interests"))).toEqual([itemId]);
   });
 });
@@ -189,7 +189,7 @@ describe("検索と候補の並び", () => {
     const search = await me.call("search_items", { keywords: ["時計"] });
 
     const newestFirst = titles.toReversed();
-    expect(received(all)).toEqual(newestFirst);
+    expect(received(parse(object({ proposals: offers }), all).proposals)).toEqual(newestFirst);
     expect(received(parse(object({ recommendations: offers }), search).recommendations)).toEqual(
       newestFirst.slice(0, 3),
     );

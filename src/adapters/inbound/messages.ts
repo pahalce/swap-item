@@ -2,7 +2,7 @@ import type { Draft } from "../../modules/capture/domain.ts";
 import type { emptySearch } from "../../modules/discovery/domain.ts";
 import type { Offer } from "../../modules/exchange/domain.ts";
 import { maxActiveItems } from "../../modules/item/domain.ts";
-import type { Item } from "../../modules/item/domain.ts";
+import type { Progress, Step } from "../../modules/matching/domain.ts";
 
 export const errorMessages = {
   invalid_tags: "タグを登録できません。1〜20個、それぞれ64字以内で指定してください。",
@@ -35,25 +35,40 @@ export const unexpectedFailure = "処理できませんでした。少し待っ�
 
 export type ErrorCode = keyof typeof errorMessages;
 
-export function describeItem(item: Item) {
-  return {
-    ...item,
-    nextActions:
-      item.status === "private"
-        ? [
-            {
-              action: "set_visibility",
-              message:
-                "非公開のため、ほかの利用者には見えず、マッチもしません。公開する場合は本人の同意を得てset_visibilityでsearchable=trueを指定してください。",
-            },
-          ]
-        : [],
-  };
+const guidance: Record<Step["stage"], string> = {
+  unregistered:
+    "交換に出せる品がありません。次にすることは出品です。本人が出したい品を決めたら、prepare_itemで始めます。",
+  answering:
+    "本人の返事を待っているマッチがあります。list_proposalsで内容を示し、交換するかを本人に決めてもらってください。",
+  choosing:
+    "本人がこの品と交換したい品をまだ「ほしい」に入れていないので、待っていてもマッチしません。マッチには、お互いの「ほしい」が必要です。本人はurlの画面で、品を見ながら選べます。",
+  waiting:
+    "相手の「ほしい」か返事を待っています。マッチしても返事が来ても、swap-itemから知らせは届きません。本人が頼めば、AIが定期的に確認して知らせるよう、prepare_matching_updatesで準備できます。",
+  unpublished:
+    "非公開のため、ほかの利用者には見えず、マッチもしません。公開する場合は本人の同意を得てset_visibilityでsearchable=trueを指定してください。",
+};
+
+export function describeSteps(steps: Progress["steps"], origin: string) {
+  return steps.map((step) => ({
+    stage: step.stage,
+    message: guidance[step.stage],
+    ...(step.stage === "unregistered"
+      ? null
+      : {
+          items: step.items.map(({ id, title }) => ({
+            id,
+            title,
+            ...(step.stage === "choosing"
+              ? { url: new URL("/items/swipe?item=" + id, origin).href }
+              : null),
+          })),
+        }),
+  }));
 }
 
 export function searchHint(empty: ReturnType<typeof emptySearch>) {
   if (empty.cause === "no_listings") {
-    return "ほかの利用者が公開している品は、まだありません。時間をおいて再検索してください。本人の品を公開しておくと、ほかの利用者が「ほしい」に入れられます。";
+    return "ほかの利用者が公開している品は、まだありません。時間をおいて再検索してください。";
   }
   return [
     "ほかの利用者が公開している品の中に、指定した語句やタグに合うものはありませんでした。",
@@ -68,7 +83,7 @@ export function searchHint(empty: ReturnType<typeof emptySearch>) {
 }
 
 export const noMoreCandidates =
-  "新しく紹介できる候補はありません。excludeItemIdsで指定した品、本人が見送った品、マッチした品などは候補から除いています。この品をほしい人がほかにいる場合もあるため、本人に「ほしい人がいない」とは伝えないでください。マッチした品はlist_proposalsで確認できます。ほかの品も探す場合は、browse_itemsやsearch_itemsを使い、本人が希望した品をregister_interestで「ほしい」に入れてください。";
+  "新しく紹介できる候補はありません。excludeItemIdsで指定した品、本人が見送った品、マッチした品などは候補から除いています。この品をほしい人がほかにいる場合もあるため、本人に「ほしい人がいない」とは伝えないでください。";
 
 export function draftVisibility(draft: Draft) {
   return draft.searchable ? "ログインした利用者に公開" : "本人だけ";

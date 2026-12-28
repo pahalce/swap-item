@@ -40,7 +40,7 @@ export async function handleMcp(req: Request, actions: Actions) {
     {
       instructions:
         videoInstructions +
-        " 定期報告や、ほしい品が出た時の知らせの希望にはprepare_matching_updatesを使ってクライアントの定期タスクを設定する。マッチへの返事には必ず本人の明示的な判断を待つ。",
+        " 応答のnextStepsは、本人の今の段階と次にすること。結果と一緒に本人へ伝える。マッチへの返事には必ず本人の明示的な判断を待つ。",
     },
   );
   for (const tool of operations) {

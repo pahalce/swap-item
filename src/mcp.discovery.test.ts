@@ -59,12 +59,14 @@ describe("AIの商品検索と「ほしい」", () => {
     const afterVote = await call("a", "search_items", { tags: ["バーナー"] });
     const last = await vote("b", id);
 
-    expect(before).toEqual([]);
+    expect(before).toMatchObject({ proposals: [] });
     expect(again).toBe(id);
     expect(interests).toMatchObject([{ itemId, targetId }]);
-    expect(proposals).toMatchObject([{ id, decision: null, receive: { id: targetId } }]);
+    expect(proposals).toMatchObject({
+      proposals: [{ id, decision: null, receive: { id: targetId } }],
+    });
     expect(afterVote).toMatchObject({ recommendations: [] });
-    expect(last).toEqual({ status: "accepted" });
+    expect(last).toMatchObject({ status: "accepted" });
     expect(await call("a", "search_items", { tags: ["バーナー"] })).toMatchObject({ items: [] });
   });
 
@@ -84,9 +86,13 @@ describe("AIの商品検索と「ほしい」", () => {
         await call("b", "set_visibility", { itemId: targetId, searchable: false });
       }
 
-      expect(before).toMatchObject([{ status: "pending" }]);
-      expect(await call("b", "list_proposals")).toMatchObject([{ status: "cancelled" }]);
-      expect(await call("c", "list_proposals")).toMatchObject([{ status: "pending" }]);
+      expect(before).toMatchObject({ proposals: [{ status: "pending" }] });
+      expect(await call("b", "list_proposals")).toMatchObject({
+        proposals: [{ status: "cancelled" }],
+      });
+      expect(await call("c", "list_proposals")).toMatchObject({
+        proposals: [{ status: "pending" }],
+      });
       expect(await call("a", "list_interests")).toMatchObject([{ targetId: kept }]);
     },
   );

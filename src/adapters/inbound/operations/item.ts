@@ -1,19 +1,18 @@
 import { strictObject } from "valibot";
 import { removeItem, setVisibility } from "../../../modules/item/domain.ts";
 import { ok } from "../../../modules/shared/domain.ts";
-import { describeItem } from "../messages.ts";
-import { operation } from "../operation.ts";
+import { operation, withNextSteps } from "../operation.ts";
 
 export const itemOperations = [
   operation(
     "list_items",
     {
       description:
-        "本人の登録品と公開・成立の状況を確認する。preferenceは本人だけに見える希望メモで、ほしい品を探す時の手がかりにする。statusはprivate（非公開でマッチしない）、listed（公開中で、ほかの利用者が「ほしい」に入れられる）、exchanged（交換済み）。nextActionsは未完了の手順。",
+        "本人の登録品と公開・成立の状況を確認する。preferenceは本人だけに見える希望メモで、ほしい品を探す時の手がかりにする。statusはprivate（非公開でマッチしない）、listed（公開中で、ほかの利用者が「ほしい」に入れられる）、exchanged（交換済み）。",
       inputSchema: strictObject({}),
       annotations: { readOnlyHint: true },
     },
-    async (input, actions) => ok((await actions.listItems()).map(describeItem)),
+    async (input, actions) => withNextSteps(actions, ok({ items: await actions.listItems() })),
   ),
   operation(
     "set_visibility",
@@ -24,8 +23,7 @@ export const itemOperations = [
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     },
     async (input, actions) => {
-      const result = await actions.setVisibility(input);
-      return result.ok ? ok(describeItem(result.value)) : result;
+      return withNextSteps(actions, await actions.setVisibility(input));
     },
   ),
   operation(
