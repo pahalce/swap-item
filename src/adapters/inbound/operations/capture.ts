@@ -27,7 +27,7 @@ export const captureOperations = [
         status: "awaiting_video",
         captureId,
         captureUrl: new URL("/capture/" + token, actions.origin).href,
-        instructions: `${filming.subject}${filming.length}${filming.audience}動画を送ったら、この会話で「撮影したよ」と伝えてください。AIが動画を確認して登録案を作ります。登録するか、公開するかは、案を見て決められます。リンクは${captureLifetimeMs / 60_000}分間有効です。続けて登録まで進められない時は、後で新しいリンクから撮影できます。`,
+        instructions: `${filming.subject}${filming.length}${filming.audience}動画を送ったら、この会話で「撮影したよ」と伝えてください。登録するか、公開するかは、AIが動画から作る登録案を見て決められます。リンクと登録前の動画は、${captureLifetimeMs / 60_000}分たつと消えます。その後は、新しいリンクから撮り直せます。`,
         next: videoInstructions,
       });
     },

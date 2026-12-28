@@ -71,13 +71,14 @@ test("端末のカメラで撮る時、公開範囲と長さの目安が、動�
   page,
   world,
 }) => {
-  const audience = page.getByText(/公開.*利用者/);
+  const audience = page.getByText("音声");
   const length = page.getByText("10〜20秒");
   await page.goto(await world.captureLink());
   await expect(page.getByRole("button", { name: "端末のカメラで撮る" })).toBeInViewport({
     ratio: 1,
   });
   await expect(audience).toBeInViewport({ ratio: 1 });
+  await expect(audience).toContainText("利用者");
   await expect(length).toBeInViewport({ ratio: 1 });
 
   await page.locator("input[type=file]").setInputFiles(headerOnlyVideo);

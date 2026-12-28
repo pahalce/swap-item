@@ -30,13 +30,14 @@ test.describe("小さいスマホの時", () => {
     page,
     world,
   }) => {
-    const audience = page.getByText(/公開.*利用者/);
+    const audience = page.getByText("音声");
     const length = page.getByText("10〜20秒");
     await page.goto(await world.captureLink());
 
     await test.step("撮影を始める前", async () => {
       await expect(page.getByRole("button", { name: "撮影を開始" })).toBeInViewport({ ratio: 1 });
       await expect(audience).toBeInViewport({ ratio: 1 });
+      await expect(audience).toContainText("利用者");
       await expect(length).toBeInViewport({ ratio: 1 });
     });
 
