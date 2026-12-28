@@ -63,7 +63,7 @@ describe("交換基盤", () => {
     expect(await call("c", "list_items")).toEqual([]);
     expect(await call("c", "list_proposals")).toEqual([]);
     expect(await call("a", "list_proposals")).toMatchObject([
-      { status: expect.stringContaining("返事待ち") },
+      { status: expect.stringContaining("本人の返事待ち") },
     ]);
   });
 

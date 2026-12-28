@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 describe("品物の削除", () => {
-  it("提案に含まれる品を削除した時、品と関連する提案が全員の一覧から消えること", async () => {
+  it("マッチに含まれる品を削除した時、品と関連するマッチが全員の一覧から消えること", async () => {
     const itemId = await list("a", "本");
     const id = await match("a", itemId, "b", await list("b", "時計"));
     await vote("b", id);
@@ -25,7 +25,7 @@ describe("品物の削除", () => {
     expect(await call("b", "browse_items")).toMatchObject({ items: [] });
   });
 
-  it("他人が個別候補に追加した品を削除した時、相手の候補からも消えること", async () => {
+  it("他人が「ほしい」に入れた品を削除した時、相手の「ほしい」からも消えること", async () => {
     const targetId = await list("a", "本");
     const itemId = await list("b", "靴");
     await call("b", "register_interest", { itemId, targetId });
@@ -44,7 +44,7 @@ describe("品物の削除", () => {
     expect(await call("b", "list_items")).toMatchObject([{ id: itemId }]);
   });
 
-  it("交換済みの品を指定した時、削除せず提案の履歴を残すこと", async () => {
+  it("交換済みの品を指定した時、削除せずマッチの履歴を残すこと", async () => {
     const itemId = await list("a", "本");
     const id = await match("a", itemId, "b", await list("b", "時計"));
     await vote("a", id);
@@ -58,7 +58,7 @@ describe("品物の削除", () => {
 });
 
 describe("品物の削除の競合", () => {
-  it("削除の直前に新しい提案が作られた時、品が残っていて再試行できると案内すること", async () => {
+  it("削除の直前に新しいマッチが作られた時、品が残っていて再試行できると案内すること", async () => {
     const itemId = await list("a", "本");
     const theirs = await list("b", "時計");
     await like("a", itemId, theirs);
