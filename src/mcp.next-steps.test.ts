@@ -19,7 +19,7 @@ const guidedBy = {
   unregistered: "prepare_item",
   answering: "list_proposals",
   choosing: "swipeUrl",
-  exhausted: "新しい品",
+  exhausted: "公開するのを待つ",
   waiting: "prepare_matching_updates",
   unpublished: "set_visibility",
 };
@@ -137,6 +137,19 @@ describe("AIに返す、本人が次にすること", () => {
       expect(stages).toEqual([["choosing", [itemId]]]);
     },
   );
+
+  it("断られた品のほかに選べる品がない時、その品では待つこと、断られていない品では選ぶことを返すこと", async () => {
+    const declined = await list("a", "本");
+    const other = await list("a", "靴");
+    await vote("b", await match("a", declined, "b", await list("b", "時計")), "decline");
+
+    const stages = await stagesOf("a");
+
+    expect(stages).toEqual([
+      ["choosing", [other]],
+      ["exhausted", [declined]],
+    ]);
+  });
 
   it("ただ1つの「ほしい」を外した時は選ぶこと、ただ1つの品を削除した時は出品することを返すこと", async () => {
     const itemId = await list("a", "本");
