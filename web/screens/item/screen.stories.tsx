@@ -4,7 +4,7 @@ import type { ItemData, OwnOffer, Relation, Standing } from "../../contract.ts";
 import { RequestError } from "../../request-error.ts";
 import type { Failure } from "../../request-error.ts";
 import { item } from "../matches/fixture.ts";
-import { waitOutDoubleTap } from "../swipe/story-kit.ts";
+import { changeOffer, waitOutDoubleTap } from "../swipe/story-kit.ts";
 import type { ItemClient } from "./client.ts";
 import { ItemScreen } from "./screen.tsx";
 
@@ -76,10 +76,8 @@ export const 渡す品を選ぶ: Story = {
   play: async ({ args, canvas }) => {
     await canvas.findByRole("heading", { name: "「ほしい」に入っています" });
 
-    await userEvent.click(canvas.getByRole("combobox", { name: "渡す品 小説の文庫本セット" }));
-    await userEvent.click(
-      await screen.findByRole("option", { name: /ボードゲーム.*相手はあなたの品がほしい/u }),
-    );
+    await expect(canvas.getByRole("combobox", { name: "渡す品 小説の文庫本セット" })).toBeVisible();
+    await changeOffer(/ボードゲーム.*相手はあなたの品がほしい/u);
     await userEvent.click(await canvas.findByRole("button", { name: "ほしい" }));
 
     await expect(args.client.like).toHaveBeenCalledExactlyOnceWith("game", "kettle");
