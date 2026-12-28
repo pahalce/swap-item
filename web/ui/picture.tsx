@@ -2,8 +2,7 @@ import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
 import type { Item } from "../contract.ts";
 import { firstLetter, nameOf } from "./item.ts";
-
-export const withSafariStillFrame = (src: string) => `${src}#t=0.1`;
+import { withSafariStillFrame } from "./still-frame.ts";
 
 const filling = "pointer-events-none block size-full object-cover";
 
