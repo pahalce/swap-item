@@ -61,9 +61,8 @@ export function captureActions(
         async prepare() {
           const token = generateKey();
           const captureId = await hash(token);
-          const expiresAt = now() + captureLifetimeMs;
-          await store.create({ id: captureId, owner, expiresAt });
-          return { token, captureId, expiresAt };
+          await store.create({ id: captureId, owner, expiresAt: now() + captureLifetimeMs });
+          return { token, captureId };
         },
         async video(captureId: Digest) {
           const uploaded = uploadedVideo(await store.findUnexpired(captureId, now(), owner));

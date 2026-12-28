@@ -67,6 +67,28 @@ test("AIから届いたリンクで動画を選び、確かめて送り、チャ
   await expect(page.getByText("撮影済みです")).toBeVisible();
 });
 
+test("端末のカメラで撮る時、公開範囲、映さないもの、長さの目安が、動画を選ぶ前だけに出ること", async ({
+  page,
+  world,
+}) => {
+  const privacy = page.getByText("音声");
+  const length = page.getByText("10〜20秒");
+  await page.goto(await world.captureLink());
+  await expect(page.getByRole("button", { name: "端末のカメラで撮る" })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(privacy).toBeInViewport({ ratio: 1 });
+  await expect(privacy).toContainText("ログイン");
+  await expect(privacy).toContainText("製造番号");
+  await expect(length).toBeInViewport({ ratio: 1 });
+
+  await page.locator("input[type=file]").setInputFiles(headerOnlyVideo);
+
+  await expect(page.getByRole("heading", { name: "この動画で送りますか？" })).toBeVisible();
+  await expect(privacy).toBeHidden();
+  await expect(length).toBeHidden();
+});
+
 test("動画ではないファイルを送った時、理由が示され、撮り直して送れること", async ({
   page,
   world,
