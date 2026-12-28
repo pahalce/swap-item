@@ -89,7 +89,7 @@ export function answeredStatus({ status, decision }: Pick<Offer, "status" | "dec
       return "交換成立";
     case "declined":
       return decision === "decline"
-        ? "終了（本人が「交換しない」と決めた）"
+        ? "終了（「交換しない」と決めた）"
         : "終了（相手が「交換しない」と決めた）";
     case "cancelled":
       return "終了（この交換は選べなくなった）";
@@ -99,8 +99,8 @@ export function answeredStatus({ status, decision }: Pick<Offer, "status" | "dec
 function matchStatus(offer: Offer) {
   if (offer.status === "pending" && offer.decision === null) {
     return offer.approvals
-      ? "本人の返事待ち（相手は「交換する」と決めた）"
-      : "本人の返事待ち（相手もまだ決めていない）";
+      ? "返事待ち（相手は「交換する」と決めた）"
+      : "返事待ち（相手もまだ決めていない）";
   }
   return answeredStatus(offer);
 }

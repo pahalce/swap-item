@@ -204,7 +204,7 @@ describe("スワイプの記録", () => {
     for (const { token } of [me, someone]) {
       const proposals = await callTool(env(), token, "list_proposals");
       expect(proposals).toMatchObject([
-        { id: match?.proposalId, status: expect.stringContaining("本人の返事待ち") },
+        { id: match?.proposalId, status: expect.stringContaining("返事待ち（") },
       ]);
     }
   });

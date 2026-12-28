@@ -22,7 +22,7 @@ describe("マッチと返事", () => {
     expect(mine).toMatchObject([
       {
         id,
-        status: "本人の返事待ち（相手もまだ決めていない）",
+        status: "返事待ち（相手もまだ決めていない）",
         give: { description: "本" },
         receive: { description: "時計", videoUrl: expect.stringContaining("/items/watch/") },
       },
@@ -31,7 +31,7 @@ describe("マッチと返事", () => {
       { id, give: { description: "時計" }, receive: { description: "本" } },
     ]);
     expect(first).toEqual({ status: "相手の返事待ち" });
-    expect(invited).toMatchObject([{ id, status: "本人の返事待ち（相手は「交換する」と決めた）" }]);
+    expect(invited).toMatchObject([{ id, status: "返事待ち（相手は「交換する」と決めた）" }]);
     expect(last).toEqual({ status: "交換成立" });
     expect(await call("a", "list_items")).toMatchObject([{ status: "交換済み" }]);
   });
@@ -48,10 +48,10 @@ describe("マッチと返事", () => {
     const again = await call("a", "register_interest", { itemId, targetId });
 
     expect(change).toEqual(rejected("返事済み"));
-    expect(decline).toEqual({ status: "終了（本人が「交換しない」と決めた）" });
+    expect(decline).toEqual({ status: "終了（「交換しない」と決めた）" });
     expect(again).toMatchObject({ proposalId: null });
     expect(await call("b", "list_proposals")).toMatchObject([
-      { status: "終了（本人が「交換しない」と決めた）" },
+      { status: "終了（「交換しない」と決めた）" },
     ]);
     expect(await call("a", "list_proposals")).toMatchObject([
       { status: "終了（相手が「交換しない」と決めた）" },

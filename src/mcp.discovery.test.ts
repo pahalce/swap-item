@@ -84,12 +84,12 @@ describe("AIの商品検索と「ほしい」", () => {
         await call("b", "set_visibility", { itemId: targetId, searchable: false });
       }
 
-      expect(before).toMatchObject([{ status: expect.stringContaining("本人の返事待ち") }]);
+      expect(before).toMatchObject([{ status: expect.stringContaining("返事待ち（") }]);
       expect(await call("b", "list_proposals")).toMatchObject([
         { status: expect.stringContaining("選べなくなった") },
       ]);
       expect(await call("c", "list_proposals")).toMatchObject([
-        { status: expect.stringContaining("本人の返事待ち") },
+        { status: expect.stringContaining("返事待ち（") },
       ]);
       expect(await call("a", "list_interests")).toMatchObject([{ targetId: kept }]);
     },
