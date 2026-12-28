@@ -1,3 +1,4 @@
+import { handover } from "../../../web/handover.ts";
 import type { Draft } from "../../modules/capture/domain.ts";
 import type { emptySearch, Interest } from "../../modules/discovery/domain.ts";
 import type { Offer } from "../../modules/exchange/domain.ts";
@@ -56,6 +57,7 @@ export function describeOffer(origin: string, offer: Offer) {
   const { viewable, ...receive } = withoutMedia(offer.receive);
   return {
     ...offer,
+    handover,
     proposalUrl: new URL("/items/proposals/" + offer.id, origin).href,
     give: withUrl(origin, withoutMedia(offer.give)),
     receive: viewable ? withUrl(origin, receive) : receive,
