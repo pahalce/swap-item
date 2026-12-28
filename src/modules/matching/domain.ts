@@ -3,6 +3,7 @@ import type { InferOutput } from "valibot";
 import type { ProposalId } from "../exchange/domain.ts";
 import { inventoryItem, itemId } from "../item/domain.ts";
 import type { ItemId } from "../item/domain.ts";
+import { some } from "../shared/domain.ts";
 
 export type Pair = { itemId: ItemId; targetId: ItemId };
 export type MatchIfMutual = (pair: Pair) => Promise<ProposalId | null>;
@@ -12,23 +13,27 @@ export const holding = object({
   title: nullable(string()),
   status: inventoryItem.entries.status,
   liveLikes: number(),
+  choosable: some,
   unanswered: number(),
   waiting: number(),
 });
 export type Holding = InferOutput<typeof holding>;
 
-const itemStages = ["answering", "choosing", "waiting", "unpublished"] as const;
+const itemStages = ["answering", "choosing", "waiting", "exhausted", "unpublished"] as const;
 type ItemStage = (typeof itemStages)[number];
 export type Step = { stage: "unregistered" } | { stage: ItemStage; items: ReadonlyArray<Holding> };
 
-function stageOf({ status, unanswered, liveLikes }: Holding): ItemStage | null {
+function stageOf({ status, unanswered, liveLikes, choosable }: Holding): ItemStage | null {
   if (status !== "listed") {
     return status === "private" ? "unpublished" : null;
   }
   if (unanswered) {
     return "answering";
   }
-  return liveLikes ? "waiting" : "choosing";
+  if (liveLikes) {
+    return "waiting";
+  }
+  return choosable ? "choosing" : "exhausted";
 }
 
 function stepsFrom(holdings: ReadonlyArray<Holding>): ReadonlyArray<Step> {
