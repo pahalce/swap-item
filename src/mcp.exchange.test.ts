@@ -22,7 +22,7 @@ describe("交換の提案と回答", () => {
       {
         id,
         give: { description: "本" },
-        receive: { description: "時計", videoUrl: expect.stringContaining("/items/watch/") },
+        receive: { description: "時計" },
       },
     ]);
     expect(theirs).toMatchObject([
@@ -31,6 +31,9 @@ describe("交換の提案と回答", () => {
     expect(first).toEqual({ status: "pending" });
     expect(last).toEqual({ status: "accepted" });
     expect(await call("a", "list_items")).toMatchObject([{ status: "exchanged" }]);
+    expect(await call("a", "list_proposals")).toMatchObject([
+      { status: "accepted", receive: { url: expect.any(String) } },
+    ]);
   });
 
   it("一人が辞退した時、回答を上書きできず、「ほしい」に入れ直しても提案が届かないこと", async () => {

@@ -105,7 +105,7 @@ describe("チャットでの動画解析", () => {
     expect(result).toMatchObject({ items: [draft] });
     expect(JSON.stringify(result)).not.toContain("洗濯機");
     expect(await call("a", "list_items")).toMatchObject([
-      { ...draft, photo: null, preference: "洗濯機がほしい" },
+      { ...draft, preference: "洗濯機がほしい" },
     ]);
   });
 });

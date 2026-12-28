@@ -1,7 +1,7 @@
-import type { emptySearch } from "../../modules/discovery/domain.ts";
+import type { emptySearch, Interest } from "../../modules/discovery/domain.ts";
 import type { Offer } from "../../modules/exchange/domain.ts";
 import { maxActiveItems } from "../../modules/item/domain.ts";
-import type { Item } from "../../modules/item/domain.ts";
+import type { Item, ItemId } from "../../modules/item/domain.ts";
 
 export const errorMessages = {
   invalid_tags: "タグを登録できません。1〜20個、それぞれ64字以内で指定してください。",
@@ -34,9 +34,36 @@ export const unexpectedFailure = "処理できませんでした。少し待っ�
 
 export type ErrorCode = keyof typeof errorMessages;
 
-export function describeItem(item: Item) {
+const itemUrl = (origin: string, id: ItemId) => new URL("/items/" + id, origin).href;
+
+export const withUrl = <T extends { id: ItemId }>(origin: string, item: T) => ({
+  ...item,
+  url: itemUrl(origin, item.id),
+});
+
+export const describeInterest = (origin: string, interest: Interest) => ({
+  ...interest,
+  url: itemUrl(origin, interest.targetId),
+});
+
+function withoutMedia<T extends Pick<Item, "photo" | "video">>(item: T) {
+  const { photo: _photo, video: _video, ...rest } = item;
+  return rest;
+}
+
+export function describeOffer(origin: string, offer: Offer) {
+  const { viewable, ...receive } = withoutMedia(offer.receive);
   return {
-    ...item,
+    ...offer,
+    proposalUrl: new URL("/items/proposals/" + offer.id, origin).href,
+    give: withUrl(origin, withoutMedia(offer.give)),
+    receive: viewable ? withUrl(origin, receive) : receive,
+  };
+}
+
+export function describeItem(origin: string, item: Item) {
+  return {
+    ...withUrl(origin, withoutMedia(item)),
     nextActions:
       item.status === "private"
         ? [
@@ -68,21 +95,3 @@ export function searchHint(empty: ReturnType<typeof emptySearch>) {
 
 export const noMoreCandidates =
   "新しく紹介できる候補はありません。excludeItemIdsで指定した品、本人が見送った品、マッチした品などは候補から除いています。この品をほしい人がほかにいる場合もあるため、本人に「ほしい人がいない」とは伝えないでください。マッチした品はlist_proposalsで確認できます。ほかの品も探す場合は、browse_itemsやsearch_itemsを使い、本人が希望した品をregister_interestで「ほしい」に入れてください。";
-
-export function withVideoLinks(origin: string, offers: ReadonlyArray<Offer>) {
-  return offers.map((given) => {
-    const offer = {
-      ...given,
-      proposalUrl: new URL("/items/proposals/" + given.id, origin).href,
-    };
-    return offer.receive.video && (offer.status === "pending" || offer.status === "accepted")
-      ? {
-          ...offer,
-          receive: {
-            ...offer.receive,
-            videoUrl: new URL("/items/watch/" + offer.receive.id, origin).href,
-          },
-        }
-      : offer;
-  });
-}

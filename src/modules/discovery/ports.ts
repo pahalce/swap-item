@@ -6,7 +6,7 @@ import type {
   browseTerms,
   candidateTerms,
   Card,
-  interest,
+  Interest,
   InterestInput,
   liked,
   resultItem,
@@ -41,5 +41,5 @@ export type DiscoveryRepository = {
   ) => Promise<{ passed: boolean; openMatch: ProposalId | null }>;
   hasPassed: (owner: OwnerId, itemId: ItemId) => Promise<boolean>;
   forgetPasses: (owner: OwnerId, targetId: ItemId | "all") => Promise<void>;
-  interests: (owner: OwnerId) => Promise<Array<InferOutput<typeof interest>>>;
+  interests: (owner: OwnerId) => Promise<Array<Interest>>;
 };

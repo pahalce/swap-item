@@ -226,6 +226,7 @@ describe("自由探索と、自分の品をほしい人", () => {
           title: "フィルムカメラ",
           description: "フィルムカメラ",
           tags: ["フィルムカメラ"],
+          url: expect.any(String),
         },
       ],
       hasMore: true,
@@ -256,7 +257,9 @@ describe("自由探索と、自分の品をほしい人", () => {
     const result = await call("a", "find_exchange_candidates", { itemId });
 
     expect(result).toEqual({
-      candidates: [{ id: watch, title: "時計", description: "時計", tags: ["時計"] }],
+      candidates: [
+        { id: watch, title: "時計", description: "時計", tags: ["時計"], url: expect.any(String) },
+      ],
       hasMore: false,
     });
   });
