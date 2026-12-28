@@ -190,6 +190,7 @@ describe("使い方", () => {
 
     expect(page).toContain(`value="${origin}/mcp"`);
     expect(page).toContain(`URL: ${origin}/mcp\n`);
+    expect(page).toContain(`codex mcp add swap-item --url ${origin}/mcp`);
     expect(page).toContain('href="/login"');
   });
 

@@ -63,6 +63,7 @@ for (const { condition, copies, message } of [
     }, copies);
     await page.goto(world.origin + "/guide");
 
+    await page.getByText("ほかのAI", { exact: true }).click();
     await page.getByRole("button", { name: "MCPサーバーのURLをコピー" }).click();
 
     await expect(page.getByRole("status").filter({ hasText: message })).toBeVisible();

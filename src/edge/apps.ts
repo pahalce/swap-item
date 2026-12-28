@@ -2,9 +2,13 @@ const appsByRedirectHost = [
   { name: "ChatGPT", host: /^chatgpt\.com$/u },
   { name: "Muse", host: /^([a-z0-9-]+\.)*meta\.ai$/u },
 ];
+const ownComputer = new Set(["127.0.0.1", "[::1]", "localhost"]);
 
 export function appAt(redirectUri: string) {
   const url = URL.parse(redirectUri);
+  if (url?.protocol === "http:" && ownComputer.has(url.hostname)) {
+    return "パソコンのAI";
+  }
   return url?.protocol === "https:"
     ? appsByRedirectHost.find(({ host }) => host.test(url.host))?.name
     : undefined;

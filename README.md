@@ -6,7 +6,7 @@ MuseやChatGPTに手持ちのモノとほしいモノを伝えると、AIエー�
 
 [公開環境のヘルスチェック](https://swap-item.peaceee-programming.workers.dev/health)
 
-AIからは、全員共通の `<ホスト>/mcp` をMCPサーバーとして登録し、Googleアカウントでログインして許可すると使えます。ChatGPTとMuseに対応しています。
+AIからは、全員共通の `<ホスト>/mcp` をMCPサーバーとして登録し、Googleアカウントでログインして許可すると使えます。ChatGPTとMuse、パソコンで動くAI（Claude Codeなど）に対応しています。
 
 出品には、一時URLから動画全体を取得して解析できるAI環境が必要です。サービス側では推論も静止画の抽出も行いません。定期報告の予約・実行・通知も、利用者のMuseやChatGPTが行います。
 

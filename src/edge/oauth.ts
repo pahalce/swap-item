@@ -47,7 +47,8 @@ function authorizationServer(origin: string) {
       console.warn("Rejected OAuth client registration", clientMetadata.redirect_uris);
       return {
         code: "invalid_redirect_uri",
-        description: "Only ChatGPT and Muse can connect to swap-item.",
+        description:
+          "Only ChatGPT, Muse, and AI apps running on the user's own computer can connect to swap-item.",
       };
     },
     onError({ code, status, internal }) {

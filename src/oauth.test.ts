@@ -77,6 +77,18 @@ describe("AIからの接続の開始", () => {
 });
 
 describe("同意", () => {
+  it("パソコンのAIが、登録と違うポートで待ち受けた時、そのポートへ許可を返すこと", async () => {
+    const session = await google.signIn(env(), "taro");
+    const { path } = await ai.authorizePath("http://127.0.0.1/callback/abc");
+    const listening = path.replace("127.0.0.1", "127.0.0.1%3A54321");
+
+    const allowed = await ai.answer(listening, session, "allow");
+
+    const location = new URL(allowed.headers.get("Location") ?? "");
+    expect(location.origin + location.pathname).toBe("http://127.0.0.1:54321/callback/abc");
+    expect(location.searchParams.get("code")).toBeTruthy();
+  });
+
   it("未ログインの人が接続を始めた時、ログインを経て同意画面へ進めること", async () => {
     const { path } = await ai.authorizePath();
 
