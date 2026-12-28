@@ -53,7 +53,7 @@ describe("品物の削除", () => {
     const result = await call("a", "remove_item", { itemId });
 
     expect(result).toEqual(rejected("交換済みの品"));
-    expect(await call("a", "list_proposals")).toMatchObject([{ status: "accepted" }]);
+    expect(await call("a", "list_proposals")).toMatchObject([{ status: "交換成立" }]);
   });
 });
 

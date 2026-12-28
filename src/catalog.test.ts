@@ -169,7 +169,7 @@ describe("動画の投稿と閲覧", () => {
     const mine = await (await request("/items/mine", owner.cookie)).text();
     const catalog = await (await request("/items", other.cookie)).text();
 
-    expect(registered).toMatchObject({ preference, status: "listed" });
+    expect(registered).toMatchObject({ preference, status: "公開中" });
     expect(catalog).toContain("<video");
     expect(mine).toContain(preference);
     expect(catalog).toContain("文庫本");
@@ -576,7 +576,7 @@ describe("動画を確認してから会話で登録", () => {
     expect(results).toContainEqual(expect.objectContaining({ title: "一眼レフ" }));
     expect(results).toContainEqual(rejected("同意を得た登録案が最新でないか、期限が切れています"));
     expect(await callTool(env(), token, "list_items")).toMatchObject([
-      { title: "一眼レフ", status: "private" },
+      { title: "一眼レフ", status: "非公開" },
     ]);
     expect((await request(url)).status).toBe(404);
     expect(await d1.db.prepare("SELECT id FROM pending_videos").first()).toBeNull();

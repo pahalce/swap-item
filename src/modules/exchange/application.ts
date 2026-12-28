@@ -7,7 +7,7 @@ import type { ProposalRepository } from "./ports.ts";
 
 export function exchangeActions(repository: ProposalRepository, owner: OwnerId) {
   return {
-    recommendations: () => repository.offers(owner, true),
+    latestUnanswered: () => repository.offers(owner, true),
     unanswered: () => repository.countUnanswered(owner),
     listProposals: () => repository.offers(owner),
     async respond(input: InferOutput<typeof respondInput>) {

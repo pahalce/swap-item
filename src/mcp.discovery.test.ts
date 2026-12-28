@@ -5,7 +5,7 @@ import { rejected, setupMcp } from "../tests/mcp.ts";
 const { call, list, register, like, match, vote } = setupMcp();
 
 describe("AIの商品検索と「ほしい」", () => {
-  it("自然文で検索した時、語句が一致した品と検索に依存しない未回答提案を分けて返すこと", async () => {
+  it("自然文で検索した時、語句が一致した品と検索に依存しない返事待ちのマッチを分けて返すこと", async () => {
     await match("a", await list("a", "本"), "b", await list("b", "時計"));
     const id = await list("c", "キャンプ用ケトル");
 
@@ -13,7 +13,7 @@ describe("AIの商品検索と「ほしい」", () => {
 
     expect(result).toMatchObject({
       items: [{ id, description: "キャンプ用ケトル" }],
-      recommendations: [{ status: "pending", decision: null, receive: { description: "時計" } }],
+      unansweredMatches: [{ receive: { description: "時計" } }],
     });
   });
 
@@ -31,7 +31,7 @@ describe("AIの商品検索と「ほしい」", () => {
     expect(result).toEqual({
       items: [{ id, title: "テント", description, tags }],
       nextOffset: null,
-      recommendations: [],
+      unansweredMatches: [],
     });
   });
 
@@ -45,7 +45,7 @@ describe("AIの商品検索と「ほしい」", () => {
     expect(second).toMatchObject({ items: [{ id: ids[1] }], nextOffset: null });
   });
 
-  it("自分の品をほしい人の品を「ほしい」に入れた時、すぐ提案し、2人の承認後は検索対象から外すこと", async () => {
+  it("自分の品をほしい人の品を「ほしい」に入れた時、すぐマッチし、2人が「交換する」と決めた後は検索対象から外すこと", async () => {
     const itemId = await list("a", "本");
     const targetId = await list("b", "バーナー");
     await like("b", targetId, itemId);
@@ -62,14 +62,14 @@ describe("AIの商品検索と「ほしい」", () => {
     expect(before).toEqual([]);
     expect(again).toBe(id);
     expect(interests).toMatchObject([{ itemId, targetId }]);
-    expect(proposals).toMatchObject([{ id, decision: null, receive: { id: targetId } }]);
-    expect(afterVote).toMatchObject({ recommendations: [] });
-    expect(last).toEqual({ status: "accepted" });
+    expect(proposals).toMatchObject([{ id, receive: { id: targetId } }]);
+    expect(afterVote).toMatchObject({ unansweredMatches: [] });
+    expect(last).toEqual({ status: "交換成立" });
     expect(await call("a", "search_items", { tags: ["バーナー"] })).toMatchObject({ items: [] });
   });
 
   it.each(["解除", "非公開"])(
-    "「ほしい」を%sにした時、その品との提案だけを無効にすること",
+    "「ほしい」を%sにした時、その品とのマッチだけが終わること",
     async (action) => {
       const itemId = await list("a", "本");
       const targetId = await list("b", "靴");
@@ -84,9 +84,13 @@ describe("AIの商品検索と「ほしい」", () => {
         await call("b", "set_visibility", { itemId: targetId, searchable: false });
       }
 
-      expect(before).toMatchObject([{ status: "pending" }]);
-      expect(await call("b", "list_proposals")).toMatchObject([{ status: "cancelled" }]);
-      expect(await call("c", "list_proposals")).toMatchObject([{ status: "pending" }]);
+      expect(before).toMatchObject([{ status: expect.stringContaining("返事待ち") }]);
+      expect(await call("b", "list_proposals")).toMatchObject([
+        { status: expect.stringContaining("終了") },
+      ]);
+      expect(await call("c", "list_proposals")).toMatchObject([
+        { status: expect.stringContaining("返事待ち") },
+      ]);
       expect(await call("a", "list_interests")).toMatchObject([{ targetId: kept }]);
     },
   );

@@ -4,6 +4,7 @@ import { doubleTapMs } from "../../../web/ui/double-tap.ts";
 import { panelStyle, titleTop } from "../../../web/ui/frame-style.ts";
 import { detailsOf, nameOf } from "../../../web/ui/item.ts";
 import { layout } from "./layout.ts";
+import { itemStatus } from "./messages.ts";
 import type { MatchingReport } from "../../modules/matching/domain.ts";
 import { html, raw } from "hono/html";
 import { videoPath } from "../../edge/media-keys.ts";
@@ -14,12 +15,10 @@ import type { Item as OwnItem } from "../../modules/item/domain.ts";
 type Item = Pick<OwnItem, "video" | "title" | "id" | "description" | "tags" | "photo">;
 
 function status(item: OwnItem) {
-  if (item.status === "exchanged") {
-    return html`<span class="status">交換済み</span>`;
-  }
+  const words = itemStatus[item.status];
   return item.status === "listed"
-    ? html`<span class="status live">相手を探しています · 公開中</span>`
-    : html`<span class="status">非公開</span>`;
+    ? html`<span class="status live">相手を探しています · ${words}</span>`
+    : html`<span class="status">${words}</span>`;
 }
 
 const poster = (photo: string | null) => (photo ? html`poster="${photo}"` : "");

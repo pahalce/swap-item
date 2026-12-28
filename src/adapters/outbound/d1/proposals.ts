@@ -8,7 +8,7 @@ type Row = { give: string; receive: string };
 
 export function d1Proposals(db: Database): ProposalRepository {
   return {
-    async offers(owner, recommendationsOnly = false) {
+    async offers(owner, latestUnansweredOnly = false) {
       const { results } = await db.$client
         .prepare(`SELECT p.id,p.status,m.decision,
     (SELECT count(*) FROM participants WHERE proposal=p.id AND decision='approve') AS approvals,
@@ -18,7 +18,7 @@ export function d1Proposals(db: Database): ProposalRepository {
     JOIN items g ON g.id=m.give JOIN items r ON r.id=m.receive
     WHERE m.owner=? AND (?=0 OR (p.status='pending' AND m.decision IS NULL))
     ORDER BY p.created_at DESC,p.id LIMIT ?`)
-        .bind(owner, Number(recommendationsOnly), recommendationsOnly ? 3 : -1)
+        .bind(owner, Number(latestUnansweredOnly), latestUnansweredOnly ? 3 : -1)
         .all<Row>();
       return results.map((row) =>
         parse(offer, {

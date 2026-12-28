@@ -35,9 +35,16 @@ export const unexpectedFailure = "処理できませんでした。少し待っ�
 
 export type ErrorCode = keyof typeof errorMessages;
 
+export const itemStatus = {
+  private: "非公開",
+  listed: "公開中",
+  exchanged: "交換済み",
+} as const satisfies Record<Item["status"], string>;
+
 export function describeItem(item: Item) {
   return {
     ...item,
+    status: itemStatus[item.status],
     nextActions:
       item.status === "private"
         ? [
@@ -68,26 +75,48 @@ export function searchHint(empty: ReturnType<typeof emptySearch>) {
 }
 
 export const noMoreCandidates =
-  "新しく紹介できる候補はありません。excludeItemIdsで指定した品、本人が見送った品、マッチした品などは候補から除いています。この品をほしい人がほかにいる場合もあるため、本人に「ほしい人がいない」とは伝えないでください。マッチした品はlist_proposalsで確認できます。ほかの品も探す場合は、browse_itemsやsearch_itemsを使い、本人が希望した品をregister_interestで「ほしい」に入れてください。";
+  "この品をほしい人の品で、新しく紹介できるものはありません。excludeItemIdsで指定した品、本人が見送った品、マッチした品などは除いています。この品をほしい人がほかにいる場合もあるため、本人に「ほしい人がいない」とは伝えないでください。マッチした品はlist_proposalsで確認できます。ほかの品も探す場合は、browse_itemsやsearch_itemsを使い、本人が希望した品をregister_interestで「ほしい」に入れてください。";
 
 export function draftVisibility(draft: Draft) {
   return draft.searchable ? "ログインした利用者に公開" : "本人だけ";
 }
 
-export function withVideoLinks(origin: string, offers: ReadonlyArray<Offer>) {
-  return offers.map((given) => {
-    const offer = {
-      ...given,
-      proposalUrl: new URL("/items/proposals/" + given.id, origin).href,
+export function answeredStatus({ status, decision }: Pick<Offer, "status" | "decision">) {
+  switch (status) {
+    case "pending":
+      return "相手の返事待ち";
+    case "accepted":
+      return "交換成立";
+    case "declined":
+      return decision === "decline"
+        ? "終了（本人が「交換しない」と決めた）"
+        : "終了（相手が「交換しない」と決めた）";
+    case "cancelled":
+      return "終了（この交換は選べなくなった）";
+  }
+}
+
+function matchStatus(offer: Offer) {
+  if (offer.status === "pending" && offer.decision === null) {
+    return offer.approvals
+      ? "本人の返事待ち（相手は「交換する」と決めた）"
+      : "本人の返事待ち（相手もまだ決めていない）";
+  }
+  return answeredStatus(offer);
+}
+
+export function describeMatches(origin: string, offers: ReadonlyArray<Offer>) {
+  return offers.map((offer) => {
+    const { id, status, give, receive } = offer;
+    const videoShown = receive.video && (status === "pending" || status === "accepted");
+    return {
+      id,
+      status: matchStatus(offer),
+      give,
+      receive: videoShown
+        ? { ...receive, videoUrl: new URL("/items/watch/" + receive.id, origin).href }
+        : receive,
+      matchUrl: new URL("/items/proposals/" + id, origin).href,
     };
-    return offer.receive.video && (offer.status === "pending" || offer.status === "accepted")
-      ? {
-          ...offer,
-          receive: {
-            ...offer.receive,
-            videoUrl: new URL("/items/watch/" + offer.receive.id, origin).href,
-          },
-        }
-      : offer;
   });
 }

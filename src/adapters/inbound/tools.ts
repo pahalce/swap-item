@@ -39,8 +39,9 @@ export async function handleMcp(req: Request, actions: Actions) {
     { name: "swap-item", version: "1.0.0" },
     {
       instructions:
+        "swap-itemは、手持ちの品をほしい品と交換できる物々交換サービス。お互いの品を「ほしい」に入れるとマッチし、2人とも「交換する」と決めると交換が成立する。本人には、ツール名や英語の項目名を訳さず、この言葉で話す。" +
         videoInstructions +
-        " 定期報告や、ほしい品が出た時の知らせの希望にはprepare_matching_updatesを使ってクライアントの定期タスクを設定する。マッチへの返事には必ず本人の明示的な判断を待つ。",
+        "マッチへの返事には必ず本人の明示的な判断を待つ。",
     },
   );
   for (const tool of operations) {
