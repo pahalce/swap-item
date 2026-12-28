@@ -1,7 +1,8 @@
 import type { Draft } from "../../modules/capture/domain.ts";
-import type { emptySearch } from "../../modules/discovery/domain.ts";
+import type { emptySearch, Interest } from "../../modules/discovery/domain.ts";
 import type { Offer } from "../../modules/exchange/domain.ts";
 import { maxActiveItems } from "../../modules/item/domain.ts";
+import type { Item, ItemId } from "../../modules/item/domain.ts";
 import type { Progress, Step } from "../../modules/matching/domain.ts";
 
 export const errorMessages = {
@@ -35,13 +36,42 @@ export const unexpectedFailure = "処理できませんでした。少し待っ�
 
 export type ErrorCode = keyof typeof errorMessages;
 
+const itemUrl = (origin: string, id: ItemId) => new URL("/items/" + id, origin).href;
+
+export const withUrl = <T extends { id: ItemId }>(origin: string, item: T) => ({
+  ...item,
+  url: itemUrl(origin, item.id),
+});
+
+export const describeInterest = (origin: string, interest: Interest) => ({
+  ...interest,
+  url: itemUrl(origin, interest.targetId),
+});
+
+function withoutMedia<T extends Pick<Item, "photo" | "video">>(item: T) {
+  const { photo: _photo, video: _video, ...rest } = item;
+  return rest;
+}
+
+export function describeOffer(origin: string, offer: Offer) {
+  const { viewable, ...receive } = withoutMedia(offer.receive);
+  return {
+    ...offer,
+    proposalUrl: new URL("/items/proposals/" + offer.id, origin).href,
+    give: withUrl(origin, withoutMedia(offer.give)),
+    receive: viewable ? withUrl(origin, receive) : receive,
+  };
+}
+
+export const describeItem = (origin: string, item: Item) => withUrl(origin, withoutMedia(item));
+
 const guidance: Record<Step["stage"], string> = {
   unregistered:
     "交換に出せる品がありません。次にすることは出品です。本人が出したい品を決めたら、prepare_itemで始めます。",
   answering:
     "本人の返事を待っているマッチがあります。list_proposalsで内容を示し、交換するかを本人に決めてもらってください。",
   choosing:
-    "この品には、マッチにつながる「ほしい」がありません。マッチにはお互いの「ほしい」が必要なので、本人が選ばないと、待っていてもマッチしません。本人はurlの画面で、品を見ながら選べます。",
+    "この品には、マッチにつながる「ほしい」がありません。マッチにはお互いの「ほしい」が必要なので、本人が選ばないと、待っていてもマッチしません。本人はswipeUrlの画面で、品を見ながら選べます。",
   waiting:
     "相手の「ほしい」か返事を待っています。マッチしても返事が来ても、swap-itemから知らせは届きません。本人が望めば、AIの定期確認で知らせられます。準備はprepare_matching_updatesで行います。",
   unpublished:
@@ -59,7 +89,7 @@ export function describeSteps(steps: Progress["steps"], origin: string) {
             id,
             title,
             ...(step.stage === "choosing"
-              ? { url: new URL("/items/swipe?item=" + id, origin).href }
+              ? { swipeUrl: new URL("/items/swipe?item=" + id, origin).href }
               : null),
           })),
         }),
@@ -87,22 +117,4 @@ export const noMoreCandidates =
 
 export function draftVisibility(draft: Draft) {
   return draft.searchable ? "ログインした利用者に公開" : "本人だけ";
-}
-
-export function withVideoLinks(origin: string, offers: ReadonlyArray<Offer>) {
-  return offers.map((given) => {
-    const offer = {
-      ...given,
-      proposalUrl: new URL("/items/proposals/" + given.id, origin).href,
-    };
-    return offer.receive.video && (offer.status === "pending" || offer.status === "accepted")
-      ? {
-          ...offer,
-          receive: {
-            ...offer.receive,
-            videoUrl: new URL("/items/watch/" + offer.receive.id, origin).href,
-          },
-        }
-      : offer;
-  });
 }

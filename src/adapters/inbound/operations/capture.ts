@@ -2,7 +2,7 @@ import { brand, literal, pipe, regex, strictObject, string } from "valibot";
 import { captureLifetimeMs, videoAccessLifetimeMs } from "../../../modules/capture/domain.ts";
 import { registerItem } from "../../../modules/item/domain.ts";
 import { ok } from "../../../modules/shared/domain.ts";
-import { draftVisibility } from "../messages.ts";
+import { describeItem, draftVisibility } from "../messages.ts";
 import { operation, withNextSteps } from "../operation.ts";
 
 const secret = pipe(string(), regex(/^[a-f0-9]{64}$/));
@@ -90,7 +90,11 @@ export const captureOperations = [
       annotations: writeHint,
     },
     async ({ captureId, confirmationId }, actions) => {
-      return withNextSteps(actions, await actions.confirm(captureId, confirmationId));
+      const result = await actions.confirm(captureId, confirmationId);
+      return withNextSteps(
+        actions,
+        result.ok ? ok(describeItem(actions.origin, result.value)) : result,
+      );
     },
   ),
 ];

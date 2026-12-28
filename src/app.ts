@@ -4,9 +4,10 @@ import { photoKey } from "./edge/media-keys.ts";
 import { handleMcp } from "./adapters/inbound/tools.ts";
 import { guidePage } from "./adapters/inbound/guide.ts";
 import {
-  watchPage,
   capturePage,
   catalogPage,
+  itemPage,
+  itemUnavailablePage,
   reportPanel,
   inventoryPage,
 } from "./adapters/inbound/catalog.ts";
@@ -135,7 +136,7 @@ export function createApp(screens: Screens) {
     return storedOrDiscarded;
   });
 
-  const paths = ["/items", "/items/mine", "/items/watch/:id"];
+  const paths = ["/items", "/items/mine", "/items/:id"];
   app.use("/items/*", async (c: Context, next) => {
     protect(c);
     if (c.req.method === "POST" && !sameOrigin(c)) {
@@ -155,7 +156,7 @@ export function createApp(screens: Screens) {
   app.get("/items/videos/:id", async (c) => {
     const pages = await pagesOf(c);
     const id = c.req.param("id");
-    if (!pages || !(await pages.viewableVideo(id))) {
+    if (!pages || !(await pages.viewableItem(id))?.video) {
       return c.body(null, 404);
     }
     return streamVideo(c.env.PHOTOS, id, c.req.header("range"));
@@ -171,7 +172,7 @@ export function createApp(screens: Screens) {
   app.get("/items/photos/:id", async (c) => {
     const pages = await pagesOf(c);
     const id = c.req.param("id");
-    if (!pages || !(await pages.viewablePhoto(id))) {
+    if (!pages || !(await pages.viewableItem(id))?.photo) {
       return c.body(null, 404);
     }
     const writtenOnceTag = `"${id}"`;
@@ -279,21 +280,23 @@ export function createApp(screens: Screens) {
     });
   });
 
+  app.get("/items/watch/:id", (c) =>
+    c.redirect("/items/" + encodeURIComponent(c.req.param("id")), 301),
+  );
   app.on("GET", paths, async (c) => {
     const pages = await pagesOf(c);
     if (!pages) {
       return c.html(loginPage(returnPathKeepingOffer(c)));
     }
-    const videoId = c.req.param("id");
-    if (videoId) {
-      const [video, unanswered] = await Promise.all([
-        pages.viewableVideo(videoId),
+    const id = c.req.param("id");
+    if (id) {
+      const [item, unanswered] = await Promise.all([
+        pages.viewableItem(id),
         pages.proposals.unanswered(),
       ]);
-      if (!video) {
-        return c.text("この動画は閲覧できません。", 404);
-      }
-      return c.html(watchPage(videoId, video.photo, unanswered));
+      return item
+        ? c.html(itemPage(item, unanswered))
+        : c.html(itemUnavailablePage(unanswered), 404);
     }
     if (c.req.path === "/items/mine") {
       const nonce = crypto.randomUUID();

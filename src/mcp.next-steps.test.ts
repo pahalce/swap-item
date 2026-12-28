@@ -11,7 +11,7 @@ const guided = object({
     object({
       stage: string(),
       message: string(),
-      items: optional(array(object({ id: string(), url: optional(string()) }))),
+      items: optional(array(object({ id: string(), swipeUrl: optional(string()) }))),
     }),
   ),
 });
@@ -42,7 +42,7 @@ describe("AIに返す、本人が次にすること", () => {
 
     const { id } = parse(object({ id: string() }), result);
     expect(stepsIn(result)).toMatchObject([
-      { stage: "choosing", items: [{ id, url: `${origin}/items/swipe?item=${id}` }] },
+      { stage: "choosing", items: [{ id, swipeUrl: `${origin}/items/swipe?item=${id}` }] },
     ]);
   });
 

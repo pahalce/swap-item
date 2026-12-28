@@ -128,6 +128,74 @@ describe("交換相手の動画と写真", () => {
   });
 });
 
+async function linkedItems() {
+  const [me, other] = [await connected(), await connected()];
+  const itemId = await storeItem(d1.db, { owner: me.owner, title: "本", tags: ["本"] });
+  const add = (title: string) => storeItem(d1.db, { owner: other.owner, title, tags: ["雑貨"] });
+  const [matched, wanted, wanting] = [await add("時計"), await add("靴"), await add("皿")];
+  await me.call("register_interest", { itemId, targetId: matched });
+  await me.call("register_interest", { itemId, targetId: wanted });
+  await other.call("register_interest", { itemId: matched, targetId: itemId });
+  await other.call("register_interest", { itemId: wanting, targetId: itemId });
+  return { me, itemId };
+}
+
+async function linkedHeadings(me: Awaited<ReturnType<typeof connected>>, answer: string) {
+  const urls = Array.from(answer.matchAll(/"url":"([^"]+)"/gu), ([, url = ""]) => new URL(url));
+  const pages = await Promise.all(urls.map(({ pathname }) => me.open(pathname)));
+  const headings = pages.map(
+    async (page) => /<h1>(.*?)<\/h1>/u.exec(await page.text())?.[1] ?? "見出しなし",
+  );
+  return new Set(await Promise.all(headings));
+}
+
+describe("AIに渡す品のURL", () => {
+  it.each([
+    { name: "search_items", args: () => ({ keywords: ["皿"] }), titles: ["皿", "本", "時計"] },
+    { name: "browse_items", titles: ["時計", "靴", "皿"] },
+    {
+      name: "find_exchange_candidates",
+      args: (itemId: string) => ({ itemId }),
+      titles: ["皿"],
+    },
+    { name: "list_interests", titles: ["時計", "靴"] },
+    { name: "list_items", titles: ["本"] },
+    { name: "list_proposals", titles: ["本", "時計"] },
+  ])(
+    "$name が品を返す時、どの品にも、本人が開けるその品のページのURLが付くこと",
+    async ({ name, args, titles }) => {
+      const { me, itemId } = await linkedItems();
+
+      const answer = JSON.stringify(await me.call(name, args?.(itemId)));
+
+      expect(await linkedHeadings(me, answer)).toEqual(new Set(titles));
+    },
+  );
+
+  it.each([
+    { state: "listed", titles: ["本", "時計"] },
+    { state: "private", titles: ["本"] },
+  ] as const)(
+    "「交換しない」で終わったマッチの相手の品が $state の時、開ける品だけにURLが付くこと",
+    async ({ state, titles }) => {
+      const me = await connected();
+      const give = await storeItem(d1.db, { owner: me.owner, title: "本", tags: ["本"] });
+      const id = crypto.randomUUID();
+      const video = "/items/videos/" + id;
+      await storeItem(d1.db, { id, owner: "other", title: "時計", tags: ["時計"], video, state });
+      await storeProposal(d1.db, {
+        status: "declined",
+        members: [{ owner: me.owner, give, receive: id }],
+      });
+
+      const answer = JSON.stringify(await me.call("list_proposals"));
+
+      expect(await linkedHeadings(me, answer)).toEqual(new Set(titles));
+      expect(answer).not.toContain(video);
+    },
+  );
+});
+
 describe("検索と候補の並び", () => {
   it("一致する語の数が違う品がある時、多く一致する品から返すこと", async () => {
     const me = await connected();

@@ -5,7 +5,7 @@ import { discardVideos } from "./edge/video.ts";
 import { d1Discovery } from "./adapters/outbound/d1/discovery.ts";
 import { discoveryActions, swipeActions } from "./modules/discovery/application.ts";
 import { createDb, healthy } from "./adapters/outbound/d1/client.ts";
-import { browseItems, d1Items, viewableMedia } from "./adapters/outbound/d1/items.ts";
+import { browseItems, d1Items, viewableItem } from "./adapters/outbound/d1/items.ts";
 import { holdingsOf } from "./adapters/outbound/d1/holdings.ts";
 import { matchIfMutual } from "./adapters/outbound/d1/matching.ts";
 import { d1Proposals } from "./adapters/outbound/d1/proposals.ts";
@@ -46,8 +46,7 @@ export function services(binding: D1Database, photos: Pick<R2Bucket, "delete">) 
     account: accountActions(d1Accounts(db), hash, generateKey, newOwner, Date.now),
     itemPages(owner: OwnerId) {
       return {
-        viewableVideo: (id: string) => viewableMedia(db, owner, id, videoPath(id)),
-        viewablePhoto: (id: string) => viewableMedia(db, owner, id, photoPath(id)),
+        viewableItem: (id: string) => viewableItem(db, owner, id),
         progress: () => progress(owner),
         mine: () => d1Items(db).inventory(owner),
         proposals: exchangeActions(d1Proposals(db), owner),

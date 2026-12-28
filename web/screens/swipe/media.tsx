@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { Item } from "../../contract.ts";
 import { useHydrated } from "../../ui/hydrated.ts";
-import { Thumbnail, useBroken, withSafariStillFrame } from "../../ui/picture.tsx";
+import { Thumbnail, useBroken } from "../../ui/picture.tsx";
 import type { Urgency } from "../../ui/picture.tsx";
 import { prefersReducedMotion } from "../../ui/reduced-motion.ts";
+import { withSafariStillFrame } from "../../ui/still-frame.ts";
 
 const keepStillFrame = () => undefined;
 

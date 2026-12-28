@@ -1,6 +1,7 @@
 import { strictObject } from "valibot";
 import { removeItem, setVisibility } from "../../../modules/item/domain.ts";
 import { ok } from "../../../modules/shared/domain.ts";
+import { describeItem } from "../messages.ts";
 import { operation, withNextSteps } from "../operation.ts";
 
 export const itemOperations = [
@@ -12,7 +13,13 @@ export const itemOperations = [
       inputSchema: strictObject({}),
       annotations: { readOnlyHint: true },
     },
-    async (input, actions) => withNextSteps(actions, ok({ items: await actions.listItems() })),
+    async (_, actions) => {
+      const items = await actions.listItems();
+      return withNextSteps(
+        actions,
+        ok({ items: items.map((item) => describeItem(actions.origin, item)) }),
+      );
+    },
   ),
   operation(
     "set_visibility",
@@ -23,7 +30,11 @@ export const itemOperations = [
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     },
     async (input, actions) => {
-      return withNextSteps(actions, await actions.setVisibility(input));
+      const result = await actions.setVisibility(input);
+      return withNextSteps(
+        actions,
+        result.ok ? ok(describeItem(actions.origin, result.value)) : result,
+      );
     },
   ),
   operation(

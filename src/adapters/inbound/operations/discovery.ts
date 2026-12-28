@@ -6,7 +6,13 @@ import {
   searchInput,
 } from "../../../modules/discovery/domain.ts";
 import { ok } from "../../../modules/shared/domain.ts";
-import { noMoreCandidates, searchHint, withVideoLinks } from "../messages.ts";
+import {
+  describeInterest,
+  describeOffer,
+  noMoreCandidates,
+  searchHint,
+  withUrl,
+} from "../messages.ts";
 import { operation, withNextSteps } from "../operation.ts";
 
 export const discoveryOperations = [
@@ -23,14 +29,14 @@ export const discoveryOperations = [
       if (!result.ok) {
         return result;
       }
-      const { empty, ...found } = result.value;
-      const answer = {
-        ...found,
-        recommendations: withVideoLinks(actions.origin, await actions.recommendations()),
+      const { empty, items, nextOffset } = result.value;
+      const offers = await actions.recommendations();
+      const found = {
+        items: items.map((item) => withUrl(actions.origin, item)),
+        nextOffset,
+        recommendations: offers.map((offer) => describeOffer(actions.origin, offer)),
       };
-      return empty
-        ? withNextSteps(actions, ok({ ...answer, hint: searchHint(empty) }))
-        : ok(answer);
+      return empty ? withNextSteps(actions, ok({ ...found, hint: searchHint(empty) })) : ok(found);
     },
   ),
   operation(
@@ -41,7 +47,10 @@ export const discoveryOperations = [
       inputSchema: browseInput,
       annotations: { readOnlyHint: true },
     },
-    async (input, actions) => ok(await actions.browseItems(input)),
+    async (input, actions) => {
+      const { items, hasMore } = await actions.browseItems(input);
+      return ok({ items: items.map((item) => withUrl(actions.origin, item)), hasMore });
+    },
   ),
   operation(
     "find_exchange_candidates",
@@ -53,9 +62,13 @@ export const discoveryOperations = [
     },
     async (input, actions) => {
       const result = await actions.findExchangeCandidates(input);
-      return result.ok && !result.value.candidates.length
-        ? withNextSteps(actions, ok({ ...result.value, hint: noMoreCandidates }))
-        : result;
+      if (!result.ok) {
+        return result;
+      }
+      const { candidates, hasMore } = result.value;
+      return candidates.length
+        ? ok({ candidates: candidates.map((item) => withUrl(actions.origin, item)), hasMore })
+        : withNextSteps(actions, ok({ candidates, hasMore, hint: noMoreCandidates }));
     },
   ),
   operation(
@@ -78,7 +91,13 @@ export const discoveryOperations = [
       inputSchema: strictObject({}),
       annotations: { readOnlyHint: true },
     },
-    async (_, actions) => withNextSteps(actions, ok({ interests: await actions.listInterests() })),
+    async (_, actions) => {
+      const interests = await actions.listInterests();
+      return withNextSteps(
+        actions,
+        ok({ interests: interests.map((interest) => describeInterest(actions.origin, interest)) }),
+      );
+    },
   ),
   operation(
     "remove_interest",
