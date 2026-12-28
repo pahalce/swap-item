@@ -3,7 +3,7 @@ import type { CaptureGate } from "../capture/domain.ts";
 import { err, ok } from "../shared/domain.ts";
 import type { OwnerId, Result } from "../shared/domain.ts";
 import { draftItem } from "./domain.ts";
-import type { Item, ItemId, registerItem, removeItem, setVisibility } from "./domain.ts";
+import type { Item, ItemDraft, ItemId, OwnerChoice, removeItem, setVisibility } from "./domain.ts";
 import type { ItemRepository } from "./ports.ts";
 
 export function itemActions(
@@ -20,10 +20,11 @@ export function itemActions(
       : "item_not_found";
   return {
     async register(
-      input: InferOutput<typeof registerItem>,
+      draft: ItemDraft,
+      choice: OwnerChoice,
       source: { id: ItemId; video: string; photo: string | null; gate: CaptureGate },
     ): Promise<Result<Item, "item_limit_reached" | "stale_confirmation">> {
-      const item = draftItem(input, source);
+      const item = draftItem(draft, choice, source);
       const outcome = await repository.add({ ...item, owner, createdAt: now() }, source.gate);
       if (outcome !== "added") {
         return err(outcome === "limit_reached" ? "item_limit_reached" : "stale_confirmation");
