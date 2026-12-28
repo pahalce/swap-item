@@ -51,6 +51,14 @@ ${words}</textarea>
     ${copied(id)}`;
 }
 
+function serverUrl(id: string, label: string, origin: string) {
+  return html`<div class="copy">
+      <input id="${id}" aria-label="${label}" value="${origin}/mcp" readonly spellcheck="false" />
+      ${copyButton(id, label)}
+    </div>
+    ${copied(id)}`;
+}
+
 function connection(origin: string) {
   return html`<p>使っているAIを選んでください。</p>
     <details name="ai">
@@ -71,7 +79,10 @@ function connection(origin: string) {
           <a href="https://chatgpt.com/plugins">Plugins</a>を開き、＋ボタンから「Add custom MCP
           server」を選びます。
         </li>
-        <li>名前に「swap-item」、「Connection」に<code>${origin}/mcp</code>を入力します。</li>
+        <li>
+          名前に「swap-item」、「Connection」に次のURLを入力します。
+          ${serverUrl("chatgpt-url", "ChatGPTに入力するURL", origin)}
+        </li>
         <li>認証に「OAuth」を選びます。IDやシークレットの欄は空のままで構いません。</li>
         <li>注意事項を確認して「Create as a plugin」を選びます。</li>
         ${allow}
@@ -103,17 +114,7 @@ function connection(origin: string) {
       <ol>
         <li>
           AIのMCPの設定に、次のURLをStreamable HTTPのサーバーとして追加します。
-          <div class="copy">
-            <input
-              id="mcp-url"
-              aria-label="MCPサーバーのURL"
-              value="${origin}/mcp"
-              readonly
-              spellcheck="false"
-            />
-            ${copyButton("mcp-url", "MCPサーバーのURL")}
-          </div>
-          ${copied("mcp-url")}
+          ${serverUrl("mcp-url", "MCPサーバーのURL", origin)}
         </li>
         <li>認証にOAuthを選び、AIからログイン画面を開きます。</li>
         ${allow}
