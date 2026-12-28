@@ -19,6 +19,7 @@ const guidedBy = {
   unregistered: "prepare_item",
   answering: "list_proposals",
   choosing: "swipeUrl",
+  exhausted: "公開するのを待つ",
   waiting: "prepare_matching_updates",
   unpublished: "set_visibility",
 };
@@ -45,12 +46,28 @@ describe("AIに返す、本人が次にすること", () => {
   );
 
   it("公開して登録した直後で「ほしい」が0件の時、その品を選んだスワイプのURLを返すこと", async () => {
+    await list("b", "時計");
+
     const result = await publish("a", book, { searchable: true });
 
     const { id } = parse(object({ id: string() }), result);
     expect(stepsIn(result)).toMatchObject([
       { items: [{ id, swipeUrl: `${origin}/items/swipe?item=${id}` }] },
     ]);
+  });
+
+  it("選べる品がない時、新しい品を待つことと、AIに定期確認を頼めることを返し、公開されたら選ぶことを返すこと", async () => {
+    const itemId = await list("a", "本");
+
+    const alone = await call("a", "list_items");
+    await list("b", "時計");
+    const joined = await stagesOf("a");
+
+    expect(stagesIn(alone)).toEqual([["exhausted", [itemId]]]);
+    expect(stepsIn(alone)).toMatchObject([
+      { message: expect.stringMatching(/知らせは届きません.*prepare_matching_updates/su) },
+    ]);
+    expect(joined).toEqual([["choosing", [itemId]]]);
   });
 
   it("「ほしい」に入れて相手を待つ時、知らせが届かないことと、AIに定期確認を頼めることを返すこと", async () => {
@@ -107,14 +124,31 @@ describe("AIに返す、本人が次にすること", () => {
       end: (targetId: string) =>
         call("b", "set_visibility", { itemId: targetId, searchable: false }),
     },
-  ])("ただ1つの「ほしい」が $reason 時、待たせずに選び直すことを返すこと", async ({ end }) => {
-    const itemId = await list("a", "本");
-    const targetId = await list("b", "時計");
-    await end(targetId, await match("a", itemId, "b", targetId));
+  ])(
+    "ただ1つの「ほしい」が $reason 時、ほかに選べる品があれば、待たせずに選び直すことを返すこと",
+    async ({ end }) => {
+      const itemId = await list("a", "本");
+      const targetId = await list("b", "時計");
+      await list("b", "靴");
+      await end(targetId, await match("a", itemId, "b", targetId));
+
+      const stages = await stagesOf("a");
+
+      expect(stages).toEqual([["choosing", [itemId]]]);
+    },
+  );
+
+  it("断られた品のほかに選べる品がない時、その品では待つこと、断られていない品では選ぶことを返すこと", async () => {
+    const declined = await list("a", "本");
+    const other = await list("a", "靴");
+    await vote("b", await match("a", declined, "b", await list("b", "時計")), "decline");
 
     const stages = await stagesOf("a");
 
-    expect(stages).toEqual([["choosing", [itemId]]]);
+    expect(stages).toEqual([
+      ["choosing", [other]],
+      ["exhausted", [declined]],
+    ]);
   });
 
   it("ただ1つの「ほしい」を外した時は選ぶこと、ただ1つの品を削除した時は出品することを返すこと", async () => {
