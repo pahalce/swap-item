@@ -177,6 +177,8 @@ function release(){
 window.addEventListener("pagehide",release);
 const stillLongEdge=960;
 const stillTimeoutMs=3000;
+const autoLeaveMs=1800;
+const leavingLimitMs=30000;
 function stillOfPreview(){
  return new Promise(resolve=>{
  let nextTry;
@@ -273,6 +275,26 @@ function wayBackToChat(){
  if(document.referrer)return ()=>history.back();
  return null;
 }
+function offerWayBackToChat(){
+ const goBack=wayBackToChat();
+ if(!goBack)return;
+ let nextStep;
+ const stay=()=>{
+ clearTimeout(nextStep);
+ el("back").ariaDisabled="false";
+ };
+ const leave=()=>{
+ if(el("back").ariaDisabled==="true")return;
+ clearTimeout(nextStep);
+ el("back").ariaDisabled="true";
+ nextStep=setTimeout(stay,leavingLimitMs);
+ goBack();
+ };
+ el("back").hidden=false;
+ el("back").onclick=leave;
+ window.addEventListener("pageshow",event=>{if(event.persisted)stay();});
+ nextStep=setTimeout(leave,autoLeaveMs);
+}
 el("send").onclick=async event=>{
  if(el("send").ariaDisabled==="true"||secondTapOfStop(event))return;
  video.pause();
@@ -295,12 +317,7 @@ el("send").onclick=async event=>{
  el("camera").hidden=true;
  el("done").hidden=false;
  el("done-heading").focus({preventScroll:true});
- const goBack=wayBackToChat();
- if(goBack){
- el("back").hidden=false;
- el("back").onclick=goBack;
- setTimeout(goBack,1800);
- }
+ offerWayBackToChat();
  }catch{message("送れませんでした。もう一度お試しください。");}
  finally{
  el("send").ariaDisabled="false";
