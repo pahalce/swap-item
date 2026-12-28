@@ -69,6 +69,20 @@ for (const { condition, copies, message } of [
   });
 }
 
+test("ChatGPTをつないだ直後に送る言葉が分かり、Museには同じ頼みがつなぐ文面だけで伝わること", async ({
+  page,
+  world,
+}) => {
+  await page.goto(world.origin + "/guide");
+
+  const steps = page.locator("details").filter({ hasText: "ChatGPTの手順" }).locator("li");
+  const lastStep = (await steps.last().textContent()) ?? "";
+  const museRequest = await page.locator("textarea").inputValue();
+
+  const quoted = Array.from(lastStep.matchAll(/「(.+?)」/gu), ([, words = ""]) => words);
+  expect(quoted.filter((words) => museRequest.includes(words))).toHaveLength(1);
+});
+
 test("画面を開き直す時、見た目の指定をサーバーに問い合わせずに使えること", async ({
   page,
   world,

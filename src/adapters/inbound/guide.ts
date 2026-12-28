@@ -23,9 +23,7 @@ URL: ${origin}/mcp
 つながったら、${firstRequest}。`;
 
 function connection(origin: string) {
-  return html`<p>
-      ChatGPTには、このURLを登録します。Museは、下の手順の文面をチャットに送るだけです。どちらもGoogleアカウントだけで始められます。
-    </p>
+  return html`<p>ChatGPTには、このURLを登録します。Museには、下の手順の文面を送ります。</p>
     <div class="copy">
       <input
         id="mcp-url"
@@ -138,7 +136,7 @@ export function guidePage(origin: string, nonce: string, viewer: { unanswered: n
               <li>AIが作った品名や説明、希望メモ、公開範囲を確かめ、同意すると登録されます。</li>
             </ol>
             <p class="note">
-              動画は音声も含めてほかの利用者が見ます。顔・住所・製造番号や私的な会話が入らないようにしてください。登録した品は、「さっき登録した本を削除して」のように伝えると消せます。
+              動画は音声も含めてほかの利用者が見ます。顔・住所・製造番号や私的な会話が入らないようにしてください。交換が成立するまでは、「さっき登録した本を削除して」と伝えると消せます。
             </p>`,
         )}
         ${step(
@@ -148,10 +146,10 @@ export function guidePage(origin: string, nonce: string, viewer: { unanswered: n
               「<a href="/items/swipe">スワイプ</a
               >」やAIとの会話で「ほしい」に入れます。相手もあなたの品を「ほしい」に入れるとマッチします。まだ交換は決まりません。
             </p>
-            ${example("毎朝9時に、マッチの状況と、希望メモに合いそうな新しい品を教えて")}
-            <p class="note">
-              定期報告は、AIの定期タスクからこの接続を使える場合に届きます。予約できたかをチャットで確かめてください。
-            </p>`,
+            <p>
+              AIの定期タスクからこの接続を使える場合は、合いそうな品を定期的に知らせてもらえます。予約できたかをチャットで確かめてください。
+            </p>
+            ${example("毎朝9時に、マッチの状況と、希望メモに合いそうな新しい品を教えて")}`,
         )}
         ${step(
           5,

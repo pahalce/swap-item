@@ -195,11 +195,10 @@ describe("使い方", () => {
   it("上から順に進めた時、出品を求められる前に、みんなの品へ進めること", async () => {
     const page = await (await open("/guide")).text();
 
-    const steps = page.split('<section class="step">').slice(1);
-    const browsing = steps.findIndex((step) => step.includes('href="/items"'));
-    const listing = steps.findIndex((step) => step.includes("出品する"));
+    const body = page.slice(page.indexOf("<main"));
+    const browsing = body.indexOf('href="/items"');
     expect(browsing).not.toBe(-1);
-    expect(browsing).toBeLessThan(listing);
+    expect(browsing).toBeLessThan(body.indexOf("撮影します"));
   });
 });
 
