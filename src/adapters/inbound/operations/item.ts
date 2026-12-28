@@ -1,5 +1,5 @@
 import { strictObject } from "valibot";
-import { removeItem, setVisibility } from "../../../modules/item/domain.ts";
+import { removeItem, setPreference, setVisibility } from "../../../modules/item/domain.ts";
 import { ok } from "../../../modules/shared/domain.ts";
 import { describeItem } from "../messages.ts";
 import { operation } from "../operation.ts";
@@ -25,6 +25,18 @@ export const itemOperations = [
     },
     async (input, actions) => {
       const result = await actions.setVisibility(input);
+      return result.ok ? ok(describeItem(result.value)) : result;
+    },
+  ),
+  operation(
+    "set_preference",
+    {
+      description: "本人の未交換の品の希望メモを置き換える。nullでメモなしになる。",
+      inputSchema: setPreference,
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+    },
+    async (input, actions) => {
+      const result = await actions.setPreference(input);
       return result.ok ? ok(describeItem(result.value)) : result;
     },
   ),

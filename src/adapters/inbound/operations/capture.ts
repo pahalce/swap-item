@@ -57,7 +57,7 @@ export const captureOperations = [
     "review_item",
     {
       description:
-        "元動画からあなたが作ったvideoAnalysisと会話から得た希望メモpreference、公開の同意searchableを保存する。preferenceは本人だけに見え、ほしい品を探す時の手がかりになる。searchableを省略すると非公開で、公開するまでマッチしない。修正時は全項目を再送し、改めて同意を得る。",
+        "元動画からあなたが作ったvideoAnalysisと会話から得た希望メモpreference、公開の同意searchableを保存する。preferenceは本人だけに見える、ほしい品を探す手がかりで、なければnull。searchableを省略すると非公開で、公開するまでマッチしない。修正時は全項目を再送し、改めて同意を得る。",
       inputSchema: strictObject({ captureId, ...registerItem.entries }),
       annotations: writeHint,
     },

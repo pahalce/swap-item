@@ -65,7 +65,7 @@ describe("交換基盤", () => {
     expect(await call("a", "list_proposals")).toMatchObject([{ status: "pending" }]);
   });
 
-  it("MCPのツールを取得した時、17操作すべてを説明と入力の形つきで利用できること", async () => {
+  it("MCPのツールを取得した時、18操作すべてを説明と入力の形つきで利用できること", async () => {
     const names = [
       "search_items",
       "browse_items",
@@ -76,6 +76,7 @@ describe("交換基盤", () => {
       "register_item",
       "list_items",
       "set_visibility",
+      "set_preference",
       "remove_item",
       "prepare_item",
       "get_capture_video",
@@ -122,6 +123,8 @@ describe("交換基盤", () => {
     { field: "photo", input: { photo: "https://example.org/book.jpg", tags: ["本"] } },
     { field: "videoAnalysis.description", input: { videoAnalysis: { ...book, description: "" } } },
     { field: "videoAnalysis.tags", input: { videoAnalysis: { ...book, tags: [] } } },
+    { field: "preference", input: { videoAnalysis: book } },
+    { field: "preference", input: { videoAnalysis: book, preference: " " } },
     { field: "video", input: { videoAnalysis: book, video: "data:video/mp4;base64,AAAA" } },
     { field: "owner", input: { videoAnalysis: book, owner: "b" } },
   ])(

@@ -3,7 +3,10 @@ import { describe, expect, it } from "vite-plus/test";
 import { digest } from "../shared/domain.ts";
 import { acceptVideo, approvedDraft, capture, reviewDraft, uploadedVideo } from "./domain.ts";
 
-const draft = { videoAnalysis: { title: "文庫本", description: "表紙に傷", tags: ["本"] } };
+const draft = {
+  videoAnalysis: { title: "文庫本", description: "表紙に傷", tags: ["本"] },
+  preference: null,
+};
 const approval = parse(digest, "最新の同意");
 const stages = {
   期限切れ: null,
@@ -73,7 +76,10 @@ describe("登録案の確認", () => {
   );
 
   it("正規化後のタグが上限を超える時、本人に同意を求める前に拒否されること", () => {
-    const input = { videoAnalysis: { ...draft.videoAnalysis, tags: ["㍍".repeat(17)] } };
+    const input = {
+      ...draft,
+      videoAnalysis: { ...draft.videoAnalysis, tags: ["㍍".repeat(17)] },
+    };
 
     const result = reviewDraft(stages.確認済み, input);
 

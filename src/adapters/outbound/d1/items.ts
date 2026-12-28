@@ -10,11 +10,15 @@ import {
   searchText,
   tags,
 } from "../../../modules/item/domain.ts";
+import type { ItemId } from "../../../modules/item/domain.ts";
 import type { ItemRepository } from "../../../modules/item/ports.ts";
 import type { OwnerId } from "../../../modules/shared/domain.ts";
 
 export const published = (item: string) =>
   `${item}.exchanged=0 AND ${item}.search_text IS NOT NULL`;
+
+const unexchanged = (owner: OwnerId, id: ItemId) =>
+  and(eq(items.id, id), eq(items.owner, owner), eq(items.exchanged, false));
 
 export function d1Items(db: Database): ItemRepository {
   return {
@@ -87,7 +91,7 @@ export function d1Items(db: Database): ItemRepository {
       );
     },
     async publish(owner, id) {
-      const own = and(eq(items.id, id), eq(items.owner, owner), eq(items.exchanged, false));
+      const own = unexchanged(owner, id);
       const current = await db
         .select({ title: items.title, description: items.description, tags: items.tags })
         .from(items)
@@ -98,6 +102,14 @@ export function d1Items(db: Database): ItemRepository {
       }
       const text = searchText(current.description, parse(tags, current.tags), current.title);
       const updated = await db.update(items).set({ searchText: text }).where(own).run();
+      return updated.meta.changes === 1;
+    },
+    async replacePreference(owner, id, preference) {
+      const updated = await db
+        .update(items)
+        .set({ preference })
+        .where(unexchanged(owner, id))
+        .run();
       return updated.meta.changes === 1;
     },
     async hideWithLikes(owner, id) {

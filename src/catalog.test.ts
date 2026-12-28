@@ -110,6 +110,7 @@ describe("商品の閲覧", () => {
 function publish(token: string, terms: object = {}, still: Uint8Array | null = null) {
   const input = {
     videoAnalysis: { title: "文庫本", description: "表紙に傷", tags: ["本"] },
+    preference: null,
     ...terms,
   };
   return finishVideo(env(), token, input, still);
@@ -534,7 +535,10 @@ async function start(token: string) {
   return { captureId };
 }
 describe("動画を確認してから会話で登録", () => {
-  const draft = { videoAnalysis: { title: "カメラ", description: "角に傷", tags: ["カメラ"] } };
+  const draft = {
+    videoAnalysis: { title: "カメラ", description: "角に傷", tags: ["カメラ"] },
+    preference: null,
+  };
   it("元動画のURLを発行し直した時、最後の1つだけが使え、動画取得前は登録案を作れないこと", async () => {
     const { token } = await member();
     const input = await start(token);
@@ -558,6 +562,7 @@ describe("動画を確認してから会話で登録", () => {
         object({ confirmationId: string() }),
         await callTool(env(), token, "review_item", {
           ...input,
+          ...draft,
           videoAnalysis: { ...draft.videoAnalysis, title },
         }),
       );

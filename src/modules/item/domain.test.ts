@@ -11,7 +11,7 @@ describe("登録する品の状態", () => {
     { searchable: false, status: "private" },
     { searchable: true, status: "listed" },
   ])("公開の指定が $searchable の時、$status の品になること", ({ searchable, status }) => {
-    const input = { videoAnalysis, searchable };
+    const input = { videoAnalysis, preference: null, searchable };
 
     const item = draftItem(input, source);
 
@@ -28,7 +28,7 @@ describe("登録する品の文面", () => {
     { title: "\n文庫本", accepted: false },
     { title: "文庫本\n", accepted: false },
   ])("品名が $title の時、1行の文字なら受け付けること（$accepted）", ({ title, accepted }) => {
-    const input = { videoAnalysis: { ...videoAnalysis, title } };
+    const input = { videoAnalysis: { ...videoAnalysis, title }, preference: null };
 
     const { success } = safeParse(registerItem, input);
 
@@ -59,7 +59,10 @@ describe("登録する品の文面", () => {
 
 describe("タグの正規化", () => {
   it("全角・大文字・重複を含むタグを指定した時、同じ表記にそろえて重複を除くこと", () => {
-    const input = { videoAnalysis: { ...videoAnalysis, tags: ["ＣＤ", "cd ", "美品"] } };
+    const input = {
+      videoAnalysis: { ...videoAnalysis, tags: ["ＣＤ", "cd ", "美品"] },
+      preference: null,
+    };
 
     const item = draftItem(input, source);
 

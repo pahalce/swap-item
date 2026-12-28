@@ -39,7 +39,7 @@ export function setupMcp() {
     await (await app.request(videoUrl, {}, { DB: d1.db, PHOTOS: d1.photos })).arrayBuffer();
     const { confirmationId } = parse(
       object({ confirmationId: string() }),
-      await call(user, "review_item", { captureId, ...input }),
+      await call(user, "review_item", { captureId, preference: null, ...input }),
     );
     return call(user, "register_item", { captureId, confirmationId, confirmed: true });
   }
