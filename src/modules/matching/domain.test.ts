@@ -1,15 +1,17 @@
 import { parse } from "valibot";
+import type { InferInput } from "valibot";
 import { describe, expect, it } from "vite-plus/test";
 
 import { holding, progressFrom } from "./domain.ts";
 import type { Holding } from "./domain.ts";
 
-const held = (id: string, facts: Partial<Omit<Holding, "id">> = {}) =>
+const held = (id: string, facts: Partial<Omit<InferInput<typeof holding>, "id">> = {}) =>
   parse(holding, {
     id,
     title: null,
     status: "listed",
     liveLikes: 0,
+    choosable: 1,
     unanswered: 0,
     waiting: 0,
     ...facts,
@@ -22,8 +24,13 @@ const stagesOf = (...holdings: ReadonlyArray<Holding>) =>
 describe("本人の段階", () => {
   it.each([
     { name: "非公開", facts: { status: "private" }, stage: "unpublished" },
-    { name: "公開中で「ほしい」がない", facts: {}, stage: "choosing" },
-    { name: "公開中で「ほしい」がある", facts: { liveLikes: 1 }, stage: "waiting" },
+    { name: "公開中で「ほしい」がなく、選べる品がある", facts: {}, stage: "choosing" },
+    { name: "公開中で「ほしい」も選べる品もない", facts: { choosable: 0 }, stage: "exhausted" },
+    {
+      name: "公開中で「ほしい」があり、選べる品がない",
+      facts: { liveLikes: 1, choosable: 0 },
+      stage: "waiting",
+    },
     {
       name: "本人の返事を待つマッチがある",
       facts: { liveLikes: 1, unanswered: 1 },
@@ -44,6 +51,7 @@ describe("本人の段階", () => {
     const stages = stagesOf(
       held("鞄", { status: "private" }),
       held("本", { liveLikes: 1 }),
+      held("帽子", { choosable: 0 }),
       held("靴"),
       held("傘"),
       held("皿", { liveLikes: 1, unanswered: 1 }),
@@ -54,6 +62,7 @@ describe("本人の段階", () => {
       ["answering", ["皿"]],
       ["choosing", ["靴", "傘"]],
       ["waiting", ["本"]],
+      ["exhausted", ["帽子"]],
       ["unpublished", ["鞄"]],
     ]);
   });

@@ -64,6 +64,9 @@ export const describeItem = (origin: string, item: Item) => ({
   status: itemStatus[item.status],
 });
 
+const periodicCheck =
+  "新しい品が公開されても、マッチしても、返事が来ても、swap-itemから知らせは届きません。本人が望めば、AIの定期確認で知らせられます。準備はprepare_matching_updatesで行います。";
+
 const guidance: Record<Step["stage"], string> = {
   unregistered:
     "交換に出せる品がありません。次にすることは出品です。本人が出したい品を決めたら、prepare_itemで始めます。",
@@ -71,8 +74,8 @@ const guidance: Record<Step["stage"], string> = {
     "本人の返事を待っているマッチがあります。list_proposalsで内容を示し、交換するかを本人に決めてもらってください。",
   choosing:
     "この品には、マッチにつながる「ほしい」がありません。マッチにはお互いの「ほしい」が必要なので、本人が選ばないと、待っていてもマッチしません。本人はswipeUrlの画面で、品を見ながら選べます。",
-  waiting:
-    "相手の「ほしい」か返事を待っています。マッチしても返事が来ても、swap-itemから知らせは届きません。本人が望めば、AIの定期確認で知らせられます。準備はprepare_matching_updatesで行います。",
+  waiting: `相手の「ほしい」か返事を待っています。${periodicCheck}`,
+  exhausted: `この品で新しく選べる品は、今はありません。ほかの利用者が品を公開するのを待つ段階です。${periodicCheck}`,
   unpublished:
     "非公開のため、ほかの利用者には見えず、マッチもしません。公開する場合は本人の同意を得てset_visibilityでsearchable=trueを指定してください。",
 };

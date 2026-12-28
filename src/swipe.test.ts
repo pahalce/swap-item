@@ -190,6 +190,30 @@ describe("カードに出る品", () => {
   });
 });
 
+describe("AIがスワイプへ案内する時", () => {
+  it("カードが出る間だけ案内し、すべて見送ったら止め、見送りを取り消したらまた案内すること", async () => {
+    const { owner, token, send, deck } = await member();
+    const book = await add(owner, "本");
+    const camera = await add("other", "カメラ");
+    const seen = async () => ({
+      cards: (await deck(book)).cards,
+      invited: JSON.stringify(await callTool(env(), token, "matching_report")).includes(
+        "/items/swipe?item=" + book,
+      ),
+    });
+
+    const listed = await seen();
+    await send("/decisions", { itemId: book, targetId: camera, decision: "pass" });
+    const passed = await seen();
+    await send("/reset", {});
+    const restored = await seen();
+
+    expect(listed).toEqual({ cards: [camera], invited: true });
+    expect(passed).toEqual({ cards: [], invited: false });
+    expect(restored).toEqual({ cards: [camera], invited: true });
+  });
+});
+
 describe("スワイプの記録", () => {
   it("相手も自分の品を「ほしい」に入れている品を右にスワイプした時、「ほしい」に入り、双方がその場でマッチすること", async () => {
     const [me, someone] = [await member(), await member()];

@@ -15,19 +15,19 @@ import type { DiscoveryRepository } from "../../../modules/discovery/ports.ts";
 import type { Database } from "./client.ts";
 import { published } from "./items.ts";
 
-const wantsMine = "EXISTS (SELECT 1 FROM interests w WHERE w.give=i.id AND w.target=?)";
+const wantsMine = "EXISTS (SELECT 1 FROM interests w WHERE w.give=i.id AND w.target=?1)";
 const openMatchOf = (give: string, receive: string) =>
   `(SELECT json_object('proposalId',p.id,'answered',m.decision IS NOT NULL)
     FROM participants m JOIN proposals p ON p.id=m.proposal
     WHERE m.give=${give} AND m.receive=${receive} AND p.status='pending' LIMIT 1)`;
-const declined = (give: string, receive: string) =>
+export const declined = (give: string, receive: string) =>
   `EXISTS (SELECT 1 FROM participants m JOIN proposals p ON p.id=m.proposal
     WHERE m.give=${give} AND m.receive=${receive} AND p.status='declined')`;
-const dealable = `i.owner<>? AND ${published("i")}
-       AND NOT EXISTS (SELECT 1 FROM interests WHERE give=? AND target=i.id)
-       AND NOT ${declined("?", "i.id")}`;
-const undecided = `${dealable}
-       AND NOT EXISTS (SELECT 1 FROM passes WHERE owner=? AND target=i.id)`;
+const dealable = (give: string, owner: string) => `i.owner<>${owner} AND ${published("i")}
+       AND NOT EXISTS (SELECT 1 FROM interests WHERE give=${give} AND target=i.id)
+       AND NOT ${declined(give, "i.id")}`;
+export const undecided = (give: string, owner: string) => `${dealable(give, owner)}
+       AND NOT EXISTS (SELECT 1 FROM passes WHERE owner=${owner} AND target=i.id)`;
 const withTags = (row: { tags: string }) => ({ ...row, tags: JSON.parse(row.tags) as unknown });
 const openMatchId = (id: unknown) => parse(nullable(proposalId), id ?? null);
 
@@ -117,18 +117,18 @@ export function d1Discovery(db: Database): DiscoveryRepository {
     async undecidedWithOneExtra(owner, itemId, limit) {
       const { results } = await client
         .prepare(`SELECT i.id,i.title,i.description,i.photo,i.video,i.tags,
-       ${wantsMine} wantsYours FROM items i WHERE ${undecided}
-       ORDER BY wantsYours DESC,i.created_at DESC,i.id DESC LIMIT ?`)
-        .bind(itemId, owner, itemId, itemId, owner, limit + 1)
+       ${wantsMine} wantsYours FROM items i WHERE ${undecided("?1", "?2")}
+       ORDER BY wantsYours DESC,i.created_at DESC,i.id DESC LIMIT ?3`)
+        .bind(itemId, owner, limit + 1)
         .all<{ tags: string }>();
       return parse(array(card), results.map(withTags));
     },
     async wantingMineWithOneExtra(owner, itemId, { limit, exclude }) {
       const { results } = await client
-        .prepare(`SELECT i.id,i.title,i.description,i.tags FROM items i WHERE ${undecided}
-       AND ${wantsMine} AND i.id NOT IN (SELECT value FROM json_each(?))
-       ORDER BY i.created_at DESC,i.id DESC LIMIT ?`)
-        .bind(owner, itemId, itemId, owner, itemId, JSON.stringify(exclude), limit + 1)
+        .prepare(`SELECT i.id,i.title,i.description,i.tags FROM items i WHERE ${undecided("?1", "?2")}
+       AND ${wantsMine} AND i.id NOT IN (SELECT value FROM json_each(?3))
+       ORDER BY i.created_at DESC,i.id DESC LIMIT ?4`)
+        .bind(itemId, owner, JSON.stringify(exclude), limit + 1)
         .all<{ tags: string }>();
       return parse(array(resultItem), results.map(withTags));
     },
@@ -174,8 +174,8 @@ export function d1Discovery(db: Database): DiscoveryRepository {
     async hasPassed(owner, itemId) {
       const row = await client
         .prepare(`SELECT 1 FROM passes p JOIN items i ON i.id=p.target
-       WHERE p.owner=? AND ${dealable} LIMIT 1`)
-        .bind(owner, owner, itemId, itemId)
+       WHERE p.owner=?2 AND ${dealable("?1", "?2")} LIMIT 1`)
+        .bind(itemId, owner)
         .first();
       return row !== null;
     },
