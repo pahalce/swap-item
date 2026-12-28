@@ -40,7 +40,7 @@ export async function handleMcp(req: Request, actions: Actions) {
     {
       instructions:
         "swap-itemは、手持ちの品をほしい品と交換できる物々交換サービス。お互いの品を「ほしい」に入れると「マッチ」になり、それぞれが「交換する」か「交換しない」を決める。2人とも「交換する」なら「交換成立」。本人には、この言葉をそのまま使って話す。" +
-        "マッチへの返事には必ず本人の明示的な判断を待つ。",
+        "応答のnextStepsは、本人の今の段階と次にすること。結果と一緒に本人へ伝える。マッチへの返事には必ず本人の明示的な判断を待つ。",
     },
   );
   for (const tool of operations) {

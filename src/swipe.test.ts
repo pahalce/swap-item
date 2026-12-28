@@ -203,9 +203,9 @@ describe("スワイプの記録", () => {
     expect(await me.deck(mine)).toMatchObject({ cards: [], likes: [camera] });
     for (const { token } of [me, someone]) {
       const proposals = await callTool(env(), token, "list_proposals");
-      expect(proposals).toMatchObject([
-        { id: match?.proposalId, status: expect.stringContaining("本人の返事待ち") },
-      ]);
+      expect(proposals).toMatchObject({
+        proposals: [{ id: match?.proposalId, status: expect.stringContaining("本人の返事待ち") }],
+      });
     }
   });
   it.each([
@@ -590,7 +590,7 @@ describe("スワイプの記録", () => {
 
     const result = await callTool(env(), someone.token, "remove_item", { itemId: camera });
 
-    expect(result).toEqual({ id: camera, removed: true });
+    expect(result).toMatchObject({ id: camera, removed: true });
     expect((await me.deck(mine)).cards).toEqual([]);
   });
 });

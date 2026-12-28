@@ -3,7 +3,7 @@ import { captureLifetimeMs, videoAccessLifetimeMs } from "../../../modules/captu
 import { itemDraft, ownerChoice } from "../../../modules/item/domain.ts";
 import { ok } from "../../../modules/shared/domain.ts";
 import { describeItem, filming } from "../messages.ts";
-import { operation } from "../operation.ts";
+import { operation, withNextSteps } from "../operation.ts";
 
 const secret = pipe(string(), regex(/^[a-f0-9]{64}$/));
 const captureId = pipe(secret, brand("Digest"));
@@ -85,7 +85,10 @@ export const captureOperations = [
     },
     async ({ captureId, confirmationId, preference, searchable }, actions) => {
       const result = await actions.confirm(captureId, confirmationId, { preference, searchable });
-      return result.ok ? ok(describeItem(actions.origin, result.value)) : result;
+      return withNextSteps(
+        actions,
+        result.ok ? ok(describeItem(actions.origin, result.value)) : result,
+      );
     },
   ),
 ];

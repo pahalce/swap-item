@@ -1,12 +1,19 @@
-import type { Offer as OfferView, ScreenSource, SwipeData } from "../../../web/contract.ts";
+import type {
+  MatchesData,
+  Offer as OfferView,
+  ScreenSource,
+  SwipeData,
+} from "../../../web/contract.ts";
 import type { deckInput } from "../../modules/discovery/domain.ts";
 import type { Offer } from "../../modules/exchange/domain.ts";
 import { canOffer } from "../../modules/item/domain.ts";
 import type { Item } from "../../modules/item/domain.ts";
+import type { Progress } from "../../modules/matching/domain.ts";
 import type { Result } from "../../modules/shared/domain.ts";
 import type { InferOutput } from "valibot";
 
 type Pages = {
+  progress: () => Promise<Progress>;
   mine: () => Promise<ReadonlyArray<Item>>;
   proposals: {
     listProposals: () => Promise<ReadonlyArray<Offer>>;
@@ -22,17 +29,23 @@ const withoutMediaOnceClosed = (offer: Offer): OfferView =>
     ? offer
     : { ...offer, receive: { ...offer.receive, photo: null, video: null } };
 
+function stockIn(steps: Progress["steps"]): MatchesData["stock"] {
+  if (steps.some(({ stage }) => stage === "unregistered")) {
+    return "none";
+  }
+  return steps.every(({ stage }) => stage === "unpublished") ? "unpublished" : "ready";
+}
+
 export function screenSource(pages: Pages): ScreenSource {
   return {
     async matches() {
-      const [offers, items] = await Promise.all([pages.proposals.listProposals(), pages.mine()]);
+      const [offers, { steps }] = await Promise.all([
+        pages.proposals.listProposals(),
+        pages.progress(),
+      ]);
       return {
         offers: offers.map(withoutMediaOnceClosed),
-        stock: items.some(canOffer)
-          ? "ready"
-          : items.some(({ status }) => status === "private")
-            ? "unpublished"
-            : "none",
+        stock: stockIn(steps),
       };
     },
     async swipe(selected) {

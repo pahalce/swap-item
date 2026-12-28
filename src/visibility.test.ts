@@ -24,7 +24,9 @@ const found = (result: unknown) =>
   ids(parse(object({ items: array(object({ id: string() })) }), result).items);
 
 const targets = (result: unknown) =>
-  parse(array(object({ targetId: string() })), result).map(({ targetId }) => targetId);
+  parse(object({ interests: array(object({ targetId: string() })) }), result).interests.map(
+    ({ targetId }) => targetId,
+  );
 
 describe("公開の設定", () => {
   it("品を公開し、また非公開にした時、その間だけ他人の一覧に出ること", async () => {
@@ -37,7 +39,7 @@ describe("公開の設定", () => {
     const hidden = await me.call("set_visibility", { itemId, searchable: false });
     const afterwards = await browse();
 
-    expect(published).toMatchObject({ id: itemId, status: "公開中", nextActions: [] });
+    expect(published).toMatchObject({ id: itemId, status: "公開中" });
     expect(whilePublished).toEqual([itemId]);
     expect(hidden).toMatchObject({ id: itemId, status: "非公開" });
     expect(afterwards).toEqual([]);
@@ -52,9 +54,9 @@ describe("公開の設定", () => {
 
     await me.call("set_visibility", { itemId, searchable: true });
 
-    expect(await me.call("list_proposals")).toMatchObject([
-      { status: expect.stringContaining("本人の返事待ち") },
-    ]);
+    expect(await me.call("list_proposals")).toMatchObject({
+      proposals: [{ status: expect.stringContaining("本人の返事待ち") }],
+    });
     expect(targets(await other.call("list_interests"))).toEqual([itemId]);
   });
 });
@@ -259,7 +261,7 @@ describe("検索と一覧の並び", () => {
     const search = await me.call("search_items", { keywords: ["時計"] });
 
     const newestFirst = titles.toReversed();
-    expect(received(all)).toEqual(newestFirst);
+    expect(received(parse(object({ proposals: offers }), all).proposals)).toEqual(newestFirst);
     expect(
       received(parse(object({ unansweredMatches: offers }), search).unansweredMatches),
     ).toEqual(newestFirst.slice(0, 3));

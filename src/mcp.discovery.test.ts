@@ -59,12 +59,12 @@ describe("AIの商品検索と「ほしい」", () => {
     const afterVote = await call("a", "search_items", { tags: ["バーナー"] });
     const last = await vote("b", id);
 
-    expect(before).toEqual([]);
+    expect(before).toMatchObject({ proposals: [] });
     expect(again).toBe(id);
-    expect(interests).toMatchObject([{ itemId, targetId }]);
-    expect(proposals).toMatchObject([{ id, receive: { id: targetId } }]);
+    expect(interests).toMatchObject({ interests: [{ itemId, targetId }] });
+    expect(proposals).toMatchObject({ proposals: [{ id, receive: { id: targetId } }] });
     expect(afterVote).toMatchObject({ unansweredMatches: [] });
-    expect(last).toEqual({ status: "交換成立" });
+    expect(last).toMatchObject({ status: "交換成立" });
     expect(await call("a", "search_items", { tags: ["バーナー"] })).toMatchObject({ items: [] });
   });
 
@@ -84,14 +84,16 @@ describe("AIの商品検索と「ほしい」", () => {
         await call("b", "set_visibility", { itemId: targetId, searchable: false });
       }
 
-      expect(before).toMatchObject([{ status: expect.stringContaining("本人の返事待ち") }]);
-      expect(await call("b", "list_proposals")).toMatchObject([
-        { status: expect.stringContaining("選べなくなった") },
-      ]);
-      expect(await call("c", "list_proposals")).toMatchObject([
-        { status: expect.stringContaining("本人の返事待ち") },
-      ]);
-      expect(await call("a", "list_interests")).toMatchObject([{ targetId: kept }]);
+      expect(before).toMatchObject({
+        proposals: [{ status: expect.stringContaining("本人の返事待ち") }],
+      });
+      expect(await call("b", "list_proposals")).toMatchObject({
+        proposals: [{ status: expect.stringContaining("選べなくなった") }],
+      });
+      expect(await call("c", "list_proposals")).toMatchObject({
+        proposals: [{ status: expect.stringContaining("本人の返事待ち") }],
+      });
+      expect(await call("a", "list_interests")).toMatchObject({ interests: [{ targetId: kept }] });
     },
   );
 

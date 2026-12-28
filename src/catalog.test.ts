@@ -285,7 +285,7 @@ describe("動画の投稿と閲覧", () => {
 
     const result = await callTool(env(), owner.token, "remove_item", { itemId: item.id });
 
-    expect(result).toEqual({ id: item.id, removed: true });
+    expect(result).toMatchObject({ id: item.id, removed: true });
     expect(await d1.photos.get(item.photo!.slice("/items/photos/".length))).toBeNull();
     expect((await request(item.photo!, owner.cookie)).status).toBe(404);
   });
@@ -543,7 +543,7 @@ describe("動画の静止画", () => {
     const left = await stored();
     await runSchedule(env());
 
-    expect(result).toEqual({ id, removed: true });
+    expect(result).toMatchObject({ id, removed: true });
     expect(log).toHaveBeenCalledWith("Media removal failed", expect.any(Error));
     expect(left).toEqual(expect.arrayContaining([id, "videos/" + id]));
     const after = await stored();
@@ -651,13 +651,13 @@ describe("動画を確認してから会話で登録", () => {
     const results = await Promise.all([register(final, true), register(final, true)]);
     expect(stale).toEqual(rejected("同意を得た登録案が最新でないか、期限が切れています"));
     expect(declined).toEqual(rejected("入力形式を確認してください。confirmed: "));
-    expect(before).toEqual([]);
+    expect(before).toMatchObject({ items: [] });
     expect(results).toHaveLength(2);
     expect(results).toContainEqual(expect.objectContaining({ title: "一眼レフ" }));
     expect(results).toContainEqual(rejected("同意を得た登録案が最新でないか、期限が切れています"));
-    expect(await callTool(env(), token, "list_items")).toMatchObject([
-      { title: "一眼レフ", status: "非公開" },
-    ]);
+    expect(await callTool(env(), token, "list_items")).toMatchObject({
+      items: [{ title: "一眼レフ", status: "非公開" }],
+    });
     expect((await request(url)).status).toBe(404);
     expect(await d1.db.prepare("SELECT id FROM pending_videos").first()).toBeNull();
   });

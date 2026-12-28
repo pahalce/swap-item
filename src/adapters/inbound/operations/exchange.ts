@@ -1,7 +1,7 @@
 import { strictObject } from "valibot";
 import { respondInput } from "../../../modules/exchange/domain.ts";
 import { ok } from "../../../modules/shared/domain.ts";
-import { operation } from "../operation.ts";
+import { operation, withNextSteps } from "../operation.ts";
 import { answeredStatus, describeMatch } from "../messages.ts";
 
 export const exchangeOperations = [
@@ -13,8 +13,13 @@ export const exchangeOperations = [
       inputSchema: strictObject({}),
       annotations: { readOnlyHint: true },
     },
-    async (_, actions) =>
-      ok((await actions.listProposals()).map((offer) => describeMatch(actions.origin, offer))),
+    async (_, actions) => {
+      const offers = await actions.listProposals();
+      return withNextSteps(
+        actions,
+        ok({ proposals: offers.map((offer) => describeMatch(actions.origin, offer)) }),
+      );
+    },
   ),
   operation(
     "respond_to_proposal",
@@ -26,9 +31,12 @@ export const exchangeOperations = [
     },
     async (input, actions) => {
       const result = await actions.respond(input);
-      return result.ok
-        ? ok({ status: answeredStatus({ ...result.value, decision: input.decision }) })
-        : result;
+      return withNextSteps(
+        actions,
+        result.ok
+          ? ok({ status: answeredStatus({ ...result.value, decision: input.decision }) })
+          : result,
+      );
     },
   ),
 ];

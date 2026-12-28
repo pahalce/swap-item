@@ -6,13 +6,14 @@ import { d1Discovery } from "./adapters/outbound/d1/discovery.ts";
 import { discoveryActions, swipeActions } from "./modules/discovery/application.ts";
 import { createDb, healthy } from "./adapters/outbound/d1/client.ts";
 import { browseItems, d1Items, viewableItem } from "./adapters/outbound/d1/items.ts";
-import { currentReport } from "./adapters/outbound/d1/reports.ts";
+import { holdingsOf } from "./adapters/outbound/d1/holdings.ts";
 import { matchIfMutual } from "./adapters/outbound/d1/matching.ts";
 import { d1Proposals } from "./adapters/outbound/d1/proposals.ts";
 import { captureActions } from "./modules/capture/application.ts";
 import { itemActions } from "./modules/item/application.ts";
 import { exchangeActions } from "./modules/exchange/application.ts";
 import { proposalId } from "./modules/exchange/domain.ts";
+import { progressFrom } from "./modules/matching/domain.ts";
 import type { MatchIfMutual } from "./modules/matching/domain.ts";
 import { digest, ownerId } from "./modules/shared/domain.ts";
 import type { OwnerId } from "./modules/shared/domain.ts";
@@ -39,13 +40,14 @@ export function services(binding: D1Database, photos: Pick<R2Bucket, "delete">) 
   const oauthRecords = d1OauthRecords(db, Date.now);
   const matchNow: MatchIfMutual = (pair) =>
     matchIfMutual(db, pair, parse(proposalId, generateKey()), Date.now());
+  const progress = async (owner: OwnerId) => progressFrom(await holdingsOf(db, owner), Date.now());
   return {
     healthy: () => healthy(db),
     account: accountActions(d1Accounts(db), hash, generateKey, newOwner, Date.now),
     itemPages(owner: OwnerId) {
       return {
         viewableItem: (id: string) => viewableItem(db, owner, id),
-        report: () => currentReport(db, owner, Date.now()),
+        progress: () => progress(owner),
         mine: () => d1Items(db).inventory(owner),
         proposals: exchangeActions(d1Proposals(db), owner),
         ...swipeActions(d1Discovery(db), owner, matchNow, () => crypto.randomUUID(), Date.now),
@@ -63,7 +65,7 @@ export function services(binding: D1Database, photos: Pick<R2Bucket, "delete">) 
         }),
       );
       return {
-        report: () => currentReport(db, owner, Date.now()),
+        progress: () => progress(owner),
         ...capture.forOwner(owner, (draft, choice, { id, still, gate }) =>
           items.register(draft, choice, {
             id,

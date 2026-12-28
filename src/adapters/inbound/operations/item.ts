@@ -2,19 +2,24 @@ import { strictObject } from "valibot";
 import { removeItem, setPreference, setVisibility } from "../../../modules/item/domain.ts";
 import { ok } from "../../../modules/shared/domain.ts";
 import { describeItem } from "../messages.ts";
-import { operation } from "../operation.ts";
+import { operation, withNextSteps } from "../operation.ts";
 
 export const itemOperations = [
   operation(
     "list_items",
     {
       description:
-        "本人の登録品と公開・成立の状況を確認する。preferenceは本人だけに見える希望メモで、ほしい品を探す時の手がかりにする。nextActionsは未完了の手順。",
+        "本人の登録品と公開・成立の状況を確認する。preferenceは本人だけに見える希望メモで、ほしい品を探す時の手がかりにする。",
       inputSchema: strictObject({}),
       annotations: { readOnlyHint: true },
     },
-    async (input, actions) =>
-      ok((await actions.listItems()).map((item) => describeItem(actions.origin, item))),
+    async (_, actions) => {
+      const items = await actions.listItems();
+      return withNextSteps(
+        actions,
+        ok({ items: items.map((item) => describeItem(actions.origin, item)) }),
+      );
+    },
   ),
   operation(
     "set_visibility",
@@ -26,7 +31,10 @@ export const itemOperations = [
     },
     async (input, actions) => {
       const result = await actions.setVisibility(input);
-      return result.ok ? ok(describeItem(actions.origin, result.value)) : result;
+      return withNextSteps(
+        actions,
+        result.ok ? ok(describeItem(actions.origin, result.value)) : result,
+      );
     },
   ),
   operation(
@@ -38,7 +46,10 @@ export const itemOperations = [
     },
     async (input, actions) => {
       const result = await actions.setPreference(input);
-      return result.ok ? ok(describeItem(actions.origin, result.value)) : result;
+      return withNextSteps(
+        actions,
+        result.ok ? ok(describeItem(actions.origin, result.value)) : result,
+      );
     },
   ),
   operation(
@@ -49,6 +60,6 @@ export const itemOperations = [
       inputSchema: removeItem,
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
     },
-    (input, actions) => actions.removeItem(input),
+    async (input, actions) => withNextSteps(actions, await actions.removeItem(input)),
   ),
 ];

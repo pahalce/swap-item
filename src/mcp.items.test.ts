@@ -18,10 +18,10 @@ describe("品物の削除", () => {
 
     const result = await call("a", "remove_item", { itemId });
 
-    expect(result).toEqual({ id: itemId, removed: true });
-    expect(await call("a", "list_items")).toEqual([]);
-    expect(await call("a", "list_proposals")).toEqual([]);
-    expect(await call("b", "list_proposals")).toEqual([]);
+    expect(result).toMatchObject({ id: itemId, removed: true });
+    expect(await call("a", "list_items")).toMatchObject({ items: [] });
+    expect(await call("a", "list_proposals")).toMatchObject({ proposals: [] });
+    expect(await call("b", "list_proposals")).toMatchObject({ proposals: [] });
     expect(await call("b", "browse_items")).toMatchObject({ items: [] });
   });
 
@@ -32,7 +32,7 @@ describe("品物の削除", () => {
 
     await call("a", "remove_item", { itemId: targetId });
 
-    expect(await call("b", "list_interests")).toEqual([]);
+    expect(await call("b", "list_interests")).toMatchObject({ interests: [] });
   });
 
   it("他人の品を指定した時、削除しないこと", async () => {
@@ -41,7 +41,7 @@ describe("品物の削除", () => {
     const result = await call("a", "remove_item", { itemId });
 
     expect(result).toEqual(rejected("見つかりません"));
-    expect(await call("b", "list_items")).toMatchObject([{ id: itemId }]);
+    expect(await call("b", "list_items")).toMatchObject({ items: [{ id: itemId }] });
   });
 
   it("交換済みの品を指定した時、削除せずマッチの履歴を残すこと", async () => {
@@ -53,7 +53,9 @@ describe("品物の削除", () => {
     const result = await call("a", "remove_item", { itemId });
 
     expect(result).toEqual(rejected("交換済みの品"));
-    expect(await call("a", "list_proposals")).toMatchObject([{ status: "交換成立" }]);
+    expect(await call("a", "list_proposals")).toMatchObject({
+      proposals: [{ status: "交換成立" }],
+    });
   });
 });
 
@@ -74,8 +76,8 @@ describe("品物の削除の競合", () => {
     const retried = await call("a", "remove_item", { itemId });
 
     expect(conflicted).toEqual(rejected("品は残っています"));
-    expect(remaining).toMatchObject([{ id: itemId }]);
-    expect(retried).toEqual({ id: itemId, removed: true });
+    expect(remaining).toMatchObject({ items: [{ id: itemId }] });
+    expect(retried).toMatchObject({ id: itemId, removed: true });
   });
 });
 
@@ -90,7 +92,7 @@ describe("チャットでの動画解析", () => {
       instructions: expect.stringContaining("撮影したよ"),
     });
     expect(guide).toHaveProperty("captureUrl");
-    expect(await call(user, "list_items")).toEqual([]);
+    expect(await call(user, "list_items")).toMatchObject({ items: [] });
   });
   it("撮影リンクを渡す時、動画が音声も含めてだれに見えるかと、映さないものを、撮る前に伝えられること", async () => {
     const guide = await call("a", "prepare_item");
@@ -111,9 +113,9 @@ describe("チャットでの動画解析", () => {
 
     expect(result).toMatchObject({ items: [draft] });
     expect(JSON.stringify(result)).not.toContain("洗濯機");
-    expect(await call("a", "list_items")).toMatchObject([
-      { ...draft, preference: "洗濯機がほしい" },
-    ]);
+    expect(await call("a", "list_items")).toMatchObject({
+      items: [{ ...draft, preference: "洗濯機がほしい" }],
+    });
   });
 });
 
@@ -128,7 +130,9 @@ describe("希望メモの変更", () => {
     const seenByOther = await call("b", "browse_items");
 
     expect(changed).toMatchObject({ id: itemId, preference: "自転車がほしい", status: "公開中" });
-    expect(await call("a", "list_items")).toMatchObject([{ preference: "自転車がほしい" }]);
+    expect(await call("a", "list_items")).toMatchObject({
+      items: [{ preference: "自転車がほしい" }],
+    });
     expect(seenByOther).toMatchObject({ items: [{ id: itemId }] });
     expect(JSON.stringify(seenByOther)).not.toContain("自転車");
   });
@@ -142,10 +146,9 @@ describe("希望メモの変更", () => {
 
     await call("a", "set_preference", { itemId, preference: null });
 
-    expect(await call("a", "list_items")).toMatchObject([
-      { preference: null },
-      { preference: null },
-    ]);
+    expect(await call("a", "list_items")).toMatchObject({
+      items: [{ preference: null }, { preference: null }],
+    });
   });
 
   it("空白だけのメモを指定した時、断って元のメモを残すこと", async () => {
@@ -157,7 +160,7 @@ describe("希望メモの変更", () => {
     const result = await call("a", "set_preference", { itemId, preference: " " });
 
     expect(result).toEqual(rejected("入力形式を確認してください。preference: "));
-    expect(await call("a", "list_items")).toMatchObject([{ preference: "靴がほしい" }]);
+    expect(await call("a", "list_items")).toMatchObject({ items: [{ preference: "靴がほしい" }] });
   });
 
   it("他人の品を指定した時、存在しない品と同じ理由で断り、メモを変えないこと", async () => {
@@ -171,7 +174,7 @@ describe("希望メモの変更", () => {
 
     expect(others).toEqual(rejected("見つかりません"));
     expect(others).toEqual(unknown);
-    expect(await call("b", "list_items")).toMatchObject([{ preference: null }]);
+    expect(await call("b", "list_items")).toMatchObject({ items: [{ preference: null }] });
   });
 
   it("交換済みの品を指定した時、交換済みと伝え、メモを変えないこと", async () => {
@@ -183,7 +186,7 @@ describe("希望メモの変更", () => {
     const result = await call("a", "set_preference", { itemId, preference: "靴がほしい" });
 
     expect(result).toEqual(rejected("交換済み"));
-    expect(await call("a", "list_items")).toMatchObject([{ preference: null }]);
+    expect(await call("a", "list_items")).toMatchObject({ items: [{ preference: null }] });
   });
 });
 
@@ -202,7 +205,7 @@ describe("操作できない理由の案内", () => {
       const result = await publish("a", book, { [field]: undefined });
 
       expect(result).toEqual(rejected(`${field}: `));
-      expect(await call("a", "list_items")).toEqual([]);
+      expect(await call("a", "list_items")).toMatchObject({ items: [] });
     },
   );
 

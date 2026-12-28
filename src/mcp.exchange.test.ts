@@ -20,28 +20,37 @@ describe("マッチと返事", () => {
     const invited = await call("b", "list_proposals");
     const last = await vote("b", id);
 
-    expect(mine).toMatchObject([
-      {
-        id,
-        status: "本人の返事待ち（相手もまだ決めていない）",
-        give: { description: "本" },
-        receive: { description: "時計" },
-      },
-    ]);
-    expect(theirs).toMatchObject([
-      { id, give: { description: "時計" }, receive: { description: "本" } },
-    ]);
-    expect(first).toEqual({ status: "相手の返事待ち" });
-    expect(invited).toMatchObject([{ id, status: "本人の返事待ち（相手は「交換する」と決めた）" }]);
-    expect(last).toEqual({ status: "交換成立" });
-    expect(await call("a", "list_items")).toMatchObject([{ status: "交換済み" }]);
-    expect(await call("a", "list_proposals")).toMatchObject([
-      { status: "交換成立", receive: { url: expect.any(String) } },
-    ]);
+    expect(mine).toMatchObject({
+      proposals: [
+        {
+          id,
+          status: "本人の返事待ち（相手もまだ決めていない）",
+          give: { description: "本" },
+          receive: { description: "時計" },
+        },
+      ],
+    });
+    expect(theirs).toMatchObject({
+      proposals: [{ id, give: { description: "時計" }, receive: { description: "本" } }],
+    });
+    expect(first).toMatchObject({ status: "相手の返事待ち" });
+    expect(invited).toMatchObject({
+      proposals: [{ id, status: "本人の返事待ち（相手は「交換する」と決めた）" }],
+    });
+    expect(last).toMatchObject({ status: "交換成立" });
+    expect(await call("a", "list_items")).toMatchObject({ items: [{ status: "交換済み" }] });
+    expect(await call("a", "list_proposals")).toMatchObject({
+      proposals: [{ status: "交換成立", receive: { url: expect.any(String) } }],
+    });
   });
 
   it.each([
-    { name: "マッチの一覧", tool: "list_proposals", args: {}, answer: [{ handover }] },
+    {
+      name: "マッチの一覧",
+      tool: "list_proposals",
+      args: {},
+      answer: { proposals: [{ handover }] },
+    },
     {
       name: "品の検索",
       tool: "search_items",
@@ -71,15 +80,15 @@ describe("マッチと返事", () => {
     const again = await call("a", "register_interest", { itemId, targetId });
 
     expect(change).toEqual(rejected("返事済み"));
-    expect(decline).toEqual({ status: "終了（「交換しない」と決めた）" });
+    expect(decline).toMatchObject({ status: "終了（「交換しない」と決めた）" });
     expect(again).toMatchObject({ proposalId: null });
-    expect(await call("b", "list_proposals")).toMatchObject([
-      { status: "終了（「交換しない」と決めた）" },
-    ]);
-    expect(await call("a", "list_proposals")).toMatchObject([
-      { status: "終了（相手が「交換しない」と決めた）" },
-    ]);
-    expect(await call("a", "list_items")).toMatchObject([{ status: "公開中" }]);
+    expect(await call("b", "list_proposals")).toMatchObject({
+      proposals: [{ status: "終了（「交換しない」と決めた）" }],
+    });
+    expect(await call("a", "list_proposals")).toMatchObject({
+      proposals: [{ status: "終了（相手が「交換しない」と決めた）" }],
+    });
+    expect(await call("a", "list_items")).toMatchObject({ items: [{ status: "公開中" }] });
   });
 
   it("同じマッチに2人が同時に「交換する」と返事をした時、返事を失わずに成立すること", async () => {
@@ -88,7 +97,9 @@ describe("マッチと返事", () => {
     const results = await Promise.all(["a", "b"].map((user) => vote(user, id)));
 
     expect(results).not.toContainEqual({ rejected: expect.any(String) });
-    expect(await call("a", "list_proposals")).toMatchObject([{ status: "交換成立" }]);
+    expect(await call("a", "list_proposals")).toMatchObject({
+      proposals: [{ status: "交換成立" }],
+    });
   });
 
   it("同じ品の複数のマッチに同時に最後の返事が届いた時、一件だけ成立すること", async () => {
@@ -99,13 +110,13 @@ describe("マッチと返事", () => {
 
     const results = await Promise.all([vote("b", b), vote("c", c)]);
 
-    expect(results).toContainEqual({ status: "交換成立" });
+    expect(results).toContainEqual(expect.objectContaining({ status: "交換成立" }));
     expect(results).toContainEqual(rejected("返事ができるマッチが見つかりません"));
-    expect(await call("a", "list_proposals")).toEqual(
-      expect.arrayContaining([
+    expect(await call("a", "list_proposals")).toMatchObject({
+      proposals: expect.arrayContaining([
         expect.objectContaining({ status: "終了（この交換は選べなくなった）" }),
       ]),
-    );
+    });
   });
 
   it("相手が「交換する」と決めた後に自分の品を非公開にした時、マッチが終わり返事ができないこと", async () => {
@@ -115,9 +126,9 @@ describe("マッチと返事", () => {
     await call("a", "set_visibility", { itemId, searchable: false });
 
     expect(await vote("a", id)).toEqual(rejected("返事ができるマッチが見つかりません"));
-    expect(await call("b", "list_proposals")).toMatchObject([
-      { status: "終了（この交換は選べなくなった）" },
-    ]);
+    expect(await call("b", "list_proposals")).toMatchObject({
+      proposals: [{ status: "終了（この交換は選べなくなった）" }],
+    });
   });
 });
 
@@ -128,7 +139,7 @@ it("自分だけが「交換する」と決めた時、すぐ報告に反映さ�
   const mine = await call("a", "matching_report");
   const theirs = await call("b", "matching_report");
 
-  expect(mine).toEqual({
+  expect(mine).toMatchObject({
     report: {
       checkedAt: expect.any(Number),
       searching: 1,
