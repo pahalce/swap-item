@@ -194,6 +194,15 @@ describe("使い方", () => {
     expect(page).toContain('href="/login"');
   });
 
+  it("Claudeに追加するリンクが、名前とURLを入力した画面を開くこと", async () => {
+    const page = await (await open("/guide")).text();
+
+    const link = /href="([^"]+modal=add-custom-connector[^"]*)"/u.exec(page)?.[1] ?? "";
+    const { searchParams } = new URL(link.replaceAll("&amp;", "&"));
+    expect(searchParams.get("connectorName")).toBe("swap-item");
+    expect(searchParams.get("connectorUrl")).toBe(`${origin}/mcp`);
+  });
+
   it("ログインした人が開いた時、ログインを求めず自分の画面へ進めること", async () => {
     const cookie = await google.signIn(env());
 

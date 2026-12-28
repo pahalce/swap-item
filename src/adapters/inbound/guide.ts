@@ -25,6 +25,14 @@ URL: ${origin}/mcp
 認証: OAuth（クライアントは動的登録。クライアントIDやシークレットの入力は不要）
 接続用のログイン画面を開いて。`;
 
+const claudeInstallLink = (origin: string) =>
+  "https://claude.ai/customize/connectors?" +
+  new URLSearchParams({
+    modal: "add-custom-connector",
+    connectorName: "swap-item",
+    connectorUrl: origin + "/mcp",
+  }).toString();
+
 const museRequest = (origin: string) => `カスタムコネクターを作って。
 名前: swap-item
 種類: リモートMCPサーバー（Streamable HTTP）
@@ -112,14 +120,14 @@ function connection(origin: string) {
       <summary>Claude・Claude Duet</summary>
       <ol>
         <li>
-          Claudeの<a href="https://claude.ai/customize/connectors">コネクター</a
-          >を開き、「Add」から「Add custom connector」を選びます。
+          次のボタンでClaudeを開き、名前とURLを確かめて「Add」を押します。
+          <p>
+            <a class="${buttonStyle("ink")}" href="${claudeInstallLink(origin)}"
+              >Claudeに追加する</a
+            >
+          </p>
         </li>
-        <li>
-          次のURLを入力して「Continue」を押します。
-          ${serverUrl("claude-url", "Claudeに入力するURL", origin)}
-        </li>
-        <li>名前を「swap-item」にして「Add」を押し、「Connect」が出たら押します。</li>
+        <li>「Connect」が出たら押します。</li>
         ${allow} ${confirmReplies}
         <li>Claudeか、同じアカウントのClaude Duetで話しかけます。</li>
       </ol>
