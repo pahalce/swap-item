@@ -55,6 +55,8 @@ test("2つ目の品で「ほしい」に入れた時、その品のままスワ�
   });
   await page.goto(url);
   await page.getByRole("combobox").click();
+  await expect(page.getByRole("option", { name: "文庫本" })).toBeVisible();
+  await page.waitForTimeout(longerThanDoubleTapMs);
   await page.getByRole("option", { name: "文庫本" }).click();
   await page.getByRole("button", { name: "ほしい", exact: true }).click();
 
