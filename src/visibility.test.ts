@@ -7,6 +7,7 @@ import { setupMembers } from "../tests/members.ts";
 import { storeItem, storeProposal } from "../tests/stored-item.ts";
 import { callTool } from "../tests/oauth.ts";
 import app from "../tests/app.ts";
+import { itemData } from "../web/contract.ts";
 
 const d1 = setupTestD1();
 const { env, member } = setupMembers(d1);
@@ -142,13 +143,13 @@ async function linkedItems() {
   return { me, itemId };
 }
 
-async function linkedHeadings(me: Awaited<ReturnType<typeof connected>>, answer: string) {
+async function linkedTitles(me: Awaited<ReturnType<typeof connected>>, answer: string) {
   const urls = Array.from(answer.matchAll(/"url":"([^"]+)"/gu), ([, url = ""]) => new URL(url));
-  const pages = await Promise.all(urls.map(({ pathname }) => me.open(pathname)));
-  const headings = pages.map(
-    async (page) => /<h1>(.*?)<\/h1>/u.exec(await page.text())?.[1] ?? "見出しなし",
-  );
-  return new Set(await Promise.all(headings));
+  const titles = urls.map(async ({ pathname }) => {
+    const { opened } = parse(itemData, await (await me.open(pathname + ".json")).json());
+    return opened?.item.title ?? "開けない品";
+  });
+  return new Set(await Promise.all(titles));
 }
 
 describe("AIに渡す品のURL", () => {
@@ -170,7 +171,7 @@ describe("AIに渡す品のURL", () => {
 
       const answer = JSON.stringify(await me.call(name, args?.(itemId)));
 
-      expect(await linkedHeadings(me, answer)).toEqual(new Set(titles));
+      expect(await linkedTitles(me, answer)).toEqual(new Set(titles));
     },
   );
 
@@ -192,7 +193,7 @@ describe("AIに渡す品のURL", () => {
 
       const answer = JSON.stringify(await me.call("list_proposals"));
 
-      expect(await linkedHeadings(me, answer)).toEqual(new Set(titles));
+      expect(await linkedTitles(me, answer)).toEqual(new Set(titles));
       expect(answer).not.toContain(video);
     },
   );

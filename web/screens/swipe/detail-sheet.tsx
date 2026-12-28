@@ -6,8 +6,8 @@ import { nameOf } from "../../ui/item.ts";
 import type { Decision } from "../../ui/motion.ts";
 import { Showcase } from "../../ui/picture.tsx";
 import { Sheet } from "../../ui/sheet.tsx";
-import { WantsYours } from "./deck.tsx";
 import { useLastWhileClosing } from "./last-while-closing.ts";
+import { WantsYours } from "./wants-yours.tsx";
 import { outlookOf } from "./words.ts";
 
 export function DetailSheet({

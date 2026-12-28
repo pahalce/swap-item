@@ -6,8 +6,6 @@ import { guidePage } from "./adapters/inbound/guide.ts";
 import {
   capturePage,
   catalogPage,
-  itemPage,
-  itemUnavailablePage,
   reportPanel,
   inventoryPage,
 } from "./adapters/inbound/catalog.ts";
@@ -136,7 +134,6 @@ export function createApp(screens: Screens) {
     return storedOrDiscarded;
   });
 
-  const paths = ["/items", "/items/mine", "/items/:id"];
   app.use("/items/*", async (c: Context, next) => {
     protect(c);
     if (c.req.method === "POST" && !sameOrigin(c)) {
@@ -257,46 +254,19 @@ export function createApp(screens: Screens) {
     return pages ? c.json(await screenSource(pages).swipe(c.req.query("item"))) : c.body(null, 401);
   });
 
-  app.on("GET", ["/items/swipe", "/items/proposals", "/items/proposals/:proposal"], async (c) => {
+  app.get(String.raw`/items/:file{[^/]+\.json}`, async (c) => {
     const pages = await pagesOf(c);
-    if (!pages) {
-      return c.html(loginPage(returnPathKeepingOffer(c)));
-    }
-    const nonce = crypto.randomUUID();
-    protect(c, nonce, true);
-    const { matches, swipe } = screenSource(pages);
-    const proposal = c.req.param("proposal");
-    const found = proposal ? keepingReasonInLogs(matches()) : null;
-    const known = await found?.catch(() => null);
-    const missing = known && !known.offers.some(({ id }) => id === proposal);
-    const source: ScreenSource = {
-      matches: () => found ?? keepingReasonInLogs(matches()),
-      swipe: (item) => keepingReasonInLogs(swipe(item)),
-    };
-    const { status, headers, body } = await screens(c.req.raw, { source, nonce });
-    return new Response(body, {
-      status: missing ? 404 : status,
-      headers: [...headers, ...c.res.headers],
-    });
+    const id = c.req.param("file")?.slice(0, -".json".length) ?? "";
+    return pages ? c.json(await screenSource(pages).item(id)) : c.body(null, 401);
   });
 
   app.get("/items/watch/:id", (c) =>
     c.redirect("/items/" + encodeURIComponent(c.req.param("id")), 301),
   );
-  app.on("GET", paths, async (c) => {
+  app.on("GET", ["/items", "/items/mine"], async (c) => {
     const pages = await pagesOf(c);
     if (!pages) {
-      return c.html(loginPage(returnPathKeepingOffer(c)));
-    }
-    const id = c.req.param("id");
-    if (id) {
-      const [item, unanswered] = await Promise.all([
-        pages.viewableItem(id),
-        pages.proposals.unanswered(),
-      ]);
-      return item
-        ? c.html(itemPage(item, unanswered))
-        : c.html(itemUnavailablePage(unanswered), 404);
+      return c.html(loginPage(c.req.path));
     }
     if (c.req.path === "/items/mine") {
       const nonce = crypto.randomUUID();
@@ -315,6 +285,41 @@ export function createApp(screens: Screens) {
       pages.proposals.unanswered(),
     ]);
     return c.html(catalogPage(rows, { query, offset, limit }, unanswered));
+  });
+
+  const reactScreens = [
+    "/items/swipe",
+    "/items/proposals",
+    "/items/proposals/:proposal",
+    "/items/:id",
+  ];
+  app.on("GET", reactScreens, async (c) => {
+    const pages = await pagesOf(c);
+    if (!pages) {
+      return c.html(loginPage(returnPathKeepingOffer(c)));
+    }
+    const nonce = crypto.randomUUID();
+    protect(c, nonce, true);
+    const { matches, swipe, item } = screenSource(pages);
+    const proposal = c.req.param("proposal");
+    const id = c.req.param("id");
+    const matchesFound = proposal ? keepingReasonInLogs(matches()) : null;
+    const itemFound = id ? keepingReasonInLogs(item(id)) : null;
+    const knownMatches = await matchesFound?.catch(() => null);
+    const knownItem = await itemFound?.catch(() => null);
+    const missing =
+      (knownMatches && !knownMatches.offers.some((offer) => offer.id === proposal)) ||
+      (knownItem && !knownItem.opened);
+    const source: ScreenSource = {
+      matches: () => matchesFound ?? keepingReasonInLogs(matches()),
+      swipe: (selected) => keepingReasonInLogs(swipe(selected)),
+      item: (opened) => itemFound ?? keepingReasonInLogs(item(opened)),
+    };
+    const { status, headers, body } = await screens(c.req.raw, { source, nonce });
+    return new Response(body, {
+      status: missing ? 404 : status,
+      headers: [...headers, ...c.res.headers],
+    });
   });
 
   app.on(["GET", "DELETE"], "/mcp", (c) => {

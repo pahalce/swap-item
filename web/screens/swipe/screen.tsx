@@ -15,11 +15,12 @@ import { Thumbnail } from "../../ui/picture.tsx";
 import { Tags } from "../../ui/tags.tsx";
 import { Toasts } from "../../ui/toast.tsx";
 import type { SwipeClient } from "./client.ts";
-import { SwipeDeck, WantsYours } from "./deck.tsx";
+import { SwipeDeck } from "./deck.tsx";
 import { DetailSheet } from "./detail-sheet.tsx";
 import { LikesSheet } from "./likes-sheet.tsx";
 import { MatchDialog } from "./match-dialog.tsx";
 import { useSwipeSession } from "./session.ts";
+import { WantsYours } from "./wants-yours.tsx";
 import { outlookOf } from "./words.ts";
 
 const firstHint = () => firstTime("swipe-hint", "shown");

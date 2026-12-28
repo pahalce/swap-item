@@ -2,6 +2,7 @@ import { createRouter } from "@tanstack/react-router";
 import { createIsomorphicFn, getGlobalStartContext } from "@tanstack/react-start";
 import type { ScreenSource } from "./contract.ts";
 import { routeTree } from "./routeTree.gen.ts";
+import { loadItem } from "./screens/item/client.ts";
 import { matchesClient } from "./screens/matches/client.ts";
 import { createMatchesStore } from "./screens/matches/store.ts";
 import { loadSwipe } from "./screens/swipe/client.ts";
@@ -24,17 +25,18 @@ const watchSwipeBack = createIsomorphicFn()
 const forThisRequest = createIsomorphicFn()
   .client((): { source: ScreenSource; nonce?: string } => {
     const { load } = matchesClient;
-    return { source: { matches: load, swipe: loadSwipe } };
+    return { source: { matches: load, swipe: loadSwipe, item: loadItem } };
   })
   .server(() => getGlobalStartContext());
 
-function screenData({ matches, swipe }: ScreenSource) {
+function screenData({ matches, swipe, item }: ScreenSource) {
   let choicesSent: Promise<unknown> = Promise.resolve();
   return {
     swipe: async (item: string | undefined) => {
       await choicesSent;
       return swipe(item);
     },
+    item,
     holdSwipeUntil(sent: Promise<unknown>) {
       choicesSent = sent;
     },

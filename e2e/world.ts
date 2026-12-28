@@ -24,6 +24,7 @@ const email = "taro@example.com";
 type ItemSeed = {
   title: string;
   owner?: string;
+  description?: string;
   photo?: string | null;
   filmed?: Filmed | null;
 };
@@ -134,6 +135,7 @@ function createWorld({ db, origin, google }: Server, page: Page) {
     async item({
       title,
       owner = me,
+      description = `${title}の説明`,
       filmed = null,
       photo = filmed?.still ? `/items/photos/${filmed.id}` : null,
     }: ItemSeed) {
@@ -142,7 +144,7 @@ function createWorld({ db, origin, google }: Server, page: Page) {
         ...(filmed && { id: filmed.id, video: `/items/videos/${filmed.id}` }),
         owner,
         title,
-        description: `${title}の説明`,
+        description,
         photo,
         tags: ["雑貨"],
         createdAt: row ?? 0,
@@ -257,6 +259,9 @@ function createWorld({ db, origin, google }: Server, page: Page) {
         .prepare("INSERT INTO interests(id,give,target) VALUES (?,?,?)")
         .bind(randomBytes(32).toString("hex"), give, target)
         .run();
+    },
+    async hide(item: string) {
+      await db.prepare("UPDATE items SET search_text=NULL WHERE id=?").bind(item).run();
     },
     async cancel(proposal: string) {
       await db.prepare("UPDATE proposals SET status='cancelled' WHERE id=?").bind(proposal).run();

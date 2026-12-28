@@ -30,7 +30,7 @@ DBやアダプターを変更する場合も、次の保証を維持する。
 
 ## 画面
 
-- 画面の間を待たずに行き来し、品が画面をまたいで動く体験を作るため、スワイプとマッチはReactとTanStack Startで作る。ほかの画面はHonoがHTMLを返す。
+- 画面の間を待たずに行き来し、品が画面をまたいで動く体験を作るため、スワイプ、マッチ、品のページはReactとTanStack Startで作る。ほかの画面はHonoがHTMLを返す。
 - デプロイを1つに保つため、画面もAPIも同じWorkerから配る。
 - 将来Next.jsへ移せるよう、`web/screens` と `web/ui` はTanStackを知らない。移行で書き直すのは `web/routes` とルーターの設定だけにする。
 - 画面の移動は、Reactの `<ViewTransition>` ではなくブラウザのView Transitionでつなぐ。Honoが返す画面との間も、同じ仕組みでつながるため。

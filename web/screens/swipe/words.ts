@@ -11,7 +11,5 @@ export function statusOf(card: LikedCard) {
   return card.ended ? "前のマッチは終わりました" : "相手の「ほしい」を待っています";
 }
 
-export const outlookOf = ({ wantsYours }: DealtCard) =>
-  wantsYours
-    ? "選ぶと、その場でマッチします。交換するかは、その後で決められます。"
-    : "選んでおくと、相手もあなたの品をほしい時にマッチします。";
+export const outlookOf = ({ wantsYours }: Pick<DealtCard, "wantsYours">) =>
+  `${wantsYours ? "選ぶと、その場でマッチします。" : "選んでおくと、相手もあなたの品をほしい時にマッチします。"}交換するかは、その後で決められます。`;

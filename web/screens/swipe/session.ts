@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { DealtCard, Deck, Item, LikedCard, SwipeData } from "../../contract.ts";
+import type { Deck, Item, LikedCard, SwipeData } from "../../contract.ts";
 import { failureOf } from "../../request-error.ts";
 import { announce } from "../../ui/announce.ts";
 import { brief, nameOf } from "../../ui/item.ts";
@@ -17,7 +17,7 @@ import { toaster } from "../../ui/toast.tsx";
 import type { SwipeClient } from "./client.ts";
 import { openDeck, reduce, stands } from "./session-state.ts";
 
-export type Match = { card: DealtCard; offerId: string; proposalId: string };
+export type Match = { card: Item; offerId: string; proposalId: string };
 
 const refillBelow = 6;
 const throwVisibleMs = 320;

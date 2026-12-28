@@ -8,7 +8,7 @@ import { DeckParts } from "../../ui/swipe-deck.ts";
 import { useHydrated } from "../../ui/hydrated.ts";
 import type { Urgency } from "../../ui/picture.tsx";
 import { MovingPicture } from "./media.tsx";
-import { wantsYours } from "./words.ts";
+import { WantsYours } from "./wants-yours.tsx";
 
 function urgencyOf(cardsAhead: number): Urgency {
   if (cardsAhead <= 0) {
@@ -21,17 +21,6 @@ export type DeckItem = { key: string; card: DealtCard; decision: Decision | null
 
 const keptWhileFlying = 6;
 const keptAhead = 4;
-
-export function WantsYours({ card, className = "" }: { card: DealtCard; className?: string }) {
-  return card.wantsYours ? (
-    <p
-      className={`flex items-center gap-6 font-display text-note leading-normal font-bold text-trade ${className}`}
-    >
-      <SwapIcon className="text-[1rem]" />
-      {wantsYours}
-    </p>
-  ) : null;
-}
 
 const stamp =
   "pointer-events-none absolute top-24 rounded-small px-18 py-9 font-display text-[1.25rem] leading-[1.4] font-bold text-card opacity-0 transition-transform duration-180 will-change-[opacity]";

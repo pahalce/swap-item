@@ -5,7 +5,7 @@ import { panelStyle, titleTop } from "../../../web/ui/frame-style.ts";
 import { detailsOf, nameOf } from "../../../web/ui/item.ts";
 import { stillFrameSecond, withSafariStillFrame } from "../../../web/ui/still-frame.ts";
 import { layout } from "./layout.ts";
-import { errorMessages, filming, itemStatus } from "./messages.ts";
+import { filming, itemStatus } from "./messages.ts";
 import type { MatchingReport } from "../../modules/matching/domain.ts";
 import { html, raw } from "hono/html";
 import { stillLengthHeader, stillLimit, stillType } from "../../edge/still.ts";
@@ -21,14 +21,13 @@ function status(item: OwnItem) {
     : html`<span class="status">${words}</span>`;
 }
 
-function media(item: Item, { deferred }: { deferred: boolean }) {
-  const loading = deferred ? "lazy" : "eager";
+function media(item: Item) {
   if (item.video) {
     return html`<video
       controls
       playsinline
-      preload="${deferred && item.photo ? "none" : "metadata"}"
-      loading="${loading}"
+      preload="${item.photo ? "none" : "metadata"}"
+      loading="lazy"
       ${item.photo ? html`poster="${item.photo}"` : ""}
       src="${item.photo ? item.video : withSafariStillFrame(item.video)}"
       aria-label="${nameOf(item)}の動画"
@@ -38,7 +37,7 @@ function media(item: Item, { deferred }: { deferred: boolean }) {
     ? html`<img
         src="${item.photo}"
         alt="${nameOf(item)}の写真"
-        loading="${loading}"
+        loading="lazy"
         width="900"
         height="600"
       />`
@@ -53,7 +52,7 @@ function about(item: Item) {
 function card(item: Item | OwnItem) {
   const own = "status" in item ? item : null;
   return html`<article>
-    ${media(item, { deferred: true })}
+    ${media(item)}
     <div class="info">
       ${own ? status(own) : ""}
       <h2>${nameOf(item)}</h2>
@@ -99,30 +98,6 @@ export function reportPanel(report: MatchingReport | null) {
       </p>
       ${report.unpublished ? html`<p>非公開の品は、相手を探せません。公開する時は、AIに「登録した品を公開して」と伝えてください。</p>` : ""}
     </div>`;
-}
-
-export function itemPage(item: Item, unanswered: number) {
-  return layout(
-    nameOf(item),
-    html`<article class="panel media ${panelStyle}">
-      ${media(item, { deferred: false })}
-      <h1>${nameOf(item)}</h1>
-      ${about(item)}
-    </article>`,
-    { unanswered },
-  );
-}
-
-export function itemUnavailablePage(unanswered: number) {
-  const title = "この品は見られません";
-  return layout(
-    title,
-    html`<section class="panel ${panelStyle}">
-      <h1>${title}</h1>
-      <p>${errorMessages.target_unavailable}</p>
-    </section>`,
-    { unanswered },
-  );
 }
 
 export function capturePage(nonce: string) {
