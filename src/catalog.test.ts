@@ -405,6 +405,27 @@ describe("動画の静止画", () => {
     expect(page).toContain('preload="metadata"');
     expect(page).not.toContain("poster=");
   });
+  it("静止画のある品とない品を見る時、ない品の動画だけが、再生前に冒頭の場面を映す位置で始まること", async () => {
+    const { token, cookie } = await member();
+    const { id: still, video } = await publishWithStill(token, { searchable: true });
+    const { id: noStill } = parse(
+      object({ id: string() }),
+      await publish(token, { searchable: true }),
+    );
+
+    const [all, mine, stillPage, noStillPage] = await Promise.all(
+      ["/items", "/items/mine", "/items/" + still, "/items/" + noStill].map(async (path) =>
+        (await request(path, cookie)).text(),
+      ),
+    );
+
+    for (const page of [all, mine, noStillPage]) {
+      expect(page).toContain(`src="/items/videos/${noStill}#t=0.1"`);
+    }
+    for (const page of [all, mine, stillPage]) {
+      expect(page).toContain(`src="${video}"`);
+    }
+  });
   it("交換が成立した時、動画と静止画を受け取る人だけが見られ、無関係の人は見られないこと", async () => {
     const [me, partner, stranger] = [await member(), await member(), await member()];
     await publish(me.token, { searchable: true });
