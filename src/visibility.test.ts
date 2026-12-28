@@ -53,7 +53,7 @@ describe("公開の設定", () => {
     await me.call("set_visibility", { itemId, searchable: true });
 
     expect(await me.call("list_proposals")).toMatchObject([
-      { status: expect.stringContaining("返事待ち（") },
+      { status: expect.stringContaining("本人の返事待ち") },
     ]);
     expect(targets(await other.call("list_interests"))).toEqual([itemId]);
   });

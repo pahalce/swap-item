@@ -23,7 +23,7 @@ describe("マッチと返事", () => {
     expect(mine).toMatchObject([
       {
         id,
-        status: "返事待ち（相手もまだ決めていない）",
+        status: "本人の返事待ち（相手もまだ決めていない）",
         give: { description: "本" },
         receive: { description: "時計" },
       },
@@ -32,7 +32,7 @@ describe("マッチと返事", () => {
       { id, give: { description: "時計" }, receive: { description: "本" } },
     ]);
     expect(first).toEqual({ status: "相手の返事待ち" });
-    expect(invited).toMatchObject([{ id, status: "返事待ち（相手は「交換する」と決めた）" }]);
+    expect(invited).toMatchObject([{ id, status: "本人の返事待ち（相手は「交換する」と決めた）" }]);
     expect(last).toEqual({ status: "交換成立" });
     expect(await call("a", "list_items")).toMatchObject([{ status: "交換済み" }]);
     expect(await call("a", "list_proposals")).toMatchObject([

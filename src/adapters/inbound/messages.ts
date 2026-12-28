@@ -119,8 +119,8 @@ export function answeredStatus({ status, decision }: Pick<Offer, "status" | "dec
 function matchStatus(offer: Offer) {
   if (offer.status === "pending" && offer.decision === null) {
     return offer.approvals
-      ? "返事待ち（相手は「交換する」と決めた）"
-      : "返事待ち（相手もまだ決めていない）";
+      ? "本人の返事待ち（相手は「交換する」と決めた）"
+      : "本人の返事待ち（相手もまだ決めていない）";
   }
   return answeredStatus(offer);
 }
