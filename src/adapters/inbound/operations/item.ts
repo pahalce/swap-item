@@ -34,6 +34,6 @@ export const itemOperations = [
       inputSchema: removeItem,
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
     },
-    (input, actions) => actions.removeItem(input),
+    async (input, actions) => withNextSteps(actions, await actions.removeItem(input)),
   ),
 ];

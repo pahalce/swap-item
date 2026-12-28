@@ -61,7 +61,7 @@ describe("AIの商品検索と「ほしい」", () => {
 
     expect(before).toMatchObject({ proposals: [] });
     expect(again).toBe(id);
-    expect(interests).toMatchObject([{ itemId, targetId }]);
+    expect(interests).toMatchObject({ interests: [{ itemId, targetId }] });
     expect(proposals).toMatchObject({
       proposals: [{ id, decision: null, receive: { id: targetId } }],
     });
@@ -93,7 +93,7 @@ describe("AIの商品検索と「ほしい」", () => {
       expect(await call("c", "list_proposals")).toMatchObject({
         proposals: [{ status: "pending" }],
       });
-      expect(await call("a", "list_interests")).toMatchObject([{ targetId: kept }]);
+      expect(await call("a", "list_interests")).toMatchObject({ interests: [{ targetId: kept }] });
     },
   );
 

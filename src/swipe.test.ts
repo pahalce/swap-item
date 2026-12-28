@@ -590,7 +590,7 @@ describe("スワイプの記録", () => {
 
     const result = await callTool(env(), someone.token, "remove_item", { itemId: camera });
 
-    expect(result).toEqual({ id: camera, removed: true });
+    expect(result).toMatchObject({ id: camera, removed: true });
     expect((await me.deck(mine)).cards).toEqual([]);
   });
 });

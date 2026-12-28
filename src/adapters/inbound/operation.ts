@@ -25,8 +25,14 @@ export async function withNextSteps<T extends object, E>(actions: Actions, resul
   if (!result.ok) {
     return result;
   }
-  const { steps } = await actions.progress();
-  return ok({ ...result.value, nextSteps: describeSteps(steps, actions.origin) });
+  const progress = await actions.progress().catch((error: unknown) => {
+    console.error("Next steps unavailable", error);
+    return null;
+  });
+  return ok({
+    ...result.value,
+    ...(progress && { nextSteps: describeSteps(progress.steps, actions.origin) }),
+  });
 }
 
 export function operation<T extends GenericSchema>(

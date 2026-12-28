@@ -18,7 +18,7 @@ describe("品物の削除", () => {
 
     const result = await call("a", "remove_item", { itemId });
 
-    expect(result).toEqual({ id: itemId, removed: true });
+    expect(result).toMatchObject({ id: itemId, removed: true });
     expect(await call("a", "list_items")).toMatchObject({ items: [] });
     expect(await call("a", "list_proposals")).toMatchObject({ proposals: [] });
     expect(await call("b", "list_proposals")).toMatchObject({ proposals: [] });
@@ -32,7 +32,7 @@ describe("品物の削除", () => {
 
     await call("a", "remove_item", { itemId: targetId });
 
-    expect(await call("b", "list_interests")).toEqual([]);
+    expect(await call("b", "list_interests")).toMatchObject({ interests: [] });
   });
 
   it("他人の品を指定した時、削除しないこと", async () => {
@@ -77,7 +77,7 @@ describe("品物の削除の競合", () => {
 
     expect(conflicted).toEqual(rejected("品は残っています"));
     expect(remaining).toMatchObject({ items: [{ id: itemId }] });
-    expect(retried).toEqual({ id: itemId, removed: true });
+    expect(retried).toMatchObject({ id: itemId, removed: true });
   });
 });
 

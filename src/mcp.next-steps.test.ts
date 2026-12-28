@@ -1,10 +1,10 @@
 import { array, object, optional, parse, string } from "valibot";
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { origin } from "../tests/google.ts";
 import { book, setupMcp } from "../tests/mcp.ts";
 
-const { call, list, register, like, match, vote, publish } = setupMcp();
+const { d1, call, list, register, like, match, vote, publish } = setupMcp();
 
 const guided = object({
   nextSteps: array(
@@ -21,7 +21,11 @@ const stagesIn = (result: unknown) =>
 const stagesOf = async (user: string) => stagesIn(await call(user, "list_items"));
 
 describe("AIに返す、本人が次にすること", () => {
-  it.each(["list_items", "list_proposals", "matching_report"])(
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each(["list_items", "list_interests", "list_proposals", "matching_report"])(
     "品が1つもない人が %s を呼んだ時、0件の集計を返さず、出品することを返すこと",
     async (tool) => {
       const result = await call("a", tool);
@@ -105,6 +109,34 @@ describe("AIに返す、本人が次にすること", () => {
     const stages = await stagesOf("a");
 
     expect(stages).toEqual([["choosing", [itemId]]]);
+  });
+
+  it("ただ1つの「ほしい」を外した時は選ぶこと、ただ1つの品を削除した時は出品することを返すこと", async () => {
+    const itemId = await list("a", "本");
+    const targetId = await list("b", "時計");
+    await like("a", itemId, targetId);
+
+    const withdrawn = await call("a", "remove_interest", { itemId, targetId });
+    const removed = await call("a", "remove_item", { itemId });
+
+    expect(stagesIn(withdrawn)).toEqual([["choosing", [itemId]]]);
+    expect(stagesIn(removed)).toEqual([["unregistered", undefined]]);
+  });
+
+  it("返事を保存した後に次の手順を調べられない時、失敗とせず、返事の結果を返すこと", async () => {
+    const id = await match("a", await list("a", "本"), "b", await list("b", "時計"));
+    const prepare = d1.db.prepare.bind(d1.db);
+    vi.spyOn(d1.db, "prepare").mockImplementation((query) => {
+      if (query.includes("liveLikes")) {
+        throw new Error("D1 is down");
+      }
+      return prepare(query);
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const answered = await vote("a", id);
+
+    expect(answered).toEqual({ status: "pending" });
   });
 
   it("持っていた品がすべて交換済みになった時、次に渡す品の出品を返すこと", async () => {

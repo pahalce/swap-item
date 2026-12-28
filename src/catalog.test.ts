@@ -236,7 +236,7 @@ describe("動画の投稿と閲覧", () => {
 
     const result = await callTool(env(), owner.token, "remove_item", { itemId: item.id });
 
-    expect(result).toEqual({ id: item.id, removed: true });
+    expect(result).toMatchObject({ id: item.id, removed: true });
     expect(await d1.photos.get(item.photo!.slice("/items/photos/".length))).toBeNull();
     expect((await request(item.photo!, owner.cookie)).status).toBe(404);
   });
@@ -473,7 +473,7 @@ describe("動画の静止画", () => {
     const left = await stored();
     await runSchedule(env());
 
-    expect(result).toEqual({ id, removed: true });
+    expect(result).toMatchObject({ id, removed: true });
     expect(log).toHaveBeenCalledWith("Media removal failed", expect.any(Error));
     expect(left).toEqual(expect.arrayContaining([id, "videos/" + id]));
     const after = await stored();

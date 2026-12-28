@@ -24,7 +24,9 @@ const found = (result: unknown) =>
   ids(parse(object({ items: array(object({ id: string() })) }), result).items);
 
 const targets = (result: unknown) =>
-  parse(array(object({ targetId: string() })), result).map(({ targetId }) => targetId);
+  parse(object({ interests: array(object({ targetId: string() })) }), result).interests.map(
+    ({ targetId }) => targetId,
+  );
 
 describe("公開の設定", () => {
   it("品を公開し、また非公開にした時、その間だけ他人の一覧に出ること", async () => {

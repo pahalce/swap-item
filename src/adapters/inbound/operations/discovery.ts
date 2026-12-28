@@ -78,7 +78,7 @@ export const discoveryOperations = [
       inputSchema: strictObject({}),
       annotations: { readOnlyHint: true },
     },
-    async (_, actions) => ok(await actions.listInterests()),
+    async (_, actions) => withNextSteps(actions, ok({ interests: await actions.listInterests() })),
   ),
   operation(
     "remove_interest",
@@ -88,6 +88,6 @@ export const discoveryOperations = [
       inputSchema: interestInput,
       annotations: { readOnlyHint: false, destructiveHint: true },
     },
-    (input, actions) => actions.removeInterest(input),
+    async (input, actions) => withNextSteps(actions, await actions.removeInterest(input)),
   ),
 ];
