@@ -184,23 +184,22 @@ describe("カメラとマイクの利用", () => {
 });
 
 describe("使い方", () => {
-  it("トップを開いた時、使い方へ移り、つなぐURLとログインのボタンが出ること", async () => {
+  it("トップを開いた時、使い方へ移り、つなぐURLが出ること", async () => {
     const top = await open("/");
     const page = await (await open(top.headers.get("Location") ?? "")).text();
 
     expect(page).toContain(`value="${origin}/mcp"`);
     expect(page).toContain(`URL: ${origin}/mcp\n`);
-    expect(page).toContain('href="/login"');
   });
 
-  it("ログインした人が開いた時、ログインを求めず自分の画面へ進めること", async () => {
-    const cookie = await google.signIn(env());
+  it("上から順に進めた時、出品を求められる前に、みんなの品へ進めること", async () => {
+    const page = await (await open("/guide")).text();
 
-    const page = await (await open("/guide", cookie)).text();
-
-    expect(page).toContain("ログイン済みです");
-    expect(page).toContain('href="/items/mine"');
-    expect(page).not.toContain('href="/login"');
+    const steps = page.split('<section class="step">').slice(1);
+    const browsing = steps.findIndex((step) => step.includes('href="/items"'));
+    const listing = steps.findIndex((step) => step.includes("出品する"));
+    expect(browsing).not.toBe(-1);
+    expect(browsing).toBeLessThan(listing);
   });
 });
 
