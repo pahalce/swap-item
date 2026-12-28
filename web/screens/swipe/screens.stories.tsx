@@ -684,6 +684,32 @@ export const 見送り済みの品を外す: Story = {
   },
 };
 
+export const キーボードで続けて外す: Story = {
+  name: "キーボードで「外す」を続けて押した時、早すぎた押下は無視されてもフォーカスが残り、押し直せば外せること",
+  args: {
+    data: {
+      ...meta.args.data,
+      deck: { ...deck, likes: cards.map((liked) => ({ ...liked, match: null, ended: false })) },
+    },
+  },
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "ほしい 4件" }));
+    await waitOutDoubleTap();
+    (await screen.findByRole("button", { name: "双眼鏡を「ほしい」から外す" })).focus();
+    await userEvent.keyboard("{Enter}");
+    const next = screen.getByRole("button", { name: "ステンレスケトルを「ほしい」から外す" });
+    next.focus();
+
+    await userEvent.keyboard("{Enter}");
+
+    await expect(next).toHaveFocus();
+    await waitOutDoubleTap();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(next).not.toBeInTheDocument());
+    await expect(screen.getAllByRole("button", { name: /から外す/u })).toHaveLength(2);
+  },
+};
+
 export const 全部見た: Story = {
   name: "全部見た後に見直しを選んだ時、見送った品がまた出ること",
   args: {

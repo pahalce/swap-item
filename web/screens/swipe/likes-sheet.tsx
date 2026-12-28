@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Item, LikedCard } from "../../contract.ts";
 import { buttonStyle } from "../../ui/button.ts";
+import { ignoreUnless, useNoDoubleTap } from "../../ui/double-tap.ts";
 import { nameOf } from "../../ui/item.ts";
 import { Link } from "../../ui/navigation.tsx";
 import { Thumbnail } from "../../ui/picture.tsx";
@@ -17,6 +18,7 @@ export function LikesSheet({
   onRemove: (card: LikedCard) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const meantForThisList = useNoDoubleTap(likes.map(({ id }) => id).join());
   return (
     <Sheet
       title="ほしい品"
@@ -43,54 +45,56 @@ export function LikesSheet({
         渡す品
         <span className="min-w-0 truncate font-display font-bold text-ink">{nameOf(offer)}</span>
       </p>
-      <SheetDescription className="mt-6 text-sub">
-        {likes.length ? (
-          <>
-            相手もあなたの品をほしい時に
-            <Link href="/items/proposals" className="text-ink underline underline-offset-4">
-              マッチ
-            </Link>
-            します。
-          </>
-        ) : (
-          "「ほしい」を選んだ品が、ここに並びます。"
-        )}
-      </SheetDescription>
-      <ul className="mt-18 grid gap-14">
-        {likes.map((card) => (
-          <li key={card.id} className="flex flex-wrap items-center gap-13">
-            <span className="size-58 flex-none overflow-hidden rounded-tile bg-well text-[min(1.25rem,34px)]">
-              <Thumbnail item={card} />
-            </span>
-            <span className="grid min-w-0 flex-[1_1_6rem]">
-              <span className="truncate font-display font-bold tiny:whitespace-normal">
-                {nameOf(card)}
-              </span>
-              <small className={`text-label ${toDecide(card) ? "text-trade" : "text-sub"}`}>
-                {statusOf(card)}
-              </small>
-            </span>
-            {card.match ? (
-              <Link
-                href={`/items/proposals/${card.match.proposalId}`}
-                className={buttonStyle(toDecide(card) ? "trade" : "quiet", "small")}
-                aria-label={`${nameOf(card)}とのマッチを見る`}
-              >
-                見る
+      <div onClickCapture={ignoreUnless(meantForThisList)}>
+        <SheetDescription className="mt-6 text-sub">
+          {likes.length ? (
+            <>
+              相手もあなたの品をほしい時に
+              <Link href="/items/proposals" className="text-ink underline underline-offset-4">
+                マッチ
               </Link>
-            ) : (
-              <button
-                type="button"
-                className={buttonStyle("quiet", "small")}
-                aria-label={`${nameOf(card)}を「ほしい」から外す`}
-                onClick={() => onRemove(card)}
-              >
-                外す
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+              します。
+            </>
+          ) : (
+            "「ほしい」を選んだ品が、ここに並びます。"
+          )}
+        </SheetDescription>
+        <ul className="mt-18 grid gap-14">
+          {likes.map((card) => (
+            <li key={card.id} className="flex flex-wrap items-center gap-13">
+              <span className="size-58 flex-none overflow-hidden rounded-tile bg-well text-[min(1.25rem,34px)]">
+                <Thumbnail item={card} />
+              </span>
+              <span className="grid min-w-0 flex-[1_1_6rem]">
+                <span className="truncate font-display font-bold tiny:whitespace-normal">
+                  {nameOf(card)}
+                </span>
+                <small className={`text-label ${toDecide(card) ? "text-trade" : "text-sub"}`}>
+                  {statusOf(card)}
+                </small>
+              </span>
+              {card.match ? (
+                <Link
+                  href={`/items/proposals/${card.match.proposalId}`}
+                  className={buttonStyle(toDecide(card) ? "trade" : "quiet", "small")}
+                  aria-label={`${nameOf(card)}とのマッチを見る`}
+                >
+                  見る
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  className={buttonStyle("quiet", "small")}
+                  aria-label={`${nameOf(card)}を「ほしい」から外す`}
+                  onClick={() => onRemove(card)}
+                >
+                  外す
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
     </Sheet>
   );
 }

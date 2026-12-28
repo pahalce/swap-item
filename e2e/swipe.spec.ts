@@ -159,6 +159,68 @@ test("「ほしい」の件数を二度押しし、2回目の処理が遅れた�
   await expect(page.getByRole("dialog", { name: "ほしい品" })).toBeVisible();
 });
 
+test("「ほしい」の一覧で「外す」を二度押しした時、押した1件だけが外れ、間を置けば同じ位置で続けて外せること", async ({
+  page,
+  world,
+  swipe,
+}) => {
+  await world.login();
+  const book = await world.item({ title: "文庫本" });
+  for (const title of ["ケトル", "ギター", "カメラ"]) {
+    await world.like(book, await world.item({ title, owner: "b" }));
+  }
+  await world.item({ title: "双眼鏡", owner: "b" });
+  await swipe.open();
+  await page.getByRole("button", candidates(3)).click();
+  await page.waitForTimeout(600);
+  const remove = await page
+    .getByRole("button", { name: "ギターを「ほしい」から外す" })
+    .boundingBox();
+  const at = [(remove?.x ?? 0) + 20, (remove?.y ?? 0) + 20] as const;
+
+  await page.mouse.click(...at);
+  await page.waitForTimeout(200);
+  await page.mouse.click(...at);
+
+  await page.waitForTimeout(600);
+  await expect.poll(world.likes).toEqual(["カメラ", "ケトル"]);
+  await page.mouse.click(...at);
+  await expect.poll(world.likes).toHaveLength(1);
+});
+
+test("文字を大きくしたスマホで先頭の「外す」を二度押しした時、下りてきた「マッチ」のリンクで画面が移らないこと", async ({
+  page,
+  world,
+  swipe,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await world.login();
+  const book = await world.item({ title: "文庫本" });
+  for (const title of ["ケトル", "ギター"]) {
+    await world.like(book, await world.item({ title, owner: "b" }));
+  }
+  await world.item({ title: "双眼鏡", owner: "b" });
+  await swipe.open();
+  await page.addStyleTag({ content: "html { font-size: 24px }" });
+  await page.getByRole("button", candidates(2)).click();
+  await page.waitForTimeout(600);
+  const remove = await page
+    .getByRole("button", { name: "ギターを「ほしい」から外す" })
+    .boundingBox();
+  const at = [
+    (remove?.x ?? 0) + (remove?.width ?? 0) / 2,
+    (remove?.y ?? 0) + (remove?.height ?? 0) / 2,
+  ] as const;
+
+  await page.mouse.click(...at);
+  await page.waitForTimeout(200);
+  await page.mouse.click(...at);
+
+  await page.waitForTimeout(600);
+  await expect(page.getByRole("dialog", { name: "ほしい品" })).toBeVisible();
+  await expect.poll(world.likes).toEqual(["ケトル"]);
+});
+
 for (const { how, close } of [
   {
     how: "閉じるボタンで",
