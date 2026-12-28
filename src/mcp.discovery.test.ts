@@ -29,7 +29,7 @@ describe("AIの商品検索と「ほしい」", () => {
     const result = await call("a", "search_items", { keywords: ["abc", "バーナー"], tags });
 
     expect(result).toEqual({
-      items: [{ id, title: "テント", description, tags }],
+      items: [{ id, title: "テント", description, tags, url: expect.any(String) }],
       nextOffset: null,
       unansweredMatches: [],
     });

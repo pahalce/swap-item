@@ -1,8 +1,8 @@
 import type { Draft } from "../../modules/capture/domain.ts";
-import type { emptySearch } from "../../modules/discovery/domain.ts";
+import type { emptySearch, Interest } from "../../modules/discovery/domain.ts";
 import type { Offer } from "../../modules/exchange/domain.ts";
 import { maxActiveItems } from "../../modules/item/domain.ts";
-import type { Item } from "../../modules/item/domain.ts";
+import type { Item, ItemId } from "../../modules/item/domain.ts";
 
 export const errorMessages = {
   invalid_tags: "タグを登録できません。1〜20個、それぞれ64字以内で指定してください。",
@@ -41,9 +41,26 @@ export const itemStatus = {
   exchanged: "交換済み",
 } as const satisfies Record<Item["status"], string>;
 
-export function describeItem(item: Item) {
+const itemUrl = (origin: string, id: ItemId) => new URL("/items/" + id, origin).href;
+
+export const withUrl = <T extends { id: ItemId }>(origin: string, item: T) => ({
+  ...item,
+  url: itemUrl(origin, item.id),
+});
+
+export const describeInterest = (origin: string, interest: Interest) => ({
+  ...interest,
+  url: itemUrl(origin, interest.targetId),
+});
+
+function withoutMedia<T extends Pick<Item, "photo" | "video">>(item: T) {
+  const { photo: _photo, video: _video, ...rest } = item;
+  return rest;
+}
+
+export function describeItem(origin: string, item: Item) {
   return {
-    ...item,
+    ...withUrl(origin, withoutMedia(item)),
     status: itemStatus[item.status],
     nextActions:
       item.status === "private"
@@ -105,18 +122,13 @@ function matchStatus(offer: Offer) {
   return answeredStatus(offer);
 }
 
-export function describeMatches(origin: string, offers: ReadonlyArray<Offer>) {
-  return offers.map((offer) => {
-    const { id, status, give, receive } = offer;
-    const videoShown = receive.video && (status === "pending" || status === "accepted");
-    return {
-      id,
-      status: matchStatus(offer),
-      give,
-      receive: videoShown
-        ? { ...receive, videoUrl: new URL("/items/watch/" + receive.id, origin).href }
-        : receive,
-      matchUrl: new URL("/items/proposals/" + id, origin).href,
-    };
-  });
+export function describeMatch(origin: string, offer: Offer) {
+  const { viewable, ...receive } = withoutMedia(offer.receive);
+  return {
+    id: offer.id,
+    status: matchStatus(offer),
+    give: withUrl(origin, withoutMedia(offer.give)),
+    receive: viewable ? withUrl(origin, receive) : receive,
+    matchUrl: new URL("/items/proposals/" + offer.id, origin).href,
+  };
 }

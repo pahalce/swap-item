@@ -31,9 +31,6 @@ const loginNotices = {
 export type LoginNotice = keyof typeof loginNotices;
 
 function purpose(returnTo: string) {
-  if (returnTo.startsWith("/items/watch/")) {
-    return "交換相手の動画を見る";
-  }
   if (returnTo.startsWith("/items/swipe")) {
     return "スワイプで探す";
   }
@@ -42,6 +39,9 @@ function purpose(returnTo: string) {
   }
   if (returnTo.startsWith("/items/mine")) {
     return "自分の品を見る";
+  }
+  if (returnTo.startsWith("/items/")) {
+    return "品を見る";
   }
   return returnTo.startsWith("/items") ? "みんなの品を見る" : "ログイン";
 }

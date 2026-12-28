@@ -24,7 +24,7 @@ describe("マッチと返事", () => {
         id,
         status: "返事待ち（相手もまだ決めていない）",
         give: { description: "本" },
-        receive: { description: "時計", videoUrl: expect.stringContaining("/items/watch/") },
+        receive: { description: "時計" },
       },
     ]);
     expect(theirs).toMatchObject([
@@ -34,6 +34,9 @@ describe("マッチと返事", () => {
     expect(invited).toMatchObject([{ id, status: "返事待ち（相手は「交換する」と決めた）" }]);
     expect(last).toEqual({ status: "交換成立" });
     expect(await call("a", "list_items")).toMatchObject([{ status: "交換済み" }]);
+    expect(await call("a", "list_proposals")).toMatchObject([
+      { status: "交換成立", receive: { url: expect.any(String) } },
+    ]);
   });
 
   it("一人が「交換しない」と返事をした時、どちらの返事かが双方に分かり、返事を変えられず、「ほしい」に入れ直してもマッチしないこと", async () => {
