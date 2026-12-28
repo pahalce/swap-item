@@ -1,4 +1,4 @@
-import { array, nullable, number, object, optional, parse, string } from "valibot";
+import { array, nullable, number, object, parse, string } from "valibot";
 import { describe, expect, it } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
 import { origin } from "../tests/google.ts";
@@ -135,7 +135,16 @@ async function linkedItems() {
   await me.call("register_interest", { itemId, targetId: wanted });
   await other.call("register_interest", { itemId: matched, targetId: itemId });
   await other.call("register_interest", { itemId: wanting, targetId: itemId });
-  return { me, other, itemId, matched };
+  return { me, itemId };
+}
+
+async function linkedHeadings(me: Awaited<ReturnType<typeof connected>>, answer: string) {
+  const urls = Array.from(answer.matchAll(/"url":"([^"]+)"/gu), ([, url = ""]) => new URL(url));
+  const pages = await Promise.all(urls.map(({ pathname }) => me.open(pathname)));
+  const headings = pages.map(
+    async (page) => /<h1>(.*?)<\/h1>/u.exec(await page.text())?.[1] ?? "見出しなし",
+  );
+  return new Set(await Promise.all(headings));
 }
 
 describe("AIに渡す品のURL", () => {
@@ -157,28 +166,32 @@ describe("AIに渡す品のURL", () => {
 
       const answer = JSON.stringify(await me.call(name, args?.(itemId)));
 
-      const urls = Array.from(answer.matchAll(/"url":"([^"]+)"/gu), ([, url = ""]) => new URL(url));
-      const pages = await Promise.all(urls.map(({ pathname }) => me.open(pathname)));
-      const headings = await Promise.all(
-        pages.map(async (page) => /<h1>(.*?)<\/h1>/u.exec(await page.text())?.[1]),
-      );
-      expect(new Set(headings)).toEqual(new Set(titles));
+      expect(await linkedHeadings(me, answer)).toEqual(new Set(titles));
     },
   );
 
-  it("マッチが終わって相手の品を見られなくなった時、開けないURLを返さないこと", async () => {
-    const { me, other, matched } = await linkedItems();
-    await other.call("set_visibility", { itemId: matched, searchable: false });
+  it.each([
+    { state: "listed", titles: ["本", "時計"] },
+    { state: "private", titles: ["本"] },
+  ] as const)(
+    "「交換しない」で終わったマッチの相手の品が $state の時、開ける品だけにURLが付くこと",
+    async ({ state, titles }) => {
+      const me = await connected();
+      const give = await storeItem(d1.db, { owner: me.owner, title: "本", tags: ["本"] });
+      const id = crypto.randomUUID();
+      const video = "/items/videos/" + id;
+      await storeItem(d1.db, { id, owner: "other", title: "時計", tags: ["時計"], video, state });
+      await storeProposal(d1.db, {
+        status: "declined",
+        members: [{ owner: me.owner, give, receive: id }],
+      });
 
-    const [offer] = parse(
-      array(
-        object({ status: string(), receive: object({ id: string(), url: optional(string()) }) }),
-      ),
-      await me.call("list_proposals"),
-    );
+      const answer = JSON.stringify(await me.call("list_proposals"));
 
-    expect(offer).toEqual({ status: "cancelled", receive: { id: matched } });
-  });
+      expect(await linkedHeadings(me, answer)).toEqual(new Set(titles));
+      expect(answer).not.toContain(video);
+    },
+  );
 });
 
 describe("検索と候補の並び", () => {

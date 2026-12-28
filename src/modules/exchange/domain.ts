@@ -13,7 +13,7 @@ import {
 } from "valibot";
 
 import { itemView, tags } from "../item/domain.ts";
-import { err, ok, ownerId } from "../shared/domain.ts";
+import { err, ok, ownerId, some } from "../shared/domain.ts";
 import type { OwnerId, Result } from "../shared/domain.ts";
 
 export const proposalId = pipe(string(), minLength(1), brand("ProposalId"));
@@ -31,10 +31,9 @@ export const offer = object({
   decision: nullable(decision),
   approvals: number(),
   give: itemView,
-  receive: object({ ...itemView.entries, tags }),
+  receive: object({ ...itemView.entries, tags, viewable: some }),
 });
 export type Offer = InferOutput<typeof offer>;
-export const canSeeReceived = ({ status }: Offer) => status === "pending" || status === "accepted";
 export const participant = object({ owner: ownerId, decision: nullable(decision) });
 export type Participant = InferOutput<typeof participant>;
 

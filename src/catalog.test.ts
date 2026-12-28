@@ -351,7 +351,8 @@ describe("動画の投稿と閲覧", () => {
 
 async function publishWithStill(token: string, terms: object = {}) {
   const registered = await publish(token, terms, stillBytes);
-  return parse(object({ id: string(), photo: string(), video: string() }), registered);
+  const { id } = parse(object({ id: string() }), registered);
+  return { id, photo: "/items/photos/" + id, video: "/items/videos/" + id };
 }
 const stored = async () => (await d1.photos.list()).objects.map(({ key }) => key);
 
@@ -397,9 +398,8 @@ describe("動画の静止画", () => {
   it("静止画なしで撮影した時、今までどおり動画だけの品として登録されること", async () => {
     const { token, cookie } = await member();
 
-    const registered = await publish(token);
+    await publish(token);
 
-    expect(registered).toMatchObject({ photo: null, video: expect.any(String) });
     const page = await (await request("/items/mine", cookie)).text();
     expect(page).toContain("<video");
     expect(page).toContain('preload="metadata"');

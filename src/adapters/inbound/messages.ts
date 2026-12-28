@@ -1,6 +1,5 @@
 import type { Draft } from "../../modules/capture/domain.ts";
 import type { emptySearch, Interest } from "../../modules/discovery/domain.ts";
-import { canSeeReceived } from "../../modules/exchange/domain.ts";
 import type { Offer } from "../../modules/exchange/domain.ts";
 import { maxActiveItems } from "../../modules/item/domain.ts";
 import type { Item, ItemId } from "../../modules/item/domain.ts";
@@ -48,16 +47,24 @@ export const describeInterest = (origin: string, interest: Interest) => ({
   url: itemUrl(origin, interest.targetId),
 });
 
-export const describeOffer = (origin: string, offer: Offer) => ({
-  ...offer,
-  proposalUrl: new URL("/items/proposals/" + offer.id, origin).href,
-  give: withUrl(origin, offer.give),
-  receive: canSeeReceived(offer) ? withUrl(origin, offer.receive) : offer.receive,
-});
+function withoutMedia<T extends Pick<Item, "photo" | "video">>(item: T) {
+  const { photo: _photo, video: _video, ...rest } = item;
+  return rest;
+}
+
+export function describeOffer(origin: string, offer: Offer) {
+  const { viewable, ...receive } = withoutMedia(offer.receive);
+  return {
+    ...offer,
+    proposalUrl: new URL("/items/proposals/" + offer.id, origin).href,
+    give: withUrl(origin, withoutMedia(offer.give)),
+    receive: viewable ? withUrl(origin, receive) : receive,
+  };
+}
 
 export function describeItem(origin: string, item: Item) {
   return {
-    ...withUrl(origin, item),
+    ...withUrl(origin, withoutMedia(item)),
     nextActions:
       item.status === "private"
         ? [

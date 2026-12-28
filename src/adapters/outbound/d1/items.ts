@@ -15,6 +15,10 @@ import type { OwnerId } from "../../../modules/shared/domain.ts";
 
 export const published = (item: string) =>
   `${item}.exchanged=0 AND ${item}.search_text IS NOT NULL`;
+export const viewableBy = (item: string, owner: string) =>
+  `(${item}.owner=${owner} OR (${published(item)})
+    OR EXISTS (SELECT 1 FROM participants t JOIN proposals o ON o.id=t.proposal
+      WHERE t.owner=${owner} AND t.receive=${item}.id AND o.status IN ('pending','accepted')))`;
 
 export function d1Items(db: Database): ItemRepository {
   return {
@@ -197,10 +201,8 @@ export async function browseItems(db: Database, query: string, offset: number, l
 
 export async function viewableItem(db: Database, owner: OwnerId, id: string) {
   const row = await db.$client
-    .prepare(`SELECT i.id,i.title,i.description,i.photo,i.video,i.tags FROM items i WHERE i.id=? AND
-    (i.owner=? OR (${published("i")})
-    OR EXISTS (SELECT 1 FROM participants t JOIN proposals p ON p.id=t.proposal
-      WHERE t.owner=? AND t.receive=i.id AND p.status IN ('pending','accepted'))) LIMIT 1`)
+    .prepare(`SELECT i.id,i.title,i.description,i.photo,i.video,i.tags FROM items i
+    WHERE i.id=? AND ${viewableBy("i", "?")}`)
     .bind(id, owner, owner)
     .first<{ tags: string }>();
   return row && parse(taggedItem, { ...row, tags: JSON.parse(row.tags) as unknown });

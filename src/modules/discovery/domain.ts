@@ -14,11 +14,11 @@ import {
   pipe,
   strictObject,
   string,
-  transform,
 } from "valibot";
 import type { InferOutput } from "valibot";
 import { itemId, itemIdInput, itemView, normalize, tags, tagsInput, text } from "../item/domain.ts";
 import { proposalId } from "../exchange/domain.ts";
+import { some } from "../shared/domain.ts";
 import { stopWords } from "./stop-words.ts";
 
 const pageSize = optional(pipe(number(), integer(), minValue(1), maxValue(20)));
@@ -57,10 +57,6 @@ export const swipeInput = strictObject({
   targetId: itemIdInput,
   decision: picklist(["like", "pass"]),
 });
-const some = pipe(
-  number(),
-  transform((count) => count > 0),
-);
 export const card = object({ ...itemView.entries, tags, wantsYours: some });
 export type Card = InferOutput<typeof card>;
 export const liked = object({
