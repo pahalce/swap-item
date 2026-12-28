@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { setTimeout } from "node:timers/promises";
 import { expect, headerOnlyVideo, redThenBlue, test } from "./world.ts";
 
 const startLoadingVideoOnPress = (page: Page) =>
@@ -45,6 +46,39 @@ const openChat = async (page: Page, link: string) => {
     }),
   );
   await page.goto(chat);
+};
+
+const filmFromChatOpenedAfterAnotherPage = async (page: Page, origin: string, link: string) => {
+  await page.goto(origin + "/guide");
+  await openChat(page, link);
+  await page.getByRole("link", { name: "撮影する", exact: true }).click();
+  await filmAndSend(page);
+};
+
+const holdFonts = async (page: Page) => {
+  const { promise: released, resolve: release } = Promise.withResolvers<void>();
+  await page.route(/\/fonts-[^/]+\.css$/, async (route) => {
+    await released;
+    await route.continue();
+  });
+  return release;
+};
+
+const loadChatSlowly = (page: Page) =>
+  page.route(chat, async (route) => {
+    await setTimeout(2500);
+    await route.fallback();
+  });
+
+const keepPageOnGoingBack = async (page: Page) => {
+  const attempts = await page.evaluateHandle(() => {
+    const count = { value: 0 };
+    history.back = () => {
+      count.value += 1;
+    };
+    return count;
+  });
+  return () => attempts.evaluate((count) => count.value);
 };
 
 test("AIから届いたリンクで動画を選び、確かめて送り、チャットへ戻るよう案内されること", async ({
@@ -216,6 +250,95 @@ test("チャットと同じタブで撮影を終えて何も押さない時、�
   await page.clock.runFor(1800);
 
   await expect(page).toHaveURL(chat);
+});
+
+test("撮影ページの読み込みが終わる前に撮影を終えて何も押さない時も、自動でチャットに戻ること", async ({
+  page,
+  world,
+}) => {
+  await pauseClock(page);
+  await openChat(page, await world.captureLink());
+  const loadFonts = await holdFonts(page);
+  await page.getByRole("link", { name: "撮影する", exact: true }).click({ noWaitAfter: true });
+  await filmAndSend(page);
+  expect(await page.evaluate(() => document.readyState)).not.toBe("complete");
+
+  loadFonts();
+  await page.waitForLoadState();
+  await page.clock.runFor(1800);
+
+  await expect(page).toHaveURL(chat);
+});
+
+test("チャットの読み込みが遅い時、「チャットに戻る」を1回押すと、その前のページへ行き過ぎずチャットに戻ること", async ({
+  page,
+  world,
+}) => {
+  await page.clock.install();
+  await filmFromChatOpenedAfterAnotherPage(page, world.origin, await world.captureLink());
+  await loadChatSlowly(page);
+
+  await page.getByRole("button", { name: "チャットに戻る" }).click({ noWaitAfter: true });
+
+  await expect(page).not.toHaveURL(/capture/);
+  await expect(page).toHaveURL(chat);
+});
+
+test("チャットの読み込みが遅い時、「チャットに戻る」を何度押しても、その前のページへ行き過ぎずチャットに戻ること", async ({
+  page,
+  world,
+}) => {
+  await page.clock.install();
+  await filmFromChatOpenedAfterAnotherPage(page, world.origin, await world.captureLink());
+  await loadChatSlowly(page);
+
+  await page.getByRole("button", { name: "チャットに戻る" }).evaluate((button: HTMLElement) => {
+    setInterval(() => button.click(), 300);
+  });
+
+  await expect(page).not.toHaveURL(/capture/);
+  await expect(page).toHaveURL(chat);
+});
+
+test("チャットに戻れず撮影ページに残った時、「チャットに戻る」をもう一度押せること", async ({
+  page,
+  world,
+}) => {
+  await pauseClock(page);
+  await openChat(page, await world.captureLink());
+  await page.getByRole("link", { name: "撮影する", exact: true }).click();
+  await filmAndSend(page);
+  const attempts = await keepPageOnGoingBack(page);
+  const back = page.getByRole("button", { name: "チャットに戻る" });
+  await back.click();
+  await expect.poll(attempts).toBe(1);
+
+  await page.clock.runFor(30_000);
+  await back.click();
+
+  await expect.poll(attempts).toBe(2);
+});
+
+test("チャットに戻った後、ブラウザの「進む」で撮影ページがそのまま復帰した時、自動では戻らず、「チャットに戻る」をすぐ押せること", async ({
+  page,
+  world,
+}) => {
+  await pauseClock(page);
+  await openChat(page, await world.captureLink());
+  await page.getByRole("link", { name: "撮影する", exact: true }).click();
+  await filmAndSend(page);
+  const attempts = await keepPageOnGoingBack(page);
+  const back = page.getByRole("button", { name: "チャットに戻る" });
+  await back.click();
+  await expect.poll(attempts).toBe(1);
+
+  await page.evaluate(() =>
+    dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
+  );
+  await page.clock.runFor(1800);
+  await back.click();
+
+  await expect.poll(attempts).toBe(2);
 });
 
 test("ほかのページを開いていたタブにリンクを貼り付けて撮影を終えた時、「チャットに戻る」は出ず、案内が残ること", async ({
