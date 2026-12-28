@@ -18,6 +18,13 @@ URL: ${origin}/mcp
 「codex mcp add swap-item --url ${origin}/mcp」を実行して、ログイン画面を開いて。
 コマンドを使えない時は、~/.codex/config.toml に追加して、設定の「MCP servers」でログインする方法を教えて。`;
 
+const grokRequest = (origin: string) => `swap-itemをMCPサーバーとして追加して。
+名前: swap-item
+種類: Remote HTTPS
+URL: ${origin}/mcp
+認証: OAuth（クライアントは動的登録。クライアントIDやシークレットの入力は不要）
+接続用のログイン画面を開いて。`;
+
 const museRequest = (origin: string) => `カスタムコネクターを作って。
 名前: swap-item
 種類: リモートMCPサーバー（Streamable HTTP）
@@ -27,6 +34,10 @@ URL: ${origin}/mcp
 
 const allow = html`<li>
   swap-itemの画面が開いたら、Googleでログインして「許可してつなぐ」を押します。
+</li>`;
+
+const confirmReplies = html`<li>
+  ツールの許可を選べる場合は、マッチへの返事（<code>respond_to_proposal</code>）を「常に許可」にせず、毎回確認する設定にします。
 </li>`;
 
 function copyButton(id: string, label: string) {
@@ -73,7 +84,7 @@ function connection(origin: string) {
       </ol>
     </details>
     <details name="ai">
-      <summary>ChatGPT（Web版）</summary>
+      <summary>ChatGPT（Web版・dots）</summary>
       <ol>
         <li>
           <a href="https://chatgpt.com/plugins">Plugins</a>を開き、＋ボタンから「Add custom MCP
@@ -84,10 +95,12 @@ function connection(origin: string) {
           ${serverUrl("chatgpt-url", "ChatGPTに入力するURL", origin)}
         </li>
         <li>認証に「OAuth」を選びます。IDやシークレットの欄は空のままで構いません。</li>
-        <li>注意事項を確認して「Create as a plugin」を選びます。</li>
+        <li>
+          注意事項を確認して「Create as a plugin」を選び、できたプラグインをインストールします。
+        </li>
         ${allow}
         <li>
-          新しいチャットで「@」を入力し、swap-itemを選んでから話しかけます。選択はメッセージごとに必要です。
+          新しいチャットで「@」を入力し、swap-itemを選んでから話しかけます。選択はメッセージごとに必要です。dotsには、swap-itemを使うように伝えます。
         </li>
       </ol>
       <p class="note">
@@ -96,16 +109,41 @@ function connection(origin: string) {
       </p>
     </details>
     <details name="ai">
+      <summary>Claude・Claude Duet</summary>
+      <ol>
+        <li>
+          Claudeの<a href="https://claude.ai/customize/connectors">コネクター</a
+          >を開き、「Add」から「Add custom connector」を選びます。
+        </li>
+        <li>
+          次のURLを入力して「Continue」を押します。
+          ${serverUrl("claude-url", "Claudeに入力するURL", origin)}
+        </li>
+        <li>名前を「swap-item」にして「Add」を押し、「Connect」が出たら押します。</li>
+        ${allow} ${confirmReplies}
+        <li>Claudeか、同じアカウントのClaude Duetで話しかけます。</li>
+      </ol>
+      <p class="note">TeamとEnterpriseでは、先に組織のオーナーがコネクターを追加します。</p>
+    </details>
+    <details name="ai">
+      <summary>Grok Bot</summary>
+      <ol>
+        <li>
+          次の文面をコピーして、Grok Botのチャットに送ります。
+          ${request("grok-request", "Grok Botに送る文面", grokRequest(origin))}
+        </li>
+        <li>「Connect」が出たら押します。</li>
+        ${allow} ${confirmReplies}
+      </ol>
+    </details>
+    <details name="ai">
       <summary>Muse</summary>
       <ol>
         <li>
           次の文面をコピーして、Museのチャットに送ります。
           ${request("muse-request", "Museに送る文面", museRequest(origin))}
         </li>
-        ${allow}
-        <li>
-          ツールの許可を選べる場合は、マッチへの返事（<code>respond_to_proposal</code>）を「常に許可」にせず、毎回確認する設定にします。
-        </li>
+        ${allow} ${confirmReplies}
       </ol>
     </details>
     <details name="ai">

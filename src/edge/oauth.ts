@@ -7,7 +7,7 @@ import { consentPage, consentUnavailablePage, loginPage } from "../adapters/inbo
 import { services } from "../composition.ts";
 import { ownerId } from "../modules/shared/domain.ts";
 import type { OwnerId } from "../modules/shared/domain.ts";
-import { appAt } from "./apps.ts";
+import { appAt, canRegister } from "./apps.ts";
 import { protect, sameOrigin } from "./guard.ts";
 import { viewer } from "./session.ts";
 import { workerContext } from "./worker-context.ts";
@@ -41,14 +41,14 @@ function authorizationServer(origin: string) {
     clientRegistrationTTL: registrationLifetimeRenewedAtHalf,
     clientRegistrationCallback({ clientMetadata }) {
       const asked = safeParse(registration, clientMetadata);
-      if (asked.success && asked.output.redirect_uris.every((uri) => appAt(uri))) {
+      if (asked.success && asked.output.redirect_uris.every(canRegister)) {
         return undefined;
       }
       console.warn("Rejected OAuth client registration", clientMetadata.redirect_uris);
       return {
         code: "invalid_redirect_uri",
         description:
-          "Only ChatGPT, Muse, and AI apps running on the user's own computer can connect to swap-item.",
+          "Only ChatGPT, Claude, Grok, Muse, and AI apps running on the user's own computer can connect to swap-item.",
       };
     },
     onError({ code, status, internal }) {

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
 import { googleEnv } from "../tests/fake-google.ts";
 import { cookies, origin, setupGoogle } from "../tests/google.ts";
-import { chatgpt, muse, oauthClient } from "../tests/oauth.ts";
+import { chatgpt, claude, grokBot, grokBotRegisters, muse, oauthClient } from "../tests/oauth.ts";
 
 const d1 = setupTestD1();
 const google = setupGoogle();
@@ -77,6 +77,35 @@ describe("AIからの接続の開始", () => {
 });
 
 describe("同意", () => {
+  it.each([
+    { name: "Claude", redirectUri: claude, registered: [claude] },
+    { name: "Grok Bot（Cursor）", redirectUri: grokBot, registered: grokBotRegisters },
+  ])("$name からつないだ時、名前が出て、許可を返すこと", async (app) => {
+    const session = await google.signIn(env());
+    const { path } = await ai.authorizePath(app.redirectUri, app.registered);
+
+    const page = await open(path, session);
+    const allowed = await ai.answer(path, session, "allow");
+
+    const location = new URL(allowed.headers.get("Location") ?? "");
+    expect(page).toContain(`${app.name}とつなぐ`);
+    expect(location.origin + location.pathname).toBe(app.redirectUri);
+    expect(location.searchParams.get("code")).toBeTruthy();
+  });
+
+  it("Grok Botが、ほかのアプリも名乗れる戻り先を求めた時、つながせないこと", async () => {
+    const session = await google.signIn(env());
+    const { path } = await ai.authorizePath(
+      "cursor://anysphere.cursor-mcp/oauth/callback",
+      grokBotRegisters,
+    );
+
+    const response = await ai.request(path, { headers: { Cookie: session } });
+
+    expect(response.status).toBe(400);
+    expect(response.headers.get("Location")).toBeNull();
+  });
+
   it("パソコンのAIが、登録と違うポートで待ち受けた時、そのポートへ許可を返すこと", async () => {
     const session = await google.signIn(env(), "taro");
     const { path } = await ai.authorizePath("http://127.0.0.1/callback/abc");

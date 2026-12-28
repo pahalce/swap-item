@@ -3,6 +3,13 @@ import app from "./app.ts";
 import { cookies, origin } from "./google.ts";
 
 export const chatgpt = "https://chatgpt.com/connector_platform_oauth_redirect";
+export const claude = "https://claude.ai/api/mcp/auth_callback";
+export const grokBot = "https://www.cursor.com/agents/mcp/oauth/callback";
+export const grokBotRegisters = [
+  "cursor://anysphere.cursor-mcp/oauth/callback",
+  grokBot,
+  "http://localhost:8787/callback",
+];
 export const muse = "https://agent.meta.ai/api/hatch/oauth/callback";
 const tokens = object({ access_token: string(), refresh_token: string() });
 
@@ -45,21 +52,21 @@ export function oauthClient(env: () => object) {
   const request = (path: string, init: RequestInit = {}) =>
     app.request(new URL(path, origin).href, init, env(), context);
 
-  function register(redirectUri: string) {
+  function register(...redirectUris: Array<string>) {
     return request("/oauth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         client_name: "名乗りは自由",
-        redirect_uris: [redirectUri],
+        redirect_uris: redirectUris,
         token_endpoint_auth_method: "none",
       }),
     });
   }
-  async function authorizePath(redirectUri = chatgpt) {
+  async function authorizePath(redirectUri = chatgpt, registered = [redirectUri]) {
     const { client_id } = parse(
       object({ client_id: string() }),
-      await (await register(redirectUri)).json(),
+      await (await register(...registered)).json(),
     );
     const verifier = crypto.randomUUID() + crypto.randomUUID();
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
