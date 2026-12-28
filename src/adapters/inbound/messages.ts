@@ -1,3 +1,4 @@
+import { handover } from "../../../web/handover.ts";
 import type { Draft } from "../../modules/capture/domain.ts";
 import type { emptySearch } from "../../modules/discovery/domain.ts";
 import type { Offer } from "../../modules/exchange/domain.ts";
@@ -78,6 +79,7 @@ export function withVideoLinks(origin: string, offers: ReadonlyArray<Offer>) {
   return offers.map((given) => {
     const offer = {
       ...given,
+      handover,
       proposalUrl: new URL("/items/proposals/" + given.id, origin).href,
     };
     return offer.receive.video && (offer.status === "pending" || offer.status === "accepted")

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { MatchesData, Offer } from "../../contract.ts";
+import { handover } from "../../handover.ts";
 import { doubleTapMs } from "../../ui/double-tap.ts";
 import { Problem } from "../../ui/problem.tsx";
 import { Clauses } from "../../ui/clauses.tsx";
@@ -20,7 +21,6 @@ import { WholeItemButton } from "./whole-item.tsx";
 import {
   consequenceOf,
   final,
-  handover,
   othersHaveDecided,
   overtaken,
   unconfirmed,
