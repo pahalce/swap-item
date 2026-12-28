@@ -3,6 +3,7 @@ import { buttonStyle } from "../../../web/ui/button.ts";
 import { doubleTapMs } from "../../../web/ui/double-tap.ts";
 import { panelStyle, titleTop } from "../../../web/ui/frame-style.ts";
 import { detailsOf, nameOf } from "../../../web/ui/item.ts";
+import { stillFrameSecond, withSafariStillFrame } from "../../../web/ui/still-frame.ts";
 import { layout } from "./layout.ts";
 import { errorMessages } from "./messages.ts";
 import type { MatchingReport } from "../../modules/matching/domain.ts";
@@ -31,7 +32,7 @@ function media(item: Item, { deferred }: { deferred: boolean }) {
       preload="${deferred && item.photo ? "none" : "metadata"}"
       loading="${loading}"
       ${item.photo ? html`poster="${item.photo}"` : ""}
-      src="${item.video}"
+      src="${item.photo ? item.video : withSafariStillFrame(item.video)}"
       aria-label="${nameOf(item)}の動画"
     ></video>`;
   }
@@ -200,7 +201,7 @@ function stillOfPreview(){
  canvas.toBlob(image=>finish(image?.type==="${stillType}"&&image.size<=${stillLimit}?image:null),"${stillType}",.8);
  };
  video.onerror=()=>finish(null);
- video.onloadedmetadata=()=>{video.currentTime=.1;};
+ video.onloadedmetadata=()=>{video.currentTime=${stillFrameSecond};};
  video.onseeked=drawOncePainted;
  });
 }
