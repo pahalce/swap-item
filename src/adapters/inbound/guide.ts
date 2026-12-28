@@ -1,4 +1,5 @@
 import { html, raw } from "hono/html";
+import { handover } from "../../../web/handover.ts";
 import { buttonStyle } from "../../../web/ui/button.ts";
 import { titleTop } from "../../../web/ui/frame-style.ts";
 import { layout } from "./layout.ts";
@@ -181,7 +182,7 @@ export function guidePage(origin: string, nonce: string, viewer: { unanswered: n
         <div>
           <h1>持っている物を、欲しい物に。</h1>
           <p>
-            手持ちの品を出品して、気になる品を「ほしい」に入れましょう。お互いに「ほしい」と思うとマッチします。
+            手持ちの品を出品して、気になる品を「ほしい」に入れましょう。お互いに「ほしい」と思うとマッチします。${handover}
           </p>
         </div>
       </div>

@@ -1,5 +1,5 @@
 import type { Database } from "./client.ts";
-import { array, nullable, object, parse, string } from "valibot";
+import { array, object, parse } from "valibot";
 
 import { eq, and, sql, isNotNull } from "drizzle-orm";
 import { items } from "./schema.ts";
@@ -10,11 +10,19 @@ import {
   searchText,
   tags,
 } from "../../../modules/item/domain.ts";
+import type { ItemId } from "../../../modules/item/domain.ts";
 import type { ItemRepository } from "../../../modules/item/ports.ts";
 import type { OwnerId } from "../../../modules/shared/domain.ts";
 
 export const published = (item: string) =>
   `${item}.exchanged=0 AND ${item}.search_text IS NOT NULL`;
+export const viewableBy = (item: string, owner: string) =>
+  `(${item}.owner=${owner} OR (${published(item)})
+    OR EXISTS (SELECT 1 FROM participants t JOIN proposals o ON o.id=t.proposal
+      WHERE t.owner=${owner} AND t.receive=${item}.id AND o.status IN ('pending','accepted')))`;
+
+const unexchanged = (owner: OwnerId, id: ItemId) =>
+  and(eq(items.id, id), eq(items.owner, owner), eq(items.exchanged, false));
 
 export function d1Items(db: Database): ItemRepository {
   return {
@@ -87,7 +95,7 @@ export function d1Items(db: Database): ItemRepository {
       );
     },
     async publish(owner, id) {
-      const own = and(eq(items.id, id), eq(items.owner, owner), eq(items.exchanged, false));
+      const own = unexchanged(owner, id);
       const current = await db
         .select({ title: items.title, description: items.description, tags: items.tags })
         .from(items)
@@ -98,6 +106,14 @@ export function d1Items(db: Database): ItemRepository {
       }
       const text = searchText(current.description, parse(tags, current.tags), current.title);
       const updated = await db.update(items).set({ searchText: text }).where(own).run();
+      return updated.meta.changes === 1;
+    },
+    async replacePreference(owner, id, preference) {
+      const updated = await db
+        .update(items)
+        .set({ preference })
+        .where(unexchanged(owner, id))
+        .run();
       return updated.meta.changes === 1;
     },
     async hideWithLikes(owner, id) {
@@ -166,6 +182,8 @@ export function d1Items(db: Database): ItemRepository {
   };
 }
 
+const taggedItem = object({ ...itemView.entries, tags });
+
 export async function browseItems(db: Database, query: string, offset: number, limit: number) {
   const rows = await db
     .select({
@@ -190,16 +208,14 @@ export async function browseItems(db: Database, query: string, offset: number, l
     .limit(limit + 1)
     .offset(offset)
     .all();
-  return parse(array(object({ ...itemView.entries, tags })), rows);
+  return parse(array(taggedItem), rows);
 }
 
-export async function viewableMedia(db: Database, owner: OwnerId, id: string, path: string) {
+export async function viewableItem(db: Database, owner: OwnerId, id: string) {
   const row = await db.$client
-    .prepare(`SELECT i.photo FROM items i WHERE i.id=? AND (i.video=? OR i.photo=?) AND
-    (i.owner=? OR (${published("i")})
-    OR EXISTS (SELECT 1 FROM participants t JOIN proposals p ON p.id=t.proposal
-      WHERE t.owner=? AND t.receive=i.id AND p.status IN ('pending','accepted'))) LIMIT 1`)
-    .bind(id, path, path, owner, owner)
-    .first();
-  return parse(nullable(object({ photo: nullable(string()) })), row);
+    .prepare(`SELECT i.id,i.title,i.description,i.photo,i.video,i.tags FROM items i
+    WHERE i.id=? AND ${viewableBy("i", "?")}`)
+    .bind(id, owner, owner)
+    .first<{ tags: string }>();
+  return row && parse(taggedItem, { ...row, tags: JSON.parse(row.tags) as unknown });
 }
