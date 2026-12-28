@@ -73,7 +73,8 @@ export const noMoreCandidates =
 export const filming = {
   subject: "全体・型番・傷・動く様子をゆっくり映してください。",
   length: "10〜20秒が目安です。",
-  audience: "品を公開すると、動画は音声も含めて、ログインした利用者全員に見えます。",
+  privacy:
+    "公開すると、ログインした全員に音声ごと見えます。顔・住所・製造番号は映さないでください。",
 };
 
 export function draftVisibility(draft: Draft) {

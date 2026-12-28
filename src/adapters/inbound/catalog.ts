@@ -104,7 +104,7 @@ export function capturePage(nonce: string) {
           <video playsinline muted autoplay hidden></video>
           <div id="before">
             <p>${filming.length}</p>
-            <p>${filming.audience}</p>
+            <p>${filming.privacy}</p>
           </div>
           <p id="message" role="status">カメラを許可してください。</p>
           <button class="${buttonStyle("ink")}" id="record" hidden>撮影を開始</button>
