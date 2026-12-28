@@ -41,6 +41,39 @@ test("ほかの人の品のリンクを開いた時、キーボードだけで�
   });
 });
 
+test("2つ目の品で「ほしい」に入れた時、その品のままスワイプへ進み、入れた品はもう出ないこと", async ({
+  page,
+  world,
+}) => {
+  const { book, url } = await bookAndKettle(world);
+  await world.item({ title: "ランプ" });
+  await world.item({ title: "ギター", owner: "c" });
+  await page.route("**/items/swipe/decisions", async (route) => {
+    await page.waitForTimeout(800);
+    await route.continue();
+  });
+  await page.goto(url);
+  await page.getByRole("combobox").click();
+  await page.getByRole("option", { name: "文庫本" }).click();
+  await page.getByRole("button", { name: "ほしい", exact: true }).click();
+
+  await test.step("送っている間に移っても、入れた品は出ない", async () => {
+    await page.getByRole("link", { name: "スワイプ", exact: true }).click();
+
+    await expect(page.getByRole("heading", { name: "ギター" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "ケトル" })).toBeHidden();
+    expect(await world.likes()).toEqual(["ケトル"]);
+  });
+
+  await test.step("結果から進むと、渡す品が引き継がれる", async () => {
+    await page.goto(url);
+    await page.getByRole("link", { name: "スワイプで探す" }).click();
+
+    await expect(page).toHaveURL(new RegExp(`item=${book}`, "u"));
+    await expect(page.getByRole("combobox", { name: "渡す品 文庫本" })).toBeVisible();
+  });
+});
+
 test("品のページを開いている間に品の公開が終わった時、押すと、もう見られないと分かること", async ({
   page,
   world,

@@ -177,6 +177,49 @@ export const 確かめられなかった: Story = failing(
   },
 );
 
+export const 入ったが読み直せなかった: Story = failing(
+  "「ほしい」に入った後の読み直しだけに失敗した時、入ったと伝えること",
+  { client: answering(async () => null, refuse("offline")) },
+  async (canvas) => {
+    await canvas.findByRole("heading", { name: "「ほしい」に入っています" });
+    await expect(canvas.queryByText(/確かめられませんでした/u)).toBeNull();
+  },
+);
+
+export const マッチしたが読み直せなかった: Story = failing(
+  "マッチした後の読み直しだけに失敗した時も、演出を閉じたページからマッチへ進めること",
+  { client: answering(async () => ({ proposalId: "p1" }), refuse("offline")) },
+  async (canvas) => {
+    const later = await screen.findByRole("button", { name: "あとで決める" });
+    await waitOutDoubleTap();
+    await userEvent.click(later);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    await expect(canvas.getByRole("link", { name: "交換するか決める" })).toHaveAttribute(
+      "href",
+      "/items/proposals/p1",
+    );
+  },
+);
+
+export const 公開して戻った: Story = {
+  name: "ほかのアプリで渡す品を公開して戻った時、開き直さなくても「ほしい」を押せること",
+  args: {
+    loaded: seen({ kind: "nothing_to_give", unpublished: true }),
+    client: answering(
+      async () => null,
+      async () => giving(book()),
+    ),
+  },
+  play: async ({ canvas }) => {
+    await canvas.findByRole("heading", { name: "渡す品が非公開です" });
+
+    document.dispatchEvent(new Event("visibilitychange"));
+
+    await expect(await canvas.findByRole("button", { name: "ほしい" })).toBeVisible();
+  },
+};
+
 export const 品の公開が終わっていた: Story = failing(
   "開いている間に品の公開が終わった時、もう見られないと伝えること",
   { client: answering(refuse("unavailable"), async () => gone) },
@@ -250,7 +293,11 @@ export const 返事待ち: Story = showing(
 export const 終わった組: Story = showing(
   "「交換しない」で終わった品を開いた時、もうマッチしないと分かること",
   giving(book({ stage: "declined" })),
-  { title: "この2品は、もうマッチしません", link: "スワイプで探す", href: "/items/swipe" },
+  {
+    title: "この2品は、もうマッチしません",
+    link: "スワイプで探す",
+    href: "/items/swipe?item=book",
+  },
 );
 export const 成立した: Story = showing(
   "交換が成立した品を開いた時、成立したと分かること",

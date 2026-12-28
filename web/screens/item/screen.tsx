@@ -31,15 +31,7 @@ function Missing({ justNow }: { justNow: boolean }) {
   );
 }
 
-export function ItemScreen({
-  loaded,
-  client,
-  onLiked = () => undefined,
-}: {
-  loaded: ItemData;
-  client: ItemClient;
-  onLiked?: () => void;
-}) {
+export function ItemScreen({ loaded, client }: { loaded: ItemData; client: ItemClient }) {
   const [data, setData] = useState(loaded);
   const { opened, unanswered } = data;
   if (!opened) {
@@ -57,24 +49,14 @@ export function ItemScreen({
         <Showcase
           item={item}
           fit="contain"
-          className="mb-18 max-h-[46dvh] w-full rounded-photo bg-well"
+          className="mb-18 aspect-[auto_3/2] max-h-[46dvh] w-full rounded-photo bg-well [&:is(video)]:h-[46dvh]"
         />
         <h1 tabIndex={-1}>{nameOf(item)}</h1>
         {about ? <p className="mt-6 text-body whitespace-pre-line text-sub">{about}</p> : null}
         <Tags tags={item.tags} className="mt-16" />
       </article>
       {relation.kind === "mine" ? null : (
-        <Deal
-          item={item}
-          relation={relation}
-          client={client}
-          onAnswer={(now) => {
-            if (now) {
-              setData(now);
-            }
-            onLiked();
-          }}
-        />
+        <Deal item={item} relation={relation} client={client} onAnswer={setData} />
       )}
     </Page>
   );

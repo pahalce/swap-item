@@ -2,7 +2,7 @@ import type { ItemData, Relation, Standing } from "../../contract.ts";
 import type { buttonStyle } from "../../ui/button.ts";
 import { nameOf } from "../../ui/item.ts";
 import { unsent } from "../matches/words.ts";
-import { wantsYours } from "../swipe/words.ts";
+import { matchStatus, toStart, wantsYours } from "../swipe/words.ts";
 
 export const missing = {
   title: "この品は見られません",
@@ -27,12 +27,17 @@ type Outcome = {
 };
 
 const matchPage = (proposalId: string) => `/items/proposals/${proposalId}`;
-const keepLooking = { look: "ink", href: "/items/swipe", label: "スワイプで探す" } as const;
+const keepLookingWith = (offerId: string) =>
+  ({
+    look: "ink",
+    href: `/items/swipe?${new URLSearchParams({ item: offerId }).toString()}`,
+    label: "スワイプで探す",
+  }) as const;
 
 export function noteOn(standing: Standing) {
   switch (standing.stage) {
     case "matched":
-      return standing.answered ? "相手の返事待ち" : "あなたが決めるマッチ";
+      return matchStatus(standing);
     case "liked":
       return "「ほしい」に入っています";
     case "declined":
@@ -42,7 +47,10 @@ export function noteOn(standing: Standing) {
   }
 }
 
-export function outcomeOf(standing: Exclude<Standing, { stage: "open" }>): Outcome {
+export function outcomeOf(
+  standing: Exclude<Standing, { stage: "open" }>,
+  offerId: string,
+): Outcome {
   switch (standing.stage) {
     case "matched":
       return standing.answered
@@ -64,13 +72,13 @@ export function outcomeOf(standing: Exclude<Standing, { stage: "open" }>): Outco
       return {
         title: "「ほしい」に入っています",
         text: "相手もあなたの品をほしい時にマッチします。お知らせは届かないので、ときどき「マッチ」を見に来てください。",
-        next: keepLooking,
+        next: keepLookingWith(offerId),
       };
     case "declined":
       return {
         title: "この2品は、もうマッチしません",
         text: "前のマッチで、どちらかが「交換しない」と決めました。",
-        next: keepLooking,
+        next: keepLookingWith(offerId),
       };
   }
 }
@@ -92,8 +100,8 @@ export function outcomeWithoutOffer(
         next: { look: "ink", href: "/items/mine", label: "自分の品を見る" },
       }
     : {
-        title: "まず、渡す品を登録しましょう",
-        text: "登録すると、この品を「ほしい」に入れられます。ChatGPTやMuseに「出品したい」と伝えて、届いたリンクで動画を撮るだけです。",
-        next: { look: "ink", href: "/guide", label: "使い方を見る" },
+        title: toStart.title,
+        text: `登録すると、この品を「ほしい」に入れられます。${toStart.text}`,
+        next: { look: "ink", ...toStart.next },
       };
 }

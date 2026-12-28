@@ -21,7 +21,7 @@ import { LikesSheet } from "./likes-sheet.tsx";
 import { MatchDialog } from "./match-dialog.tsx";
 import { useSwipeSession } from "./session.ts";
 import { WantsYours } from "./wants-yours.tsx";
-import { outlookOf } from "./words.ts";
+import { outlookOf, toStart } from "./words.ts";
 
 const firstHint = () => firstTime("swipe-hint", "shown");
 
@@ -152,12 +152,9 @@ function NoOffer({ unpublished }: { unpublished: number }) {
       </a>
     </Message>
   ) : (
-    <Message
-      title="まず、渡す品を登録しましょう"
-      text="ChatGPTやMuseに「出品したい」と伝えて、届いたリンクで動画を撮るだけです。"
-    >
-      <a href="/guide" className={`mt-12 ${buttonStyle("ink")}`}>
-        使い方を見る
+    <Message title={toStart.title} text={toStart.text}>
+      <a href={toStart.next.href} className={`mt-12 ${buttonStyle("ink")}`}>
+        {toStart.next.label}
       </a>
     </Message>
   );

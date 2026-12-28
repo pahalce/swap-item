@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { Item, ItemData, OwnOffer, Relation } from "../../contract.ts";
+import type { Item, ItemData, OwnOffer, Relation, Standing } from "../../contract.ts";
 import { failureOf } from "../../request-error.ts";
 import { buttonStyle } from "../../ui/button.ts";
 import { Clauses } from "../../ui/clauses.tsx";
@@ -58,6 +58,29 @@ function OfferPicker({
   );
 }
 
+function afterLike(
+  before: ItemData,
+  offerId: string,
+  match: { proposalId: string } | null,
+): ItemData {
+  const { opened, unanswered } = before;
+  if (opened?.relation.kind !== "dealable") {
+    return before;
+  }
+  const standing: Standing = match
+    ? { stage: "matched", ...match, answered: false }
+    : { stage: "liked" };
+  const settle = (offer: OwnOffer) => (offer.id === offerId ? { ...offer, standing } : offer);
+  const [first, ...others] = opened.relation.offers;
+  return {
+    unanswered: match ? unanswered + 1 : unanswered,
+    opened: {
+      ...opened,
+      relation: { kind: "dealable", offers: [settle(first), ...others.map(settle)] },
+    },
+  };
+}
+
 function problemIn(now: ItemData, offerId: string): Problem | null {
   const relation = now.opened?.relation;
   if (relation?.kind === "nothing_to_give") {
@@ -82,7 +105,7 @@ export function Deal({
   item: Item;
   relation: Exclude<Relation, { kind: "mine" }>;
   client: ItemClient;
-  onAnswer: (now: ItemData | null) => void;
+  onAnswer: (update: (before: ItemData) => ItemData) => void;
 }) {
   const { reload } = useNavigation();
   const hydrated = useHydrated();
@@ -103,23 +126,43 @@ export function Deal({
   const offer = offers && (offers.find(({ id }) => id === picked) ?? offers[0]);
   const standing = offer?.standing;
 
+  const asked = useRef(0);
+  useEffect(() => {
+    const refresh = async () => {
+      if (document.visibilityState !== "visible" || sending) {
+        return;
+      }
+      const ticket = ++asked.current;
+      const now = await client.load(item.id).catch(failureOf);
+      if (typeof now !== "string" && ticket === asked.current) {
+        onAnswer(() => now);
+        setProblem(null);
+      }
+    };
+    const ask = () => void refresh();
+    document.addEventListener("visibilitychange", ask);
+    return () => document.removeEventListener("visibilitychange", ask);
+  }, [client, item.id, onAnswer, sending]);
+
   const like = async (offerId: string) => {
     if (sending) {
       return;
     }
-    setPicked(offerId);
+    asked.current++;
     setSending(true);
     setProblem(null);
     const sent = await client.like(offerId, item.id).catch(failureOf);
     const now = await client.load(item.id).catch(failureOf);
     setSending(false);
+    setPicked(offerId);
     setAnswers((count) => count + 1);
-    if (typeof now === "string") {
-      onAnswer(null);
-      setProblem(now === "signed_out" ? "signed_out" : "unconfirmed");
-    } else {
-      onAnswer(now);
+    if (typeof now !== "string") {
+      onAnswer(() => now);
       setProblem(problemIn(now, offerId));
+    } else if (typeof sent !== "string") {
+      onAnswer((before) => afterLike(before, offerId, sent));
+    } else {
+      setProblem(now === "signed_out" ? "signed_out" : "unconfirmed");
     }
     if (sent && typeof sent === "object") {
       setMatch({ card: item, offerId, ...sent });
@@ -128,8 +171,8 @@ export function Deal({
 
   const outcome =
     relation.kind === "dealable"
-      ? standing && standing.stage !== "open"
-        ? outcomeOf(standing)
+      ? offer && standing && standing.stage !== "open"
+        ? outcomeOf(standing, offer.id)
         : null
       : outcomeWithoutOffer(relation);
   let action: ReactNode = null;
@@ -157,19 +200,16 @@ export function Deal({
   } else if (offer && standing?.stage === "open") {
     action = (
       <>
-        {problem ? null : (
-          <>
-            <WantsYours card={standing} className="mb-2" />
-            <p className="text-note text-sub">
-              <Clauses of={outlookOf(standing)} />
-            </p>
-          </>
-        )}
+        <WantsYours card={standing} className="mb-2" />
+        <p className="text-note text-sub">
+          <Clauses of={outlookOf(standing)} />
+        </p>
         <button
           type="button"
+          inert={!hydrated}
           aria-disabled={sending}
           onClick={() => void like(offer.id)}
-          className={`mt-10 w-full ${buttonStyle("trade")}`}
+          className={`mt-10 w-full inert:opacity-60 ${buttonStyle("trade")}`}
         >
           {sending ? "送っています" : "ほしい"}
         </button>
@@ -186,22 +226,20 @@ export function Deal({
       onClickCapture={ignoreUnless(meantForThisAnswer)}
       className="sticky bottom-[calc(10px+env(safe-area-inset-bottom,0px))] mx-auto mt-12 max-w-520 rounded-card bg-card px-22 py-18 wrap-anywhere shadow-float [@media(max-height:35rem)]:static tiny:static"
     >
-      <div inert={!hydrated} className="transition-opacity inert:opacity-60">
-        {offers && offer ? (
-          <div className="mb-12">
-            <OfferPicker
-              offers={offers}
-              offer={offer}
-              onChange={(id) => {
-                setPicked(id);
-                setProblem(null);
-              }}
-            />
-          </div>
-        ) : null}
-        <ProblemNote text={problem ? problems[problem] : ""} className="mb-10" />
-        {action}
-      </div>
+      {offers && offer ? (
+        <div inert={!hydrated} className="mb-12 transition-opacity inert:opacity-60">
+          <OfferPicker
+            offers={offers}
+            offer={offer}
+            onChange={(id) => {
+              setPicked(id);
+              setProblem(null);
+            }}
+          />
+        </div>
+      ) : null}
+      <ProblemNote text={problem ? problems[problem] : ""} className="mb-10" />
+      {action}
       <MatchDialog match={match} offers={offers ?? []} onClose={() => setMatch(null)} />
     </section>
   );
