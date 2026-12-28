@@ -91,7 +91,7 @@ export const captureOperations = [
     },
     async ({ captureId, confirmationId }, actions) => {
       const result = await actions.confirm(captureId, confirmationId);
-      return result.ok ? ok(describeItem(result.value)) : result;
+      return result.ok ? ok(describeItem(actions.origin, result.value)) : result;
     },
   ),
 ];

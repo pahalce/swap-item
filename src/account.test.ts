@@ -3,6 +3,7 @@ import { setupTestD1 } from "../tests/d1.ts";
 import { googleEnv } from "../tests/fake-google.ts";
 import { cookies, origin, setupGoogle } from "../tests/google.ts";
 import app from "../tests/app.ts";
+import { handover } from "../web/handover.ts";
 
 const d1 = setupTestD1();
 const google = setupGoogle();
@@ -133,7 +134,7 @@ describe("Googleでのログイン", () => {
   });
 
   it("Googleの画面で中止した時、元のページへのログインをやり直せること", async () => {
-    const { googleUrl, cookie } = await start("/items/watch/abc");
+    const { googleUrl, cookie } = await start("/items/abc");
     const state = new URL(googleUrl).searchParams.get("state") ?? "";
 
     const response = await open(
@@ -143,7 +144,7 @@ describe("Googleでのログイン", () => {
 
     const page = await response.text();
     expect(page).toContain("中止しました");
-    expect(page).toContain("return=%2Fitems%2Fwatch%2Fabc");
+    expect(page).toContain("return=%2Fitems%2Fabc");
   });
 
   it.each(["https://evil.example/", "//evil.example", String.raw`/\evil.example`, "items"])(
@@ -159,7 +160,7 @@ describe("Googleでのログイン", () => {
 });
 
 describe("ログイン画面", () => {
-  it.each(["/items", "/items/mine", "/items/swipe?item=abc", "/items/watch/abc", "/account"])(
+  it.each(["/items", "/items/mine", "/items/swipe?item=abc", "/items/abc", "/account"])(
     "未ログインで %s を開いた時、ログイン後に同じページへ戻るボタンが出ること",
     async (path) => {
       const response = await open(path);
@@ -190,6 +191,14 @@ describe("使い方", () => {
 
     expect(page).toContain(`value="${origin}/mcp"`);
     expect(page).toContain(`URL: ${origin}/mcp\n`);
+  });
+
+  it("上から読んだ時、出品の手順より前に、受け渡しができるかが分かること", async () => {
+    const page = await (await open("/guide")).text();
+
+    const listing = page.indexOf("出品する</h2>");
+    expect(page.slice(0, listing)).toContain(handover);
+    expect(listing).toBeGreaterThan(0);
   });
 
   it("上から順に進めた時、出品を求められる前に、みんなの品へ進めること", async () => {
