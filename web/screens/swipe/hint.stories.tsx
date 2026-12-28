@@ -5,6 +5,7 @@ import type { Deck } from "../../contract.ts";
 import { SwipeScreen } from "./screen.tsx";
 import {
   cards,
+  changeOffer,
   deck,
   expectTop,
   fakeClient,
@@ -85,9 +86,7 @@ export const カードのある品に変える: Story = {
   name: "カードが0枚の品から、カードのある品に変えた時、見本が動くこと",
   args: { data: { ...data, deck: noCards } },
   play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByRole("combobox"));
-
-    await userEvent.click(await screen.findByRole("option", { name: "ボードゲーム" }));
+    await changeOffer("ボードゲーム");
 
     await expectHint();
   },
@@ -104,8 +103,7 @@ export const 入れ替え待ちのカード: Story = {
     }),
   },
   play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByRole("combobox"));
-    await userEvent.click(await screen.findByRole("option", { name: "ボードゲーム" }));
+    await changeOffer("ボードゲーム");
     refill.resolve(deck);
     await expectTop("フィルムカメラ");
     await expectNoHint();

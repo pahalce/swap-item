@@ -73,6 +73,12 @@ export const pause = (ms: number) =>
     setTimeout(resolve, ms);
   });
 export const waitOutDoubleTap = () => pause(longerThanDoubleTapMs);
+export async function changeOffer(name: string) {
+  await userEvent.click(screen.getByRole("combobox"));
+  const option = await screen.findByRole("option", { name });
+  await waitOutDoubleTap();
+  await userEvent.click(option);
+}
 export async function matchAndDecideLater() {
   await throwCard(160);
   const later = await screen.findByRole("button", { name: "あとで決める" });

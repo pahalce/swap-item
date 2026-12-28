@@ -1,10 +1,19 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, screen, userEvent, waitFor } from "storybook/test";
+import { expect, fn, userEvent, waitFor } from "storybook/test";
 import oneSecond from "../../../e2e/red-then-blue.webm?url";
 import type { DealtCard } from "../../contract.ts";
 import eightSeconds from "./eight-seconds.webm?url";
 import { SwipeScreen } from "./screen.tsx";
-import { card, deck, expectTop, fakeClient, swipeStory, throwCard, topCard } from "./story-kit.ts";
+import {
+  card,
+  changeOffer,
+  deck,
+  expectTop,
+  fakeClient,
+  swipeStory,
+  throwCard,
+  topCard,
+} from "./story-kit.ts";
 
 const camera = {
   ...card("camera", "フィルムカメラ", "/seed/camera.jpg"),
@@ -170,8 +179,7 @@ export const 渡す品の変更: Story = {
     await untilStill();
     const beforeChange = movedMs("フィルムカメラ");
 
-    await userEvent.click(canvas.getByRole("combobox"));
-    await userEvent.click(await screen.findByRole("option", { name: /ボードゲーム/u }));
+    await changeOffer("ボードゲーム");
 
     await untilMoved("フィルムカメラ", beforeChange + 3000);
     await untilStill();

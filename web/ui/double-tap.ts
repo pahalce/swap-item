@@ -19,3 +19,14 @@ export const ignoreUnless = (meant: (pressedAt: number) => boolean) => (event: M
     event.stopPropagation();
   }
 };
+
+export const stayOpenUnless =
+  (meant: (pressedAt: number) => boolean, onOpenChange: (open: boolean) => void) =>
+  (open: boolean, details: { reason: string; event?: Event; cancel: () => void }) => {
+    const pressedAway = details.reason === "outside-press" || details.reason === "trigger-press";
+    if (!open && pressedAway && details.event && !meant(details.event.timeStamp)) {
+      details.cancel();
+      return;
+    }
+    onOpenChange(open);
+  };
