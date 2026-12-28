@@ -1,5 +1,12 @@
 import { array, nullable, parse } from "valibot";
-import { card, interest, liked, resultItem } from "../../../modules/discovery/domain.ts";
+import {
+  card,
+  interest,
+  liked,
+  pair,
+  resultItem,
+  viewpoint,
+} from "../../../modules/discovery/domain.ts";
 import { proposalId } from "../../../modules/exchange/domain.ts";
 import type { ItemId } from "../../../modules/item/domain.ts";
 import type { OwnerId } from "../../../modules/shared/domain.ts";
@@ -9,10 +16,16 @@ import type { Database } from "./client.ts";
 import { published } from "./items.ts";
 
 const wantsMine = "EXISTS (SELECT 1 FROM interests w WHERE w.give=i.id AND w.target=?1)";
+const openMatchOf = (give: string, receive: string) =>
+  `(SELECT json_object('proposalId',p.id,'answered',m.decision IS NOT NULL)
+    FROM participants m JOIN proposals p ON p.id=m.proposal
+    WHERE m.give=${give} AND m.receive=${receive} AND p.status='pending' LIMIT 1)`;
+export const declined = (give: string, receive: string) =>
+  `EXISTS (SELECT 1 FROM participants m JOIN proposals p ON p.id=m.proposal
+    WHERE m.give=${give} AND m.receive=${receive} AND p.status='declined')`;
 const dealable = (give: string, owner: string) => `i.owner<>${owner} AND ${published("i")}
        AND NOT EXISTS (SELECT 1 FROM interests WHERE give=${give} AND target=i.id)
-       AND NOT EXISTS (SELECT 1 FROM participants m JOIN proposals p ON p.id=m.proposal
-         WHERE m.give=${give} AND m.receive=i.id AND p.status='declined')`;
+       AND NOT ${declined(give, "i.id")}`;
 export const undecided = (give: string, owner: string) => `${dealable(give, owner)}
        AND NOT EXISTS (SELECT 1 FROM passes WHERE owner=${owner} AND target=i.id)`;
 const withTags = (row: { tags: string }) => ({ ...row, tags: JSON.parse(row.tags) as unknown });
@@ -122,12 +135,11 @@ export function d1Discovery(db: Database): DiscoveryRepository {
     async liked(owner, itemId) {
       const { results } = await client
         .prepare(`SELECT i.id,i.title,i.description,i.photo,i.video,
-         (SELECT json_object('proposalId',p.id,'answered',m.decision IS NOT NULL)
-          FROM participants m JOIN proposals p ON p.id=m.proposal
-          WHERE m.give=f.give AND m.receive=f.target AND p.status='pending' LIMIT 1) "match",
-         EXISTS (SELECT 1 FROM participants m JOIN proposals p ON p.id=m.proposal
+         ${openMatchOf("f.give", "f.target")} "match",
+         (${declined("f.give", "f.target")}
+          OR EXISTS (SELECT 1 FROM participants m JOIN proposals p ON p.id=m.proposal
           WHERE m.give=f.give AND m.receive=f.target
-          AND (p.status='declined' OR (p.status='cancelled' AND m.interest_id=f.id))) ended
+          AND p.status='cancelled' AND m.interest_id=f.id)) ended
        FROM interests f
        JOIN items g ON g.id=f.give JOIN items i ON i.id=f.target
        WHERE g.id=? AND g.owner=? AND g.exchanged=0 AND ${published("i")}
@@ -135,6 +147,29 @@ export function d1Discovery(db: Database): DiscoveryRepository {
         .bind(itemId, owner)
         .all();
       return parse(array(liked), results);
+    },
+    async viewpointOn(owner, targetId) {
+      const row = await client
+        .prepare(`SELECT EXISTS (SELECT 1 FROM items WHERE id=? AND owner=?) mine,
+       (SELECT p.id FROM participants m JOIN proposals p ON p.id=m.proposal
+        WHERE m.owner=? AND m.receive=? AND p.status='accepted') exchange,
+       EXISTS (SELECT 1 FROM items i
+        WHERE i.owner=? AND i.exchanged=0 AND NOT (${published("i")})) unpublished`)
+        .bind(targetId, owner, owner, targetId, owner)
+        .first();
+      return parse(viewpoint, row);
+    },
+    async offeredPairs(owner, targetId) {
+      const { results } = await client
+        .prepare(`SELECT g.id,g.title,g.description,g.photo,g.video,
+       ${openMatchOf("g.id", "t.id")} "match", ${declined("g.id", "t.id")} declined,
+       EXISTS (SELECT 1 FROM interests WHERE give=g.id AND target=t.id) liked,
+       EXISTS (SELECT 1 FROM interests WHERE give=t.id AND target=g.id) wantsYours
+       FROM items g JOIN items t ON t.id=?
+       WHERE g.owner=? AND ${published("g")} ORDER BY g.created_at,g.id`)
+        .bind(targetId, owner)
+        .all();
+      return parse(array(pair), results);
     },
     async hasPassed(owner, itemId) {
       const row = await client

@@ -18,6 +18,7 @@ import {
 import type { InferOutput } from "valibot";
 import { itemId, itemIdInput, itemView, normalize, tags, tagsInput, text } from "../item/domain.ts";
 import { proposalId } from "../exchange/domain.ts";
+import type { ProposalId } from "../exchange/domain.ts";
 import { some } from "../shared/domain.ts";
 import { stopWords } from "./stop-words.ts";
 
@@ -59,11 +60,87 @@ export const swipeInput = strictObject({
 });
 export const card = object({ ...itemView.entries, tags, wantsYours: some });
 export type Card = InferOutput<typeof card>;
+const openMatch = nullable(pipe(string(), parseJson(), object({ proposalId, answered: some })));
 export const liked = object({
   ...itemView.entries,
-  match: nullable(pipe(string(), parseJson(), object({ proposalId, answered: some }))),
+  match: openMatch,
   ended: some,
 });
+
+export const pair = object({
+  ...itemView.entries,
+  match: openMatch,
+  declined: some,
+  liked: some,
+  wantsYours: some,
+});
+type Pair = InferOutput<typeof pair>;
+export const viewpoint = object({
+  mine: some,
+  exchange: nullable(proposalId),
+  unpublished: some,
+});
+
+type Standing =
+  | { stage: "matched"; proposalId: ProposalId; answered: boolean }
+  | { stage: "liked" }
+  | { stage: "open"; wantsYours: boolean }
+  | { stage: "declined" };
+type Offer = InferOutput<typeof itemView> & { standing: Standing };
+export type Relation =
+  | { kind: "mine" }
+  | { kind: "exchanged"; proposalId: ProposalId }
+  | { kind: "nothing_to_give"; unpublished: boolean }
+  | { kind: "dealable"; offers: [Offer, ...Array<Offer>] };
+
+function standingOf({
+  match,
+  declined,
+  liked,
+  wantsYours,
+}: Omit<Pair, keyof typeof itemView.entries>): Standing {
+  if (match) {
+    return { stage: "matched", ...match };
+  }
+  if (declined) {
+    return { stage: "declined" };
+  }
+  return liked ? { stage: "liked" } : { stage: "open", wantsYours };
+}
+
+function lateness({ standing }: { standing: Standing }) {
+  switch (standing.stage) {
+    case "matched":
+      return standing.answered ? 1 : 0;
+    case "liked":
+      return 2;
+    case "open":
+      return standing.wantsYours ? 3 : 4;
+    case "declined":
+      return 5;
+  }
+}
+
+export function relationFrom(
+  { mine, exchange, unpublished }: InferOutput<typeof viewpoint>,
+  pairs: ReadonlyArray<Pair>,
+): Relation {
+  if (mine) {
+    return { kind: "mine" };
+  }
+  if (exchange) {
+    return { kind: "exchanged", proposalId: exchange };
+  }
+  const [first, ...others] = pairs
+    .map(({ match, declined, liked, wantsYours, ...item }) => ({
+      ...item,
+      standing: standingOf({ match, declined, liked, wantsYours }),
+    }))
+    .toSorted((a, b) => lateness(a) - lateness(b));
+  return first
+    ? { kind: "dealable", offers: [first, ...others] }
+    : { kind: "nothing_to_give", unpublished };
+}
 
 const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
 export function searchTerms({

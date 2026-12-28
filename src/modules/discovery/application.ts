@@ -2,7 +2,15 @@ import type { InferOutput } from "valibot";
 import type { MatchIfMutual } from "../matching/domain.ts";
 import { err, ok } from "../shared/domain.ts";
 import type { OwnerId } from "../shared/domain.ts";
-import { browseTerms, candidateTerms, deckSize, emptySearch, searchTerms } from "./domain.ts";
+import type { ItemId } from "../item/domain.ts";
+import {
+  browseTerms,
+  candidateTerms,
+  deckSize,
+  emptySearch,
+  relationFrom,
+  searchTerms,
+} from "./domain.ts";
 import type {
   browseInput,
   candidatesInput,
@@ -35,6 +43,13 @@ export function swipeActions(
       ]);
       const { shown, hasMore } = page(undecided, deckSize);
       return offered ? ok({ cards: shown, hasMore, hasPassed, likes }) : err("item_not_offered");
+    },
+    async relationTo(targetId: ItemId) {
+      const [viewpoint, pairs] = await Promise.all([
+        repo.viewpointOn(owner, targetId),
+        repo.offeredPairs(owner, targetId),
+      ]);
+      return relationFrom(viewpoint, pairs);
     },
     async decide({ decision, ...pair }: InferOutput<typeof swipeInput>) {
       if (decision === "pass") {

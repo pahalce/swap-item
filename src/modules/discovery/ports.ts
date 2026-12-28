@@ -9,8 +9,10 @@ import type {
   Interest,
   InterestInput,
   liked,
+  pair,
   resultItem,
   searchTerms,
+  viewpoint,
 } from "./domain.ts";
 
 type ResultItem = InferOutput<typeof resultItem>;
@@ -34,6 +36,8 @@ export type DiscoveryRepository = {
     query: ReturnType<typeof candidateTerms>,
   ) => Promise<Array<ResultItem>>;
   liked: (owner: OwnerId, itemId: ItemId) => Promise<Array<InferOutput<typeof liked>>>;
+  viewpointOn: (owner: OwnerId, targetId: ItemId) => Promise<InferOutput<typeof viewpoint>>;
+  offeredPairs: (owner: OwnerId, targetId: ItemId) => Promise<Array<InferOutput<typeof pair>>>;
   passWithdrawingLike: (
     owner: OwnerId,
     pair: InterestInput,

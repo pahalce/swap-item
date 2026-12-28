@@ -12,19 +12,25 @@ import { CheckIcon } from "./icons.tsx";
 import { nameOf } from "./item.ts";
 import { Thumbnail } from "./picture.tsx";
 
-export function ItemSelect({
+function Note({ text }: { text: string | null }) {
+  return text ? <small className="block text-label font-normal text-sub">{text}</small> : null;
+}
+
+export function ItemSelect<T extends Item>({
   items,
   selected,
   label,
   className,
   onChange,
+  noteOn,
   children,
 }: {
-  items: ReadonlyArray<Item>;
-  selected: Item;
+  items: ReadonlyArray<T>;
+  selected: T;
   label: string;
   className: string;
   onChange: (id: string) => void;
+  noteOn?: (item: T) => string | null;
   children: ReactNode;
 }) {
   return (
@@ -50,7 +56,10 @@ export function ItemSelect({
             <span className="size-42 flex-none overflow-hidden rounded-small bg-well">
               <Thumbnail item={item} />
             </span>
-            <span className="name-lines-2 min-w-0">{nameOf(item)}</span>
+            <span className="min-w-0">
+              <span className="name-lines-2">{nameOf(item)}</span>
+              <Note text={noteOn?.(item) ?? null} />
+            </span>
             <SelectItemIndicator className="ml-auto text-[1.25rem]">
               <CheckIcon />
             </SelectItemIndicator>

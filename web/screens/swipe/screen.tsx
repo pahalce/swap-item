@@ -15,12 +15,13 @@ import { Thumbnail } from "../../ui/picture.tsx";
 import { Tags } from "../../ui/tags.tsx";
 import { Toasts } from "../../ui/toast.tsx";
 import type { SwipeClient } from "./client.ts";
-import { SwipeDeck, WantsYours } from "./deck.tsx";
+import { SwipeDeck } from "./deck.tsx";
 import { DetailSheet } from "./detail-sheet.tsx";
 import { LikesSheet } from "./likes-sheet.tsx";
 import { MatchDialog } from "./match-dialog.tsx";
 import { useSwipeSession } from "./session.ts";
-import { outlookOf } from "./words.ts";
+import { WantsYours } from "./wants-yours.tsx";
+import { outlookOf, toStart } from "./words.ts";
 
 const firstHint = () => firstTime("swipe-hint", "shown");
 
@@ -151,12 +152,9 @@ function NoOffer({ unpublished }: { unpublished: number }) {
       </a>
     </Message>
   ) : (
-    <Message
-      title="まず、渡す品を登録しましょう"
-      text="ChatGPTやMuseに「出品したい」と伝えて、届いたリンクで動画を撮るだけです。"
-    >
-      <a href="/guide" className={`mt-12 ${buttonStyle("ink")}`}>
-        使い方を見る
+    <Message title={toStart.title} text={toStart.text}>
+      <a href={toStart.next.href} className={`mt-12 ${buttonStyle("ink")}`}>
+        {toStart.next.label}
       </a>
     </Message>
   );

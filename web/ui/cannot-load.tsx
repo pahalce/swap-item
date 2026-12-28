@@ -1,9 +1,10 @@
 import { buttonStyle } from "./button.ts";
 import { Page } from "./frame.tsx";
 import { unansweredSoFar } from "./header.tsx";
+import type { Section } from "./header.tsx";
 import { useNavigation } from "./navigation.tsx";
 
-export function CannotLoad({ section }: { section: "swipe" | "matches" }) {
+export function CannotLoad({ section }: { section: Section }) {
   const { reload } = useNavigation();
   return (
     <Page section={section} unanswered={unansweredSoFar()}>
