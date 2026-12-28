@@ -119,12 +119,15 @@ describe("操作できない理由の案内", () => {
     expect(result).toEqual(rejected("動画がまだ届いていません"));
   });
 
-  it("公開するかを指定せずに登録を頼んだ時、足りない項目名を返して登録しないこと", async () => {
-    const result = await publish("a", book, { searchable: undefined });
+  it.each([{ field: "searchable" }, { field: "preference" }])(
+    "本人の答えの $field を渡さずに登録を頼んだ時、足りない項目名を返して登録しないこと",
+    async ({ field }) => {
+      const result = await publish("a", book, { [field]: undefined });
 
-    expect(result).toEqual(rejected("searchable: "));
-    expect(await call("a", "list_items")).toEqual([]);
-  });
+      expect(result).toEqual(rejected(`${field}: `));
+      expect(await call("a", "list_items")).toEqual([]);
+    },
+  );
 
   it("撮影した動画を取得する前に登録案を出した時、動画の確認を促す理由を返すこと", async () => {
     const { captureId, captureUrl } = parse(

@@ -10,7 +10,7 @@ describe("登録する品の状態", () => {
     { searchable: false, status: "private" },
     { searchable: true, status: "listed" },
   ])("公開の指定が $searchable の時、$status の品になること", ({ searchable, status }) => {
-    const choice = { searchable };
+    const choice = { preference: null, searchable };
 
     const item = draftItem(draft, choice, source);
 
@@ -58,7 +58,7 @@ describe("タグの正規化", () => {
   it("全角・大文字・重複を含むタグを指定した時、同じ表記にそろえて重複を除くこと", () => {
     const input = { ...draft, tags: ["ＣＤ", "cd ", "美品"] };
 
-    const item = draftItem(input, { searchable: false }, source);
+    const item = draftItem(input, { preference: null, searchable: false }, source);
 
     expect(item).toMatchObject({ tags: ["cd", "美品"] });
   });

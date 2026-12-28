@@ -7,7 +7,6 @@ import {
   minLength,
   nullable,
   object,
-  optional,
   parse,
   picklist,
   pipe,
@@ -38,7 +37,7 @@ export const itemDraft = strictObject({
 });
 export type ItemDraft = InferOutput<typeof itemDraft>;
 export const ownerChoice = strictObject({
-  preference: optional(text(500)),
+  preference: nullable(text(500)),
   searchable: boolean(),
 });
 export type OwnerChoice = InferOutput<typeof ownerChoice>;

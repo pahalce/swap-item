@@ -45,6 +45,7 @@ export function setupMcp() {
       captureId,
       confirmationId,
       confirmed: true,
+      preference: null,
       searchable: false,
       ...choice,
     });

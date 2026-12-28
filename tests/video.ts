@@ -77,6 +77,7 @@ export async function finishVideo(
     captureId,
     confirmationId,
     confirmed: true,
+    preference: null,
     searchable: false,
     ...choice,
   });

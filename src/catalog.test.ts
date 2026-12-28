@@ -569,6 +569,7 @@ describe("動画を確認してから会話で登録", () => {
         ...input,
         ...version,
         confirmed,
+        preference: null,
         searchable: false,
       });
     const stale = await register(first, true);

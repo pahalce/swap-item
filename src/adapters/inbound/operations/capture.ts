@@ -52,7 +52,7 @@ export const captureOperations = [
     "review_item",
     {
       description:
-        "品の紹介の案を作る。交換相手は検索や一覧で文だけを読むので、動画に触れず、品そのものを伝える。titleは品名・読めるメーカーと型番、descriptionは外観・付属品・傷・動き、tagsは日本語の特徴。分からないことは書かず本人に尋ねる。顔・住所・製造番号を記載せず価格や動作保証を推測しない。",
+        "品の紹介の案を作る。交換相手のAIは、動画を見ずにこの文だけで品を探し、相手に紹介するので、動画に触れず、品そのものを伝える。titleは品名・読めるメーカーと型番、descriptionは外観・付属品・傷・動き、tagsは日本語の特徴。顔・住所・製造番号を記載せず価格や動作保証を推測しない。",
       inputSchema: strictObject({ captureId, ...itemDraft.entries }),
       annotations: writeHint,
     },
@@ -67,7 +67,7 @@ export const captureOperations = [
         captureId,
         confirmationId,
         draft,
-        next: "案を本人に見せ、相手が判断するのに足りない点、ほしい品、公開するか、登録してよいかを1回でまとめて尋ね、返事を待つ。動画は音声ごと掲載され、公開すると動画と案がログインした利用者全員に見える。相手が動画で品を判断できなければ、prepare_itemでの撮り直しも選んでもらう。prepare_itemのexpiresAtを過ぎると動画は破棄される。",
+        next: "案を本人に見せ、相手が判断するのに足りない点、ほしい品、公開するか、登録してよいかを1回でまとめて尋ね、返事を待つ。動画は音声ごと掲載され、公開すると動画と案がログインした利用者全員に見える。相手が動画で品を判断できなければ、prepare_itemでの撮り直しも選んでもらう。",
       });
     },
   ),
@@ -75,7 +75,7 @@ export const captureOperations = [
     "register_item",
     {
       description:
-        "最新の案と公開するかに本人が明示的に同意した後だけ、その案と元動画を登録する。撮影の確定は登録への同意ではない。案を変える時はreview_itemからやり直す。preferenceは本人だけに見える希望メモで、ほしい品を探す時の手がかりになる。searchable=falseは非公開で、公開するまでマッチしない。",
+        "最新の案と公開するかに本人が明示的に同意した後だけ、その案と元動画を登録する。撮影の確定は登録への同意ではない。案を変える時はreview_itemからやり直す。preferenceは本人だけに見える希望メモで、ほしい品を探す時の手がかりになる。なければnull。searchable=falseは非公開で、公開するまでマッチしない。",
       inputSchema: strictObject({
         captureId,
         confirmationId: secret,
