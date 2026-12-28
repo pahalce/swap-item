@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { rejected, setupMcp } from "../tests/mcp.ts";
+import { handover } from "../web/handover.ts";
 
 const { call, list, match, vote } = setupMcp();
 
@@ -38,6 +39,25 @@ describe("マッチと返事", () => {
       { status: "交換成立", receive: { url: expect.any(String) } },
     ]);
   });
+
+  it.each([
+    { name: "マッチの一覧", tool: "list_proposals", args: {}, answer: [{ handover }] },
+    {
+      name: "品の検索",
+      tool: "search_items",
+      args: { query: "時計" },
+      answer: { unansweredMatches: [{ handover }] },
+    },
+  ])(
+    "返事をする前のマッチを $name で受け取った時、受け渡しができるかも分かること",
+    async ({ tool, args, answer }) => {
+      await matched();
+
+      const received = await call("a", tool, args);
+
+      expect(received).toMatchObject(answer);
+    },
+  );
 
   it("一人が「交換しない」と返事をした時、どちらの返事かが双方に分かり、返事を変えられず、「ほしい」に入れ直してもマッチしないこと", async () => {
     const itemId = await list("a", "本");

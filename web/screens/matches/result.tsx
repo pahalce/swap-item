@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import type { MatchesData, Offer } from "../../contract.ts";
+import { handover } from "../../handover.ts";
 import { buttonStyle } from "../../ui/button.ts";
 import { Clauses } from "../../ui/clauses.tsx";
 import { detailsOf, nameOf } from "../../ui/item.ts";
@@ -11,7 +12,7 @@ import { stateOf } from "./model.ts";
 import { WholeItemButton } from "./whole-item.tsx";
 import { Between, Tile } from "./pair.tsx";
 import type { Role } from "../../ui/travels.ts";
-import { onwardFrom, outcomeOf, stillNoHandover } from "./words.ts";
+import { onwardFrom, outcomeOf } from "./words.ts";
 
 type Scene = "quiet" | "arriving" | "answered";
 
@@ -123,7 +124,7 @@ export function Result({
       </section>
       {accepted ? (
         <p className="mx-8 mt-14 mb-4 text-center text-note text-sub">
-          <Clauses of={stillNoHandover} />
+          <Clauses of={handover} />
         </p>
       ) : null}
       <Link href={href} ready className={`mt-12 w-full ${buttonStyle("ink")}`}>

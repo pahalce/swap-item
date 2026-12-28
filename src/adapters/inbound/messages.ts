@@ -1,3 +1,4 @@
+import { handover } from "../../../web/handover.ts";
 import type { Draft } from "../../modules/capture/domain.ts";
 import type { emptySearch, Interest } from "../../modules/discovery/domain.ts";
 import type { Offer } from "../../modules/exchange/domain.ts";
@@ -94,6 +95,13 @@ export function searchHint(empty: ReturnType<typeof emptySearch>) {
 export const noMoreCandidates =
   "この品をほしい人の品で、新しく紹介できるものはありません。excludeItemIdsで指定した品、本人が見送った品、マッチした品などは除いています。この品をほしい人がほかにいる場合もあるため、本人に「ほしい人がいない」とは伝えないでください。マッチした品はlist_proposalsで確認できます。ほかの品も探す場合は、browse_itemsやsearch_itemsを使い、本人が希望した品をregister_interestで「ほしい」に入れてください。";
 
+export const filming = {
+  subject: "全体・型番・傷・動く様子をゆっくり映してください。",
+  length: "動画は10〜20秒が目安です。",
+  privacy:
+    "公開すると、ログインした全員に音声ごと見えます。顔・住所・製造番号は映さないでください。",
+};
+
 export function draftVisibility(draft: Draft) {
   return draft.searchable ? "ログインした利用者に公開" : "本人だけ";
 }
@@ -127,6 +135,7 @@ export function describeMatch(origin: string, offer: Offer) {
   return {
     id: offer.id,
     status: matchStatus(offer),
+    handover,
     give: withUrl(origin, withoutMedia(offer.give)),
     receive: viewable ? withUrl(origin, receive) : receive,
     matchUrl: new URL("/items/proposals/" + offer.id, origin).href,
