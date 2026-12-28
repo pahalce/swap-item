@@ -19,6 +19,7 @@ test("ほかの人の品のリンクを開いた時、キーボードだけで�
   await page.goto(url);
   const want = page.getByRole("button", { name: "ほしい", exact: true });
   await expect(page.getByText("相手はあなたの品がほしい")).toBeVisible();
+  await expect(want.and(page.locator(":not([inert])"))).toBeVisible();
 
   await test.step("押すと、その場でマッチする", async () => {
     await want.press("Enter");
