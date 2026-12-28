@@ -37,9 +37,9 @@ describe("公開の設定", () => {
     const hidden = await me.call("set_visibility", { itemId, searchable: false });
     const afterwards = await browse();
 
-    expect(published).toMatchObject({ id: itemId, status: "listed", nextActions: [] });
+    expect(published).toMatchObject({ id: itemId, status: "公開中", nextActions: [] });
     expect(whilePublished).toEqual([itemId]);
-    expect(hidden).toMatchObject({ id: itemId, status: "private" });
+    expect(hidden).toMatchObject({ id: itemId, status: "非公開" });
     expect(afterwards).toEqual([]);
   });
 
@@ -52,7 +52,9 @@ describe("公開の設定", () => {
 
     await me.call("set_visibility", { itemId, searchable: true });
 
-    expect(await me.call("list_proposals")).toMatchObject([{ status: "pending" }]);
+    expect(await me.call("list_proposals")).toMatchObject([
+      { status: expect.stringContaining("本人の返事待ち") },
+    ]);
     expect(targets(await other.call("list_interests"))).toEqual([itemId]);
   });
 });
@@ -65,8 +67,8 @@ async function candidate() {
   return { me, pair: { itemId, targetId } };
 }
 
-describe("交換候補", () => {
-  it("他人が候補の解除を求めた時、候補が残ること", async () => {
+describe("「ほしい」に入れた品", () => {
+  it("他人が「ほしい」から外すよう求めた時、「ほしい」に残ること", async () => {
     const { me, pair } = await candidate();
     const stranger = await connected();
 
@@ -76,7 +78,7 @@ describe("交換候補", () => {
     expect(targets(await me.call("list_interests"))).toEqual([pair.targetId]);
   });
 
-  it("候補の品が別の人と交換済みになった時、候補の一覧から消えること", async () => {
+  it("「ほしい」に入れた品が別の人と交換済みになった時、「ほしい」の一覧から消えること", async () => {
     const { me, pair } = await candidate();
     await d1.db.prepare("UPDATE items SET exchanged=1 WHERE id=?").bind(pair.targetId).run();
 
@@ -91,7 +93,7 @@ describe("交換相手の動画と写真", () => {
     { status: "accepted", expected: 200 },
     { status: "cancelled", expected: 404 },
   ] as const)(
-    "非公開の品を受け取る提案が $status の時、動画の閲覧に $expected を返すこと",
+    "非公開の品を受け取るマッチが $status の時、動画の閲覧に $expected を返すこと",
     async ({ status, expected }) => {
       const me = await connected();
       const id = crypto.randomUUID();
@@ -194,7 +196,7 @@ describe("AIに渡す品のURL", () => {
   );
 });
 
-describe("検索と候補の並び", () => {
+describe("検索と一覧の並び", () => {
   it("一致する語の数が違う品がある時、多く一致する品から返すこと", async () => {
     const me = await connected();
     const one = await storeItem(d1.db, { id: "a", owner: "other", tags: ["ケトル"] });
@@ -216,7 +218,7 @@ describe("検索と候補の並び", () => {
     expect(found(byTag)).toEqual([cd]);
   });
 
-  it("候補が表示件数を超える時、続きがあると伝え、除外した品は返さないこと", async () => {
+  it("自分の品をほしい人の品が表示件数を超える時、続きがあると伝え、除外した品は返さないこと", async () => {
     const me = await connected();
     const itemId = await storeItem(d1.db, { owner: me.owner, tags: ["本"] });
     for (const title of ["時計1", "時計2"]) {
@@ -224,10 +226,10 @@ describe("検索と候補の並び", () => {
       const offered = await storeItem(d1.db, { owner, title, tags: ["時計"] });
       await call("register_interest", { itemId: offered, targetId: itemId });
     }
-    const page = object({ candidates: array(object({ id: string() })) });
+    const page = object({ items: array(object({ id: string() })) });
 
     const first = await me.call("find_exchange_candidates", { itemId, limit: 1 });
-    const seen = ids(parse(page, first).candidates);
+    const seen = ids(parse(page, first).items);
     const next = await me.call("find_exchange_candidates", {
       itemId,
       limit: 1,
@@ -237,11 +239,11 @@ describe("検索と候補の並び", () => {
     expect(first).toMatchObject({ hasMore: true });
     expect(next).toMatchObject({ hasMore: false });
     expect(seen).toHaveLength(1);
-    expect(ids(parse(page, next).candidates)).toHaveLength(1);
-    expect(ids(parse(page, next).candidates)).not.toEqual(seen);
+    expect(ids(parse(page, next).items)).toHaveLength(1);
+    expect(ids(parse(page, next).items)).not.toEqual(seen);
   });
 
-  it("提案が4件ある時、検索のおすすめには新しい3件だけを返し、一覧は新しい順にすること", async () => {
+  it("返事待ちのマッチが4件ある時、検索には新しい3件だけを返し、一覧は新しい順にすること", async () => {
     const me = await connected();
     const titles = ["1番目", "2番目", "3番目", "4番目"];
     for (const [createdAt, title] of titles.entries()) {
@@ -258,12 +260,12 @@ describe("検索と候補の並び", () => {
 
     const newestFirst = titles.toReversed();
     expect(received(all)).toEqual(newestFirst);
-    expect(received(parse(object({ recommendations: offers }), search).recommendations)).toEqual(
-      newestFirst.slice(0, 3),
-    );
+    expect(
+      received(parse(object({ unansweredMatches: offers }), search).unansweredMatches),
+    ).toEqual(newestFirst.slice(0, 3));
   });
 
-  it("終わった提案だけがある時、報告の未回答と返事待ちが0件になること", async () => {
+  it("終わったマッチだけがある時、報告の本人と相手の返事待ちが0件になること", async () => {
     const me = await connected();
     const give = await storeItem(d1.db, { owner: me.owner, tags: ["本"] });
     const receive = await storeItem(d1.db, { owner: "other", tags: ["時計"] });

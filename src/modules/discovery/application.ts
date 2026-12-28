@@ -102,7 +102,7 @@ export function discoveryActions(
       const query = candidateTerms(input);
       const rows = await repo.wantingMineWithOneExtra(owner, input.itemId, query);
       const { shown, hasMore } = page(rows, query.limit);
-      return ok({ candidates: shown, hasMore });
+      return ok({ items: shown, hasMore });
     },
     async registerInterest(pair: InterestInput) {
       if (!(await repo.register(owner, pair, newId()))) {

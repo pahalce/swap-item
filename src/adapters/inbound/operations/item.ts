@@ -9,7 +9,7 @@ export const itemOperations = [
     "list_items",
     {
       description:
-        "本人の登録品と公開・成立の状況を確認する。preferenceは本人だけに見える希望メモで、ほしい品を探す時の手がかりにする。statusはprivate（非公開でマッチしない）、listed（公開中で、ほかの利用者が「ほしい」に入れられる）、exchanged（交換済み）。nextActionsは未完了の手順。",
+        "本人の登録品と公開・成立の状況を確認する。preferenceは本人だけに見える希望メモで、ほしい品を探す時の手がかりにする。nextActionsは未完了の手順。",
       inputSchema: strictObject({}),
       annotations: { readOnlyHint: true },
     },

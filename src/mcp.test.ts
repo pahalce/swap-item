@@ -51,7 +51,7 @@ describe("交換基盤", () => {
     });
   });
 
-  it("別の利用者が品物や提案のIDを指定した時、閲覧も変更もできないこと", async () => {
+  it("別の利用者が品物やマッチのIDを指定した時、閲覧も変更もできないこと", async () => {
     const itemId = await list("a", "本");
     const id = await match("a", itemId, "b", await list("b", "時計"));
 
@@ -62,7 +62,9 @@ describe("交換基盤", () => {
     expect(decision).toEqual(rejected("返事ができるマッチが見つかりません"));
     expect(await call("c", "list_items")).toEqual([]);
     expect(await call("c", "list_proposals")).toEqual([]);
-    expect(await call("a", "list_proposals")).toMatchObject([{ status: "pending" }]);
+    expect(await call("a", "list_proposals")).toMatchObject([
+      { status: expect.stringContaining("本人の返事待ち") },
+    ]);
   });
 
   it("MCPのツールを取得した時、18操作すべてを説明と入力の形つきで利用できること", async () => {
@@ -185,12 +187,12 @@ describe("自由探索と、自分の品をほしい人", () => {
   it.each([
     {
       searchable: false,
-      expected: { status: "private", nextActions: [{ action: "set_visibility" }] },
+      expected: { status: "非公開", nextActions: [{ action: "set_visibility" }] },
       found: false,
     },
     {
       searchable: true,
-      expected: { status: "listed", nextActions: [] },
+      expected: { status: "公開中", nextActions: [] },
       found: true,
     },
   ])(
@@ -258,7 +260,7 @@ describe("自由探索と、自分の品をほしい人", () => {
     const result = await call("a", "find_exchange_candidates", { itemId });
 
     expect(result).toEqual({
-      candidates: [
+      items: [
         { id: watch, title: "時計", description: "時計", tags: ["時計"], url: expect.any(String) },
       ],
       hasMore: false,
@@ -297,7 +299,7 @@ describe("自由探索と、自分の品をほしい人", () => {
       },
     },
   ])(
-    "交換の候補が0件の時、ほしい人がいないと決めつけずに、次の手順を案内すること（$condition）",
+    "紹介できる品が0件の時、ほしい人がいないと決めつけずに、次の手順を案内すること（$condition）",
     async ({ prepare }) => {
       const itemId = await list("a", "文庫本");
       const input = await prepare(itemId, await list("b", "時計"));
@@ -305,7 +307,7 @@ describe("自由探索と、自分の品をほしい人", () => {
       const result = await call("a", "find_exchange_candidates", { itemId, ...input });
 
       expect(result).toEqual({
-        candidates: [],
+        items: [],
         hasMore: false,
         hint: expect.stringMatching(
           /「ほしい人がいない」とは伝えないでください.*register_interest/u,
