@@ -6,7 +6,13 @@ import {
   searchInput,
 } from "../../../modules/discovery/domain.ts";
 import { ok } from "../../../modules/shared/domain.ts";
-import { noMoreCandidates, searchHint, withVideoLinks } from "../messages.ts";
+import {
+  describeInterest,
+  describeOffer,
+  noMoreCandidates,
+  searchHint,
+  withUrl,
+} from "../messages.ts";
 import { operation } from "../operation.ts";
 
 export const discoveryOperations = [
@@ -23,11 +29,14 @@ export const discoveryOperations = [
       if (!result.ok) {
         return result;
       }
-      const { empty, ...found } = result.value;
+      const { empty, items, nextOffset } = result.value;
       return ok({
-        ...found,
+        items: items.map((item) => withUrl(actions.origin, item)),
+        nextOffset,
         ...(empty ? { hint: searchHint(empty) } : null),
-        recommendations: withVideoLinks(actions.origin, await actions.recommendations()),
+        recommendations: (await actions.recommendations()).map((offer) =>
+          describeOffer(actions.origin, offer),
+        ),
       });
     },
   ),
@@ -39,7 +48,10 @@ export const discoveryOperations = [
       inputSchema: browseInput,
       annotations: { readOnlyHint: true },
     },
-    async (input, actions) => ok(await actions.browseItems(input)),
+    async (input, actions) => {
+      const { items, hasMore } = await actions.browseItems(input);
+      return ok({ items: items.map((item) => withUrl(actions.origin, item)), hasMore });
+    },
   ),
   operation(
     "find_exchange_candidates",
@@ -54,9 +66,11 @@ export const discoveryOperations = [
       if (!result.ok) {
         return result;
       }
+      const { candidates, hasMore } = result.value;
       return ok({
-        ...result.value,
-        ...(result.value.candidates.length ? null : { hint: noMoreCandidates }),
+        candidates: candidates.map((item) => withUrl(actions.origin, item)),
+        hasMore,
+        ...(candidates.length ? null : { hint: noMoreCandidates }),
       });
     },
   ),
@@ -78,7 +92,12 @@ export const discoveryOperations = [
       inputSchema: strictObject({}),
       annotations: { readOnlyHint: true },
     },
-    async (_, actions) => ok(await actions.listInterests()),
+    async (_, actions) =>
+      ok(
+        (await actions.listInterests()).map((interest) =>
+          describeInterest(actions.origin, interest),
+        ),
+      ),
   ),
   operation(
     "remove_interest",

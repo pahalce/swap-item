@@ -1,8 +1,8 @@
 import type { Draft } from "../../modules/capture/domain.ts";
-import type { emptySearch } from "../../modules/discovery/domain.ts";
+import type { emptySearch, Interest } from "../../modules/discovery/domain.ts";
 import type { Offer } from "../../modules/exchange/domain.ts";
 import { maxActiveItems } from "../../modules/item/domain.ts";
-import type { Item } from "../../modules/item/domain.ts";
+import type { Item, ItemId } from "../../modules/item/domain.ts";
 
 export const errorMessages = {
   invalid_tags: "タグを登録できません。1〜20個、それぞれ64字以内で指定してください。",
@@ -35,9 +35,36 @@ export const unexpectedFailure = "処理できませんでした。少し待っ�
 
 export type ErrorCode = keyof typeof errorMessages;
 
-export function describeItem(item: Item) {
+const itemUrl = (origin: string, id: ItemId) => new URL("/items/" + id, origin).href;
+
+export const withUrl = <T extends { id: ItemId }>(origin: string, item: T) => ({
+  ...item,
+  url: itemUrl(origin, item.id),
+});
+
+export const describeInterest = (origin: string, interest: Interest) => ({
+  ...interest,
+  url: itemUrl(origin, interest.targetId),
+});
+
+function withoutMedia<T extends Pick<Item, "photo" | "video">>(item: T) {
+  const { photo: _photo, video: _video, ...rest } = item;
+  return rest;
+}
+
+export function describeOffer(origin: string, offer: Offer) {
+  const { viewable, ...receive } = withoutMedia(offer.receive);
   return {
-    ...item,
+    ...offer,
+    proposalUrl: new URL("/items/proposals/" + offer.id, origin).href,
+    give: withUrl(origin, withoutMedia(offer.give)),
+    receive: viewable ? withUrl(origin, receive) : receive,
+  };
+}
+
+export function describeItem(origin: string, item: Item) {
+  return {
+    ...withUrl(origin, withoutMedia(item)),
     nextActions:
       item.status === "private"
         ? [
@@ -79,22 +106,4 @@ export const filming = {
 
 export function draftVisibility(draft: Draft) {
   return draft.searchable ? "ログインした利用者に公開" : "本人だけ";
-}
-
-export function withVideoLinks(origin: string, offers: ReadonlyArray<Offer>) {
-  return offers.map((given) => {
-    const offer = {
-      ...given,
-      proposalUrl: new URL("/items/proposals/" + given.id, origin).href,
-    };
-    return offer.receive.video && (offer.status === "pending" || offer.status === "accepted")
-      ? {
-          ...offer,
-          receive: {
-            ...offer.receive,
-            videoUrl: new URL("/items/watch/" + offer.receive.id, origin).href,
-          },
-        }
-      : offer;
-  });
 }
