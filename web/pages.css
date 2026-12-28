@@ -315,8 +315,18 @@
     margin-top: 12px;
     color: var(--color-ink);
   }
+  #camera:has(video:not([hidden])) {
+    display: flex;
+    flex-direction: column;
+    min-height: min(100dvh - 9.5rem, 36rem);
+  }
   #camera video {
-    height: 420px;
+    flex: 1 1 0;
+    min-height: 8.5rem;
+    max-height: none;
+  }
+  #before p {
+    color: var(--color-ink);
   }
   #message:empty {
     display: none;

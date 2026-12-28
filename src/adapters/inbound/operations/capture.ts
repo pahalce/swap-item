@@ -2,7 +2,7 @@ import { brand, literal, pipe, regex, strictObject, string } from "valibot";
 import { captureLifetimeMs, videoAccessLifetimeMs } from "../../../modules/capture/domain.ts";
 import { registerItem } from "../../../modules/item/domain.ts";
 import { ok } from "../../../modules/shared/domain.ts";
-import { describeItem, draftVisibility } from "../messages.ts";
+import { describeItem, draftVisibility, filming } from "../messages.ts";
 import { operation } from "../operation.ts";
 
 const secret = pipe(string(), regex(/^[a-f0-9]{64}$/));
@@ -22,13 +22,12 @@ export const captureOperations = [
       annotations: writeHint,
     },
     async (_, actions) => {
-      const { token, captureId, expiresAt } = await actions.prepare();
+      const { token, captureId } = await actions.prepare();
       return ok({
         status: "awaiting_video",
         captureId,
-        expiresAt,
         captureUrl: new URL("/capture/" + token, actions.origin).href,
-        instructions: `リンクは${captureLifetimeMs / 60_000}分間有効で、撮影から内容の確認・登録までをこの時間内に終える必要があります。専用リンクで全体、型番、傷、動く様子を10〜20秒ほど撮影してください。映像と音声は仮保存され、AIが確認します。動画を送ったら、この会話で「撮影したよ」と伝えてください。登録するのは、内容に同意してもらった後です。期限を過ぎると動画は破棄され、撮り直しになります。`,
+        instructions: `${filming.subject}${filming.length}${filming.audience}動画を送ったら、この会話で「撮影したよ」と伝えてください。AIが動画を確認して登録案を作ります。登録するか、公開するかは、案を見て決められます。リンクは${captureLifetimeMs / 60_000}分間有効です。続けて登録まで進められない時は、後で新しいリンクから撮影できます。`,
         next: videoInstructions,
       });
     },
@@ -73,7 +72,7 @@ export const captureOperations = [
         confirmationId,
         draft,
         visibility: draftVisibility(draft),
-        next: "本人にタイトル・説明・タグ・希望メモ・公開範囲と、元動画が音声ごと掲載されることを示し、登録してよいか尋ねて返事を待つ。撮影の確定は登録への同意ではない。prepare_itemのexpiresAtを過ぎると動画は破棄されるため、それまでに同意を得て登録する。",
+        next: "本人にタイトル・説明・タグ・希望メモ・公開範囲と、元動画が音声ごと掲載されることを示し、登録してよいか尋ねて返事を待つ。撮影の確定は登録への同意ではない。",
       });
     },
   ),

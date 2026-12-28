@@ -92,6 +92,13 @@ describe("チャットでの動画解析", () => {
     expect(guide).toHaveProperty("captureUrl");
     expect(await call(user, "list_items")).toEqual([]);
   });
+  it("撮影リンクを渡す時、動画が音声も含めてだれに見えるかを、撮る前に伝えられること", async () => {
+    const guide = await call("a", "prepare_item");
+
+    expect(guide).toMatchObject({
+      instructions: expect.stringMatching(/公開.*音声.*利用者/),
+    });
+  });
   it("動画解析結果と交換希望を登録した時、タイトルで検索できて希望は本人にだけ表示されること", async () => {
     const videoAnalysis = {
       title: "青いフィルムカメラ",

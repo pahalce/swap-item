@@ -70,6 +70,12 @@ export function searchHint(empty: ReturnType<typeof emptySearch>) {
 export const noMoreCandidates =
   "新しく紹介できる候補はありません。excludeItemIdsで指定した品、本人が見送った品、マッチした品などは候補から除いています。この品をほしい人がほかにいる場合もあるため、本人に「ほしい人がいない」とは伝えないでください。マッチした品はlist_proposalsで確認できます。ほかの品も探す場合は、browse_itemsやsearch_itemsを使い、本人が希望した品をregister_interestで「ほしい」に入れてください。";
 
+export const filming = {
+  subject: "全体・型番・傷・動く様子をゆっくり映してください。",
+  length: "10〜20秒が目安です。",
+  audience: "品を公開すると、動画は音声も含めて、ログインした利用者全員に見えます。",
+};
+
 export function draftVisibility(draft: Draft) {
   return draft.searchable ? "ログインした利用者に公開" : "本人だけ";
 }

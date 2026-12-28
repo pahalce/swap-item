@@ -4,6 +4,7 @@ import { doubleTapMs } from "../../../web/ui/double-tap.ts";
 import { panelStyle, titleTop } from "../../../web/ui/frame-style.ts";
 import { detailsOf, nameOf } from "../../../web/ui/item.ts";
 import { layout } from "./layout.ts";
+import { filming } from "./messages.ts";
 import type { MatchingReport } from "../../modules/matching/domain.ts";
 import { html, raw } from "hono/html";
 import { videoPath } from "../../edge/media-keys.ts";
@@ -99,8 +100,12 @@ export function capturePage(nonce: string) {
     html`<section class="panel media ${panelStyle}">
         <div id="camera">
           <h1 id="heading" tabindex="-1" aria-describedby="message">品を撮影</h1>
-          <p id="hint">全体・型番・傷・動く様子をゆっくり映してください。</p>
+          <p id="hint">${filming.subject}</p>
           <video playsinline muted autoplay hidden></video>
+          <div id="before">
+            <p>${filming.length}</p>
+            <p>${filming.audience}</p>
+          </div>
           <p id="message" role="status">カメラを許可してください。</p>
           <button class="${buttonStyle("ink")}" id="record" hidden>撮影を開始</button>
           <input id="file" type="file" accept="video/*" capture="environment" hidden />
@@ -176,7 +181,7 @@ function preview(blob){
  clip=blob;
  still=stillOfPreview();
  el("heading").textContent="この動画で送りますか？";
- el("hint").hidden=true;
+ el("hint").hidden=el("before").hidden=true;
  el("record").hidden=el("native").hidden=true;
  el("retry").hidden=false;
  video.hidden=video.autoplay=video.muted=false;
@@ -218,6 +223,7 @@ async function openCamera(){
  el("native").focus({preventScroll:true});
  return;
  }
+ el("before").hidden=true;
  el("record").textContent="停止";
  let seconds=0;
  message("0 / 30 秒");
