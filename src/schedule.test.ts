@@ -20,7 +20,10 @@ async function uploadedCapture(id: string, expiresAt: number) {
   ]);
 }
 
-const countConnections = () => d1.db.prepare("SELECT count(*) AS n FROM oauth_records").first("n");
+const connectionKeys = async () => {
+  const { results } = await d1.db.prepare("SELECT key FROM oauth_records").all<{ key: string }>();
+  return results.map(({ key }) => key);
+};
 
 describe("定期実行", () => {
   afterEach(() => {
@@ -42,12 +45,12 @@ describe("定期実行", () => {
   it("AIとの接続が期限を過ぎた時、接続の記録を消すこと", async () => {
     await member();
     await runSchedule(env());
-    const before = await countConnections();
+    const before = await connectionKeys();
     vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 200 * days });
 
     await runSchedule(env());
 
-    expect(before).toBeGreaterThan(0);
-    expect(await countConnections()).toBe(0);
+    expect(before.length).toBeGreaterThan(1);
+    expect(await connectionKeys()).toEqual(["client:muse"]);
   });
 });

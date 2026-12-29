@@ -3,7 +3,15 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { setupTestD1 } from "../tests/d1.ts";
 import { googleEnv } from "../tests/fake-google.ts";
 import { cookies, origin, setupGoogle } from "../tests/google.ts";
-import { chatgpt, claude, grokBot, grokBotRegisters, muse, oauthClient } from "../tests/oauth.ts";
+import {
+  authorizePathAs,
+  chatgpt,
+  claude,
+  grokBot,
+  grokBotRegisters,
+  muse,
+  oauthClient,
+} from "../tests/oauth.ts";
 
 const d1 = setupTestD1();
 const google = setupGoogle();
@@ -73,6 +81,29 @@ describe("AIからの接続の開始", () => {
     expect(response.status).toBe(400);
     expect(JSON.stringify(warn.mock.calls)).toContain(redirectUri);
     warn.mockRestore();
+  });
+});
+
+describe("Museの固定のクライアントID", () => {
+  it.each([muse, "https://muse.ai/api/hatch/oauth/callback"])(
+    "登録せずに muse でつなぎ %s へ戻る時、ツールを使えること",
+    async (redirectUri) => {
+      const session = await google.signIn(env());
+
+      const connected = await ai.finish(session, await authorizePathAs("muse", redirectUri));
+
+      expect(await works(connected.access_token)).toBe(200);
+    },
+  );
+
+  it("muse を名乗ってMuse以外へ戻ろうとした時、つながせないこと", async () => {
+    const session = await google.signIn(env());
+    const { path } = await authorizePathAs("muse", chatgpt);
+
+    const response = await ai.request(path, { headers: { Cookie: session } });
+
+    expect(response.status).toBe(400);
+    expect(response.headers.get("Location")).toBeNull();
   });
 });
 

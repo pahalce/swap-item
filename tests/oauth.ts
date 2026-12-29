@@ -47,6 +47,26 @@ export async function callTool(env: object, token: string, name: string, args?: 
   return isError ? { rejected: content[0].text } : (JSON.parse(content[0].text) as unknown);
 }
 
+export async function authorizePathAs(client_id: string, redirectUri: string) {
+  const verifier = crypto.randomUUID() + crypto.randomUUID();
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  const path =
+    "/oauth/authorize?" +
+    new URLSearchParams({
+      response_type: "code",
+      client_id,
+      redirect_uri: redirectUri,
+      state: "client-state",
+      code_challenge: new Uint8Array(digest).toBase64({
+        alphabet: "base64url",
+        omitPadding: true,
+      }),
+      code_challenge_method: "S256",
+      resource: origin + "/mcp",
+    }).toString();
+  return { path, client: { client_id, redirect_uri: redirectUri }, verifier };
+}
+
 export function oauthClient(env: () => object) {
   const context = { waitUntil: () => {}, passThroughOnException: () => {}, props: {} };
   const request = (path: string, init: RequestInit = {}) =>
@@ -68,23 +88,7 @@ export function oauthClient(env: () => object) {
       object({ client_id: string() }),
       await (await register(...registered)).json(),
     );
-    const verifier = crypto.randomUUID() + crypto.randomUUID();
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
-    const path =
-      "/oauth/authorize?" +
-      new URLSearchParams({
-        response_type: "code",
-        client_id,
-        redirect_uri: redirectUri,
-        state: "client-state",
-        code_challenge: new Uint8Array(digest).toBase64({
-          alphabet: "base64url",
-          omitPadding: true,
-        }),
-        code_challenge_method: "S256",
-        resource: origin + "/mcp",
-      }).toString();
-    return { path, client: { client_id, redirect_uri: redirectUri }, verifier };
+    return authorizePathAs(client_id, redirectUri);
   }
   async function answer(path: string, session: string, answer: "allow" | "deny") {
     const page = await request(path, { headers: { Cookie: session } });
@@ -99,7 +103,12 @@ export function oauthClient(env: () => object) {
     return request("/oauth/token", { method: "POST", body: new URLSearchParams(form) });
   }
   async function connect(session: string, redirectUri = chatgpt) {
-    const { path, client, verifier } = await authorizePath(redirectUri);
+    return finish(session, await authorizePath(redirectUri));
+  }
+  async function finish(
+    session: string,
+    { path, client, verifier }: Awaited<ReturnType<typeof authorizePathAs>>,
+  ) {
     const allowed = await answer(path, session, "allow");
     const code = new URL(allowed.headers.get("Location") ?? "").searchParams.get("code") ?? "";
     const form = { grant_type: "authorization_code", code, code_verifier: verifier, ...client };
@@ -116,5 +125,5 @@ export function oauthClient(env: () => object) {
   function mcp(accessToken: string, name: string, args: object = {}) {
     return mcpRequest(env(), accessToken, "tools/call", { name, arguments: args });
   }
-  return { request, register, authorizePath, answer, token, connect, refresh, mcp, tokens };
+  return { request, register, authorizePath, answer, token, connect, finish, refresh, mcp, tokens };
 }

@@ -145,6 +145,7 @@ function connection(origin: string) {
           次の文面をコピーして、Museのチャットに送ります。
           ${request("muse-request", "Museに送る文面", museRequest(origin))}
         </li>
+        <li>クライアントIDを聞かれたら、<code>muse</code>と入れます。</li>
         ${allow} ${confirmReplies}
       </ol>
     </details>
