@@ -127,6 +127,13 @@
       "when": 1798277205846,
       "tag": "0017_drop_unused_match_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1798527107675,
+      "tag": "0018_muse_client",
+      "breakpoints": true
     }
   ]
 }

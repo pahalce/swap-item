@@ -27,7 +27,7 @@ it("記録の期限が過ぎた時、掃除の前でも読めないこと", asyn
   now = 60_000;
 
   const after = await records.get("token:1");
-  const { keys } = await records.list();
+  const { keys } = await records.list({ prefix: "token:" });
 
   expect(before).toBe("有効");
   expect(after).toBeNull();
