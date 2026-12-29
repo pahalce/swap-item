@@ -10,7 +10,7 @@ export const grokBotRegisters = [
   grokBot,
   "http://localhost:8787/callback",
 ];
-export const muse = "https://agent.meta.ai/api/hatch/oauth/callback";
+export const muse = "https://muse.ai/api/hatch/oauth/callback";
 const tokens = object({ access_token: string(), refresh_token: string() });
 
 export function mcpRequest(env: object, token: string, method: string, params: unknown) {

@@ -4,6 +4,9 @@ import { appAt } from "./apps.ts";
 it.each([
   ["https://chatgpt.com/connector/oauth/abc", "ChatGPT"],
   ["https://agent.meta.ai/api/hatch/oauth/callback", "Muse"],
+  ["https://muse.ai/api/hatch/oauth/callback", "Muse"],
+  ["https://notmuse.ai/api/hatch/oauth/callback", undefined],
+  ["https://muse.ai.evil.example/api/hatch/oauth/callback", undefined],
   ["https://claude.ai/api/mcp/auth_callback", "Claude"],
   ["https://claude.com/api/mcp/auth_callback", "Claude"],
   ["https://www.cursor.com/agents/mcp/oauth/callback", "Grok Bot（Cursor）"],

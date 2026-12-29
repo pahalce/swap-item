@@ -38,11 +38,7 @@ const claudeInstallLink = (origin: string) =>
   }).toString();
 
 const museRequest = (origin: string) => `カスタムコネクターを作って。
-名前: swap-item
-種類: リモートMCPサーバー（Streamable HTTP）
 URL: ${origin}/mcp
-認証: OAuth（クライアントは動的登録。クライアントIDやシークレットの入力は不要）
-接続用のログイン画面を開いて。
 つながったら、${firstRequest}。`;
 
 const allow = html`<li>
