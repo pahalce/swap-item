@@ -34,6 +34,7 @@ const liftWidth = 0.8;
 const disarmBelow = 0.85;
 const clickAfterDragMs = 80;
 const hintLean = 56;
+const hintStepMs = 520;
 const hintDelayMs = 700;
 const fillFade = { duration: 200, easing: "cubic-bezier(0.23, 1, 0.32, 1)" };
 const visibleDepth = 2;
@@ -90,7 +91,9 @@ const swipeDeck = definePrimitive({
     let thrownLiftSpeed = 0;
     let focusMessageNext = false;
     let focusPassNext = false;
-    let hints: Array<ReturnType<typeof setTimeout>> = [];
+    let hinting = false;
+    let hintFrame = 0;
+    let hintTimer: ReturnType<typeof setTimeout> | undefined;
     let armed: Decision | null = null;
     let skipAnimation = false;
     let press = { canOpen: true };
@@ -135,8 +138,9 @@ const swipeDeck = definePrimitive({
       context.element(side)?.querySelector<HTMLElement>("[data-fill]") ?? null;
 
     function stopHint() {
-      hints.forEach(clearTimeout);
-      hints = [];
+      hinting = false;
+      cancelAnimationFrame(hintFrame);
+      clearTimeout(hintTimer);
     }
 
     function render() {
@@ -341,6 +345,19 @@ const swipeDeck = definePrimitive({
       }
     }
 
+    function leanInTurn(body: Body, [x, ...rest]: ReadonlyArray<number>) {
+      if (x === undefined) {
+        hinting = false;
+        return;
+      }
+      body.x.to(x, springs.hint, performance.now());
+      run();
+      const onceDrawn = () => leanInTurn(body, rest);
+      hintTimer = setTimeout(() => {
+        hintFrame = requestAnimationFrame(onceDrawn);
+      }, hintStepMs);
+    }
+
     function playHint(body: Body) {
       if (
         isWithinReach(body.el) &&
@@ -350,16 +367,8 @@ const swipeDeck = definePrimitive({
         context.options().hint()
       ) {
         fillFollowsFinger = true;
-        hints = [hintLean, -hintLean, 0, 0].map((x, step) =>
-          setTimeout(() => {
-            body.x.to(x, springs.hint, performance.now());
-            run();
-            const stillAgain = step === 3;
-            if (stillAgain) {
-              hints = [];
-            }
-          }, step * 520),
-        );
+        hinting = true;
+        leanInTurn(body, [hintLean, -hintLean, 0]);
       }
     }
 
@@ -404,10 +413,10 @@ const swipeDeck = definePrimitive({
         stopDrag?.();
         skipAnimation = false;
         const from = { x: body.x.get(), y: body.y.get() };
-        const hinting = hints.length > 0;
+        const caughtHint = hinting;
         stopHint();
         setHolding(true);
-        const caughtInFlight = !hinting && body.x.moving() && Math.hypot(from.x, from.y) > 4;
+        const caughtInFlight = !caughtHint && body.x.moving() && Math.hypot(from.x, from.y) > 4;
         body.x.set(from.x);
         body.y.set(from.y);
         const current = { canOpen: !caughtInFlight };
