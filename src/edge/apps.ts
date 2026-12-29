@@ -3,7 +3,7 @@ const appsByRedirectHost = [
   { name: "Claude", host: /^claude\.(ai|com)$/u },
   { name: "Grok Bot（Cursor）", host: /^www\.cursor\.com$/u },
   { name: "Grok", host: /^grok\.com$/u },
-  { name: "Muse", host: /^([a-z0-9-]+\.)*meta\.ai$/u },
+  { name: "Muse", host: /^(([a-z0-9-]+\.)*meta|muse)\.ai$/u },
 ];
 const listedByGrokBotButNeverAccepted = "cursor://anysphere.cursor-mcp/oauth/callback";
 const ownComputer = new Set(["127.0.0.1", "[::1]", "localhost"]);
