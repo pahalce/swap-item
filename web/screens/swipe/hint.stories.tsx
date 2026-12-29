@@ -175,6 +175,27 @@ export const 押さえていた人: Story = {
   },
 };
 
+const longerThanWholeHintMs = 1700;
+const freezeScreen = () => {
+  const until = performance.now() + longerThanWholeHintMs;
+  let now = 0;
+  while (now < until) {
+    now = performance.now();
+  }
+};
+export const 動く直前に固まった画面: Story = {
+  name: "見本が動く直前に画面がしばらく固まった時、固まった後に見本が動くこと",
+  args: {
+    hint: () => {
+      setTimeout(freezeScreen);
+      return true;
+    },
+  },
+  play: async () => {
+    await expectHint();
+  },
+};
+
 export const 二度目の人: Story = {
   name: "見本が動いた後に開き直した時、見本がもう動かないこと",
   play: async ({ mount }) => {

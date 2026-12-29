@@ -15,18 +15,11 @@ const example = (words: string) => html`<blockquote>${words}</blockquote>`;
 
 const firstRequest = "交換できる品を紹介して";
 
-const chatgptRequest = (origin: string) => `swap-itemをMCPサーバーとして追加して。
-名前: swap-item
-URL: ${origin}/mcp
-「codex mcp add swap-item --url ${origin}/mcp」を実行して、ログイン画面を開いて。
-コマンドを使えない時は、~/.codex/config.toml に追加して、設定の「MCP servers」でログインする方法を教えて。`;
+const chatgptRequest = (origin: string) =>
+  `「codex mcp add swap-item --url ${origin}/mcp」を実行して、ログイン画面を開いて。`;
 
 const grokRequest = (origin: string) => `swap-itemをMCPサーバーとして追加して。
-名前: swap-item
-種類: Remote HTTPS
 URL: ${origin}/mcp
-認証: OAuth（クライアントは動的登録。クライアントIDやシークレットの入力は不要）
-接続用のログイン画面を開いて。
 つながったら、${firstRequest}。`;
 
 const claudeInstallLink = (origin: string) =>
@@ -64,7 +57,7 @@ const copied = (id: string) => html`<p class="note copied" id="${id}-copied" rol
 
 function request(id: string, label: string, words: string) {
   return html`<div class="copy">
-      <textarea id="${id}" aria-label="${label}" rows="7" readonly spellcheck="false">
+      <textarea id="${id}" aria-label="${label}" rows="5" readonly spellcheck="false">
 ${words}</textarea>
       ${copyButton(id, label)}
     </div>
