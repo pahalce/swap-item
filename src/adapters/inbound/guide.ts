@@ -57,7 +57,7 @@ const copied = (id: string) => html`<p class="note copied" id="${id}-copied" rol
 
 function request(id: string, label: string, words: string) {
   return html`<div class="copy">
-      <textarea id="${id}" aria-label="${label}" rows="4" readonly spellcheck="false">
+      <textarea id="${id}" aria-label="${label}" rows="5" readonly spellcheck="false">
 ${words}</textarea>
       ${copyButton(id, label)}
     </div>
