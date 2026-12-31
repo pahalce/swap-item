@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { book, rejected, setupMcp } from "../tests/mcp.ts";
 import { postVideo } from "../tests/video.ts";
+import { handover } from "../web/handover.ts";
 
 const { d1, call, page, publish, list, like, match, vote } = setupMcp();
 
@@ -100,6 +101,11 @@ describe("チャットでの動画解析", () => {
     expect(guide).toMatchObject({ instructions: expect.stringContaining("音声") });
     expect(guide).toMatchObject({ instructions: expect.stringContaining("ログイン") });
     expect(guide).toMatchObject({ instructions: expect.stringContaining("製造番号") });
+  });
+  it("撮影リンクを渡す時、受け渡しができるかを、撮る前に伝えられること", async () => {
+    const guide = await call("a", "prepare_item");
+
+    expect(guide).toMatchObject({ instructions: expect.stringContaining(handover) });
   });
   it("登録案に同意して交換希望を伝えた時、タイトルで検索できて希望は本人にだけ表示されること", async () => {
     const draft = {

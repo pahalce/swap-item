@@ -1,4 +1,5 @@
 import { brand, literal, pipe, regex, strictObject, string } from "valibot";
+import { handover } from "../../../../web/handover.ts";
 import { captureLifetimeMs, videoAccessLifetimeMs } from "../../../modules/capture/domain.ts";
 import { itemDraft, ownerChoice } from "../../../modules/item/domain.ts";
 import { ok } from "../../../modules/shared/domain.ts";
@@ -25,7 +26,7 @@ export const captureOperations = [
         status: "awaiting_video",
         captureId,
         captureUrl: new URL("/capture/" + token, actions.origin).href,
-        instructions: `${filming.subject}${filming.length}${filming.privacy}動画を送ったら、この会話で「撮影したよ」と伝えてください。登録するか、公開するかは、AIが動画から作る登録案を見て決められます。リンクと登録前の動画は、${captureLifetimeMs / 60_000}分たつと消えます。その後は、新しいリンクから撮り直せます。`,
+        instructions: `${handover}${filming.subject}${filming.length}${filming.privacy}動画を送ったら、この会話で「撮影したよ」と伝えてください。登録するか、公開するかは、AIが動画から作る登録案を見て決められます。リンクと登録前の動画は、${captureLifetimeMs / 60_000}分たつと消えます。その後は、新しいリンクから撮り直せます。`,
       });
     },
   ),
