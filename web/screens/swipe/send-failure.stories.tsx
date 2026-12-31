@@ -5,6 +5,7 @@ import type { Deck } from "../../contract.ts";
 import { RequestError } from "../../request-error.ts";
 import { toaster } from "../../ui/toast.tsx";
 import {
+  answeredByHand,
   book,
   card,
   changeOffer,
@@ -67,7 +68,7 @@ export const 外せなかった: Story = {
       await screen.findByRole("button", { name: "フィルムカメラを「ほしい」から外す" }),
     );
 
-    await screen.findByText("通信できませんでした");
+    await screen.findByText("通信できず、「フィルムカメラ」を外せませんでした");
     await expect(
       await screen.findByRole("button", { name: "フィルムカメラを「ほしい」から外す" }),
     ).toBeVisible();
@@ -133,21 +134,6 @@ export const 出し直したカードを戻す: Story = {
   },
 };
 
-type Remaining = { proposalId: string } | null;
-function answeredByHand() {
-  const answers: Array<{ arrive: (match?: Remaining) => void; fail: () => void }> = [];
-  return {
-    answers,
-    sent: (count: number) => waitFor(() => expect(answers).toHaveLength(count)),
-    send: () =>
-      new Promise<Remaining>((resolve, reject) => {
-        answers.push({
-          arrive: (match = null) => resolve(match),
-          fail: () => reject(new RequestError("offline")),
-        });
-      }),
-  };
-}
 export const 二度送れなかったカード: Story = {
   name: "2枚とも送れず、1枚だけ選び直した後に残りがまた送れなかった時、そのカードをまたスワイプできること",
   args: {
@@ -287,7 +273,7 @@ export const 外せないまま戻したカード: Story = {
     await slowRemoval.sent(2);
     slowRemoval.answers[1]?.arrive();
 
-    await screen.findByText("通信できませんでした");
+    await screen.findByText("通信できず、「フィルムカメラ」を外せませんでした");
     await userEvent.click(canvas.getByRole("button", { name: "ほしい 0件" }));
     await screen.findByText("「ほしい」を選んだ品が、ここに並びます。");
   },
@@ -475,7 +461,7 @@ export const 前の渡す品から外した返事: Story = {
     await removals.sent(2);
     removals.answers[1]?.fail();
 
-    await screen.findByText("通信できませんでした");
+    await screen.findByText("通信できず、「フィルムカメラ」を外せませんでした");
     await expect(
       await screen.findByRole("button", { name: "フィルムカメラを「ほしい」から外す" }),
     ).toBeVisible();

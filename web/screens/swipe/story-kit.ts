@@ -46,6 +46,22 @@ export const refuse = (failure: Failure) =>
     throw new RequestError(failure);
   });
 
+type Remaining = { proposalId: string } | null;
+export function answeredByHand() {
+  const answers: Array<{ arrive: (match?: Remaining) => void; fail: () => void }> = [];
+  return {
+    answers,
+    sent: (count: number) => waitFor(() => expect(answers).toHaveLength(count)),
+    send: () =>
+      new Promise<Remaining>((resolve, reject) => {
+        answers.push({
+          arrive: (match = null) => resolve(match),
+          fail: () => reject(new RequestError("offline")),
+        });
+      }),
+  };
+}
+
 export const swipeStory = {
   beforeEach: () => () => toaster.dismiss(),
   args: {
