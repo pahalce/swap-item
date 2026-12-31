@@ -84,6 +84,26 @@ export const 開いた直後の一覧: Story = {
   },
 };
 
+const tapOutside = () => userEvent.pointer({ keys: "[TouchA]", target: document.body });
+export const 一覧の外への二度押し: Story = {
+  name: "「ほしい」の一覧が開いた直後に、二度押しの2回目が一覧の外に当たった時、開いたままでフォーカスも中に残り、その後は閉じられて開いたボタンに戻ること",
+  play: async ({ canvas }) => {
+    const count = canvas.getByRole("button", { name: "ほしい 0件" });
+    await userEvent.click(count);
+    const list = await screen.findByRole("dialog", { name: "ほしい品" });
+    await waitFor(() => expect(list).toHaveFocus());
+
+    await tapOutside();
+
+    await waitOutDoubleTap();
+    await expect(list).toBeVisible();
+    await expect(list.contains(document.activeElement)).toBe(true);
+    await tapOutside();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await expect(count).toHaveFocus();
+  },
+};
+
 export const 直接の相手: Story = {
   name: "相手も自分の品をほしい時、2つの品が入れ替わる画面が出て、交換するか決めに行くか、あとで決めるか選べること",
   args: { client: fakeClient({ decide: fn(async () => ({ proposalId: "p1" })) }) },

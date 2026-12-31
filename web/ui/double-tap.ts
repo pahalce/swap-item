@@ -20,15 +20,22 @@ export const ignoreUnless = (meant: (pressedAt: number) => boolean) => (event: M
   }
 };
 
-export function cancelCloseUnless(
-  meant: (pressedAt: number) => boolean,
-  open: boolean,
-  { reason, event, cancel }: { reason: string; event?: Event; cancel: () => void },
-) {
-  const closedByPress = !open && (reason === "outside-press" || reason === "trigger-press");
-  const canceled = closedByPress && event !== undefined && !meant(event.timeStamp);
-  if (canceled) {
-    cancel();
-  }
-  return canceled;
+type CloseDetails = { reason: string; event?: Event; cancel: () => void };
+
+export function useNoDoubleTapClose(open: boolean, onOpenChange: (open: boolean) => void) {
+  const meant = useNoDoubleTap(open);
+  const content = useRef<HTMLDivElement>(null);
+  const focusContentAfterPress = () => setTimeout(() => content.current?.focus());
+  return {
+    onOpenChange: (next: boolean, { reason, event, cancel }: CloseDetails) => {
+      const closedByPress = !next && (reason === "outside-press" || reason === "trigger-press");
+      if (closedByPress && event !== undefined && !meant(event.timeStamp)) {
+        cancel();
+        focusContentAfterPress();
+      } else {
+        onOpenChange(next);
+      }
+    },
+    content: { ref: content, onClickCapture: ignoreUnless(meant) },
+  };
 }
