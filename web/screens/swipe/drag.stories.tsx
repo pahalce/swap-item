@@ -1,8 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { SwipeScreen } from "./screen.tsx";
+import type { Deck } from "../../contract.ts";
 import {
+  deck,
   expectTop,
+  fakeClient,
   hold,
   pause,
   shiftOf,
@@ -217,5 +220,30 @@ export const 見本の途中で決める: Story = {
     await expectTop("双眼鏡");
     await waitFor(() => expect(decided.style.visibility).toBe("hidden"), { timeout: 5000 });
     await expect(shiftOf(decided)).toBeGreaterThan(window.innerWidth / 2);
+  },
+};
+
+export const 見本の途中で戻す: Story = {
+  name: "すぐに1枚目を決め、2枚目の見本の途中で「戻す」を押した時、下になった2枚目が元の位置に戻ること",
+  args: {
+    data: { ...meta.args.data, deck: { ...deck, cards: [], hasMore: true } },
+    hint: () => true,
+  },
+  play: async ({ args, canvas, mount }) => {
+    const slowDeck = Promise.withResolvers<Deck>();
+    const client = fakeClient({ deck: fn(() => slowDeck.promise) });
+    await mount(<SwipeScreen {...args} client={client} />);
+
+    slowDeck.resolve(deck);
+    await expectTop("フィルムカメラ");
+    await userEvent.keyboard("{ArrowRight}");
+    await expectTop("双眼鏡");
+    const second = topCard();
+    await waitFor(() => expect(stamp("like")).toBeGreaterThan(0.3), { timeout: 3000 });
+
+    await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
+
+    await expectTop("フィルムカメラ");
+    await waitFor(() => expect(Math.abs(shiftOf(second))).toBeLessThan(0.5));
   },
 };
