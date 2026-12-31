@@ -131,21 +131,18 @@ export const 連打中のマッチ: Story = {
 
 const pressLater = async () =>
   userEvent.click(await screen.findByRole("button", { name: "あとで決める" }));
-let bothThrown = Promise.withResolvers<void>();
 export const 続けて届いたマッチ: Story = {
   name: "マッチの知らせが2件続く時、1件目の「あとで決める」を二度押ししても2件目が残り、その後は閉じられること",
-  args: {
-    client: fakeClient({
+  play: async ({ args, mount }) => {
+    const bothThrown = Promise.withResolvers<void>();
+    const client = fakeClient({
       decide: fn(async ({ targetId }) => {
         await bothThrown.promise;
         return { proposalId: `with-${targetId}` };
       }),
-    }),
-  },
-  beforeEach: () => {
-    bothThrown = Promise.withResolvers();
-  },
-  play: async () => {
+    });
+    await mount(<SwipeScreen {...args} client={client} />);
+
     await throwCard(160);
     await expectTop("双眼鏡");
     await throwCard(160);
@@ -639,22 +636,24 @@ export const 見送ってもマッチが残る: Story = {
   },
 };
 
-const slowPass = Promise.withResolvers<null>();
-const passArrived = fn(() => slowPass.promise);
 export const 見送りが遅れて届く: Story = {
   name: "最後の品の見送りが遅れて届いた時、届いた後の答えで、見直すボタンが出ること",
   args: {
     data: { ...meta.args.data, deck: { ...deck, cards: cards.slice(0, 1) } },
-    client: fakeClient({
-      decide: passArrived,
+  },
+  play: async ({ args, canvas, mount }) => {
+    const slowPass = Promise.withResolvers<null>();
+    const decide = fn(() => slowPass.promise);
+    const client = fakeClient({
+      decide,
       deck: fn(async () => ({
         ...deck,
         cards: [],
-        hasPassed: passArrived.mock.settledResults.some(({ type }) => type === "fulfilled"),
+        hasPassed: decide.mock.settledResults.some(({ type }) => type === "fulfilled"),
       })),
-    }),
-  },
-  play: async ({ canvas }) => {
+    });
+    await mount(<SwipeScreen {...args} client={client} />);
+
     await throwCard(-160);
     await canvas.findByRole("heading", { name: "全部見ました" });
 
@@ -664,14 +663,16 @@ export const 見送りが遅れて届く: Story = {
   },
 };
 
-const slowDeck = Promise.withResolvers<Deck>();
 export const 見直せるか確かめる間: Story = {
   name: "もう一度見られる品があると後から分かった時、先に出ていた案内の位置が動かないこと",
   args: {
     data: { ...meta.args.data, deck: { ...deck, cards: cards.slice(0, 1) } },
-    client: fakeClient({ deck: fn(() => slowDeck.promise) }),
   },
-  play: async ({ canvas }) => {
+  play: async ({ args, canvas, mount }) => {
+    const slowDeck = Promise.withResolvers<Deck>();
+    const client = fakeClient({ deck: fn(() => slowDeck.promise) });
+    await mount(<SwipeScreen {...args} client={client} />);
+
     await throwCard(-160);
     const heading = await canvas.findByRole("heading", { name: "全部見ました" });
     const before = heading.getBoundingClientRect().top;
