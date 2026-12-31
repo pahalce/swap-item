@@ -8,7 +8,7 @@ import {
 } from "@ui-sdk/react/drawer";
 import { useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
-import { cancelCloseUnless, ignoreUnless, useNoDoubleTap } from "./double-tap.ts";
+import { useNoDoubleTapClose } from "./double-tap.ts";
 import { PassIcon } from "./icons.tsx";
 
 export { DrawerDescription as SheetDescription } from "@ui-sdk/react/drawer";
@@ -43,17 +43,9 @@ export function Sheet({
   children: ReactNode;
 }) {
   const side = useSheetSide();
-  const meantForThisSheet = useNoDoubleTap(open);
+  const guarded = useNoDoubleTapClose(open, onOpenChange);
   return (
-    <Drawer
-      side={side}
-      open={open}
-      onOpenChange={(next, details) => {
-        if (!cancelCloseUnless(meantForThisSheet, next, details)) {
-          onOpenChange(next);
-        }
-      }}
-    >
+    <Drawer side={side} open={open} onOpenChange={guarded.onOpenChange}>
       {trigger ? (
         <DrawerTrigger aria-label={trigger.label} className={trigger.className}>
           {trigger.children}
@@ -61,7 +53,7 @@ export function Sheet({
       ) : null}
       <DrawerBackdrop className="before:fixed before:inset-0 before:bg-shade data-closed:size-0! data-closed:duration-200!" />
       <DrawerContent
-        onClickCapture={ignoreUnless(meantForThisSheet)}
+        {...guarded.content}
         initialFocus="content"
         data-surface
         className="group/sheet mx-auto flex max-h-[min(90dvh,800px)] w-[min(100%,480px)] flex-col rounded-t-card bg-card px-20 pb-[calc(16px+env(safe-area-inset-bottom,0px))] outline-none data-closed:duration-200! after:absolute after:inset-x-0 after:top-full after:h-[50vh] after:bg-inherit data-[side=right]:my-12 data-[side=right]:mr-12 data-[side=right]:ml-auto data-[side=right]:h-[calc(100dvh-24px)] data-[side=right]:max-h-none data-[side=right]:w-440 data-[side=right]:rounded-card data-[side=right]:after:hidden"
