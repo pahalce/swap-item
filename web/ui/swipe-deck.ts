@@ -91,7 +91,7 @@ const swipeDeck = definePrimitive({
     let thrownLiftSpeed = 0;
     let focusMessageNext = false;
     let focusPassNext = false;
-    let hinting = false;
+    let hinting: Body | null = null;
     let hintFrame = 0;
     let hintTimer: ReturnType<typeof setTimeout> | undefined;
     let armed: Decision | null = null;
@@ -138,9 +138,11 @@ const swipeDeck = definePrimitive({
       context.element(side)?.querySelector<HTMLElement>("[data-fill]") ?? null;
 
     function stopHint() {
-      hinting = false;
+      const stopped = hinting;
+      hinting = null;
       cancelAnimationFrame(hintFrame);
       clearTimeout(hintTimer);
+      return stopped;
     }
 
     function render() {
@@ -336,7 +338,11 @@ const swipeDeck = definePrimitive({
     function undo(event?: Event) {
       const previous = entries()[context.options().index - 1];
       if (previous && !holding) {
-        stopHint();
+        const hinted = stopHint();
+        if (hinted) {
+          bringBack(hinted, performance.now());
+          run();
+        }
         const button = context.element("undo");
         if (context.options().index === 1 && button === button?.ownerDocument.activeElement) {
           focusPassNext = true;
@@ -347,7 +353,7 @@ const swipeDeck = definePrimitive({
 
     function leanInTurn(body: Body, [x, ...rest]: ReadonlyArray<number>) {
       if (x === undefined) {
-        hinting = false;
+        hinting = null;
         return;
       }
       body.x.to(x, springs.hint, performance.now());
@@ -367,7 +373,7 @@ const swipeDeck = definePrimitive({
         context.options().hint()
       ) {
         fillFollowsFinger = true;
-        hinting = true;
+        hinting = body;
         leanInTurn(body, [hintLean, -hintLean, 0]);
       }
     }
@@ -413,8 +419,7 @@ const swipeDeck = definePrimitive({
         stopDrag?.();
         skipAnimation = false;
         const from = { x: body.x.get(), y: body.y.get() };
-        const caughtHint = hinting;
-        stopHint();
+        const caughtHint = stopHint() !== null;
         setHolding(true);
         const caughtInFlight = !caughtHint && body.x.moving() && Math.hypot(from.x, from.y) > 4;
         body.x.set(from.x);
