@@ -397,16 +397,15 @@ export const 戻せないまま公開が終わったマッチを見送る: Story
   },
 };
 
-const slowMatch = answeredByHand();
 export const マッチの返事より先に戻せなかった: Story = {
   name: "マッチの返事を待たずに「戻す」を押し、「戻す」だけが送れなかった時、残っているマッチが件数に入ること",
-  args: { client: fakeClient({ decide: fn(slowMatch.send), undo: unsent }) },
-  beforeEach: () => {
-    slowMatch.answers.length = 0;
-  },
-  play: async ({ canvas }) => {
+  play: async ({ args, canvas, mount }) => {
+    const slowMatch = answeredByHand();
+    const client = fakeClient({ decide: fn(slowMatch.send), undo: unsent });
+    await mount(<SwipeScreen {...args} client={client} />);
+
     await userEvent.click(canvas.getByRole("button", { name: "ほしい" }));
-    await waitFor(() => expect(slowMatch.answers).toHaveLength(1));
+    await slowMatch.sent(1);
     await userEvent.click(canvas.getByRole("button", { name: "戻す" }));
 
     slowMatch.answers[0]?.arrive({ proposalId: "p1" });
@@ -446,8 +445,6 @@ const removeCamera = async () =>
   userEvent.click(
     await screen.findByRole("button", { name: "フィルムカメラを「ほしい」から外す" }),
   );
-const removals = answeredByHand();
-let deckOfGame = Promise.withResolvers<Deck>();
 const cameraLiked = [{ ...card("camera", "フィルムカメラ"), match: null, ended: false }];
 export const 前の渡す品から外した返事: Story = {
   name: "渡す品を変えた後に、前の渡す品の「ほしい」から外した返事が届いた時、今の渡す品で同じ品を外せなければ一覧に戻ること",
@@ -456,26 +453,26 @@ export const 前の渡す品から外した返事: Story = {
       ...meta.args.data,
       deck: { ...deck, cards: deck.cards.slice(1), likes: cameraLiked },
     },
-    client: fakeClient({ deck: fn(() => deckOfGame.promise), undo: fn(removals.send) }),
   },
-  beforeEach: () => {
-    removals.answers.length = 0;
-    deckOfGame = Promise.withResolvers();
-  },
-  play: async ({ args, canvas }) => {
+  play: async ({ args, canvas, mount }) => {
+    const removals = answeredByHand();
+    const deckOfGame = Promise.withResolvers<Deck>();
+    const client = fakeClient({ deck: fn(() => deckOfGame.promise), undo: fn(removals.send) });
+    await mount(<SwipeScreen {...args} client={client} />);
+
     await changeOffer("ボードゲーム");
-    await waitFor(() => expect(args.client.deck).toHaveBeenCalledOnce());
+    await waitFor(() => expect(client.deck).toHaveBeenCalledOnce());
     await userEvent.click(await canvas.findByRole("button", { name: "ほしい 1件" }));
     await waitOutDoubleTap();
     await removeCamera();
-    await waitFor(() => expect(removals.answers).toHaveLength(1));
+    await removals.sent(1);
     deckOfGame.resolve({ ...deck, cards: deck.cards.slice(2), likes: cameraLiked });
     await expectTop("ステンレスケトル");
     removals.answers[0]?.arrive();
     await waitOutDoubleTap();
 
     await removeCamera();
-    await waitFor(() => expect(removals.answers).toHaveLength(2));
+    await removals.sent(2);
     removals.answers[1]?.fail();
 
     await screen.findByText("通信できませんでした");

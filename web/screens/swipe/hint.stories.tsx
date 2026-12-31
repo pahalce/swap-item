@@ -18,6 +18,7 @@ import {
 
 const { data, client } = swipeStory.args;
 const noCards = { ...deck, cards: [] };
+const awaitingCards = { ...data, deck: { ...noCards, hasMore: true } };
 
 const meta = {
   title: "スワイプ/初回の見本",
@@ -63,14 +64,14 @@ export const カードが0枚だった人: Story = {
   },
 };
 
-const slowDeck = Promise.withResolvers<Deck>();
 export const カードが後から届く: Story = {
   name: "開いた時に0枚だったカードが後から届いた時、届いたカードで見本が動くこと",
-  args: {
-    data: { ...data, deck: { ...noCards, hasMore: true } },
-    client: fakeClient({ deck: fn(() => slowDeck.promise) }),
-  },
-  play: async () => {
+  args: { data: awaitingCards },
+  play: async ({ args, mount }) => {
+    const slowDeck = Promise.withResolvers<Deck>();
+    const client = fakeClient({ deck: fn(() => slowDeck.promise) });
+    await mount(<SwipeScreen {...args} client={client} />);
+
     await screen.findByRole("heading", { name: "次の品を探しています" });
     await new Promise((resolve) => {
       setTimeout(resolve, 1000);
@@ -92,17 +93,17 @@ export const カードのある品に変える: Story = {
   },
 };
 
-const refill = Promise.withResolvers<Deck>();
-const nextDeck = Promise.withResolvers<Deck>();
 export const 入れ替え待ちのカード: Story = {
   name: "渡す品を変えて待つ間に前の品のカードが届いた時、そのカードでなく、変えた後のカードで見本が動くこと",
-  args: {
-    data: { ...data, deck: { ...noCards, hasMore: true } },
-    client: fakeClient({
+  args: { data: awaitingCards },
+  play: async ({ args, mount }) => {
+    const refill = Promise.withResolvers<Deck>();
+    const nextDeck = Promise.withResolvers<Deck>();
+    const client = fakeClient({
       deck: fn((offerId: string) => (offerId === game.id ? nextDeck : refill).promise),
-    }),
-  },
-  play: async ({ canvas }) => {
+    });
+    await mount(<SwipeScreen {...args} client={client} />);
+
     await changeOffer("ボードゲーム");
     refill.resolve(deck);
     await expectTop("フィルムカメラ");
@@ -115,18 +116,17 @@ export const 入れ替え待ちのカード: Story = {
   },
 };
 
-const deckBehindSheet = Promise.withResolvers<Deck>();
 export const 一覧の裏に届く: Story = {
   name: "「ほしい」の一覧を開いている間に初めてのカードが届いた時、裏では動かず、開き直した時に見本が動くこと",
-  args: {
-    data: { ...data, deck: { ...noCards, hasMore: true } },
-    client: fakeClient({ deck: fn(() => deckBehindSheet.promise) }),
-  },
-  play: async ({ canvas, mount }) => {
-    await mount();
+  args: { data: awaitingCards },
+  play: async ({ args, canvas, mount }) => {
+    const slowDeck = Promise.withResolvers<Deck>();
+    const client = fakeClient({ deck: fn(() => slowDeck.promise) });
+    await mount(<SwipeScreen {...args} client={client} />);
+
     await userEvent.click(canvas.getByRole("button", { name: "ほしい 0件" }));
     await screen.findByRole("dialog", { name: "ほしい品" });
-    deckBehindSheet.resolve(deck);
+    slowDeck.resolve(deck);
     await expectTop("フィルムカメラ");
     await expectNoHint();
 
@@ -136,15 +136,15 @@ export const 一覧の裏に届く: Story = {
   },
 };
 
-const deckForQuickPerson = Promise.withResolvers<Deck>();
 export const すぐに決めた人: Story = {
   name: "見本が動く前に1枚目を決めた時、次のカードで見本が動くこと",
-  args: {
-    data: { ...data, deck: { ...noCards, hasMore: true } },
-    client: fakeClient({ deck: fn(() => deckForQuickPerson.promise) }),
-  },
-  play: async () => {
-    deckForQuickPerson.resolve(deck);
+  args: { data: awaitingCards },
+  play: async ({ args, mount }) => {
+    const slowDeck = Promise.withResolvers<Deck>();
+    const client = fakeClient({ deck: fn(() => slowDeck.promise) });
+    await mount(<SwipeScreen {...args} client={client} />);
+
+    slowDeck.resolve(deck);
     await expectTop("フィルムカメラ");
 
     await userEvent.keyboard("{ArrowRight}");
@@ -154,16 +154,15 @@ export const すぐに決めた人: Story = {
   },
 };
 
-const deckForHoldingPerson = Promise.withResolvers<Deck>();
 export const 押さえていた人: Story = {
   name: "見本が動く前からカードを押さえていた時、指の下では動かず、開き直した時に見本が動くこと",
-  args: {
-    data: { ...data, deck: { ...noCards, hasMore: true } },
-    client: fakeClient({ deck: fn(() => deckForHoldingPerson.promise) }),
-  },
-  play: async ({ mount }) => {
-    await mount();
-    deckForHoldingPerson.resolve(deck);
+  args: { data: awaitingCards },
+  play: async ({ args, mount }) => {
+    const slowDeck = Promise.withResolvers<Deck>();
+    const client = fakeClient({ deck: fn(() => slowDeck.promise) });
+    await mount(<SwipeScreen {...args} client={client} />);
+
+    slowDeck.resolve(deck);
     await expectTop("フィルムカメラ");
     const held = await hold(0, 1);
     await expectNoHint();
