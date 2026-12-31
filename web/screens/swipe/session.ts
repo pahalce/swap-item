@@ -91,9 +91,14 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
     latest.current = state;
   }, [state]);
   const queue = useRef(new Map<string, Promise<unknown>>());
+  const answers = useRef(0);
+  const countAnswer = () => {
+    answers.current++;
+  };
   const inOrderPerCard = <T>(id: string, run: () => Promise<T>) => {
     const next = (queue.current.get(id) ?? Promise.resolve()).then(run, run);
     queue.current.set(id, next);
+    void next.then(countAnswer, countAnswer);
     return next;
   };
 
@@ -217,6 +222,12 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
     takeBack(card, offerId, "like", choice);
   };
 
+  const deckNewerThanAnswers = async (offerId: string): Promise<Deck> => {
+    const seen = answers.current;
+    const deck = await client.deck(offerId);
+    return seen === answers.current ? deck : deckNewerThanAnswers(offerId);
+  };
+
   const asked = useRef(0);
   const deal = async (offerId: string, before?: () => Promise<void>) => {
     const ticket = ++asked.current;
@@ -224,7 +235,7 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
     try {
       await Promise.allSettled(queue.current.values());
       await before?.();
-      const deck = await client.deck(offerId);
+      const deck = await deckNewerThanAnswers(offerId);
       if (ticket === asked.current) {
         dispatch({ type: "dealt", offerId, deck });
         onOfferChange(offerId);
@@ -309,7 +320,7 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
   return {
     ...state,
     match: matches[0] ?? null,
-    unanswered: data.unanswered + state.matched.length,
+    unanswered: state.unansweredPairs.length,
     shownOfferId: picked ?? state.offerId,
     loading: picked !== null,
     decide,

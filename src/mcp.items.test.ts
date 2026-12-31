@@ -3,8 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { book, rejected, setupMcp } from "../tests/mcp.ts";
 import { postVideo } from "../tests/video.ts";
+import { handover } from "../web/handover.ts";
 
-const { d1, call, publish, list, like, match, vote } = setupMcp();
+const { d1, call, page, publish, list, like, match, vote } = setupMcp();
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -101,6 +102,11 @@ describe("チャットでの動画解析", () => {
     expect(guide).toMatchObject({ instructions: expect.stringContaining("ログイン") });
     expect(guide).toMatchObject({ instructions: expect.stringContaining("製造番号") });
   });
+  it("撮影リンクを渡す時、受け渡しができるかを、撮る前に伝えられること", async () => {
+    const guide = await call("a", "prepare_item");
+
+    expect(guide).toMatchObject({ instructions: expect.stringContaining(handover) });
+  });
   it("登録案に同意して交換希望を伝えた時、タイトルで検索できて希望は本人にだけ表示されること", async () => {
     const draft = {
       title: "青いフィルムカメラ",
@@ -116,6 +122,31 @@ describe("チャットでの動画解析", () => {
     expect(await call("a", "list_items")).toMatchObject({
       items: [{ ...draft, preference: "洗濯機がほしい" }],
     });
+  });
+});
+
+describe("ほしい品を探す手がかり", () => {
+  it("希望メモのある品の交換が成立した時、その品のメモだけが一覧に出なくなること", async () => {
+    const exchanged = parse(
+      object({ id: string() }),
+      await publish("a", book, { preference: "自転車がほしい", searchable: true }),
+    ).id;
+    await publish("a", book, { preference: "靴がほしい", searchable: true });
+    await publish("a", book, { preference: "洗濯機がほしい", searchable: false });
+    const id = await match("a", exchanged, "b", await list("b", "時計"));
+    await vote("a", id);
+    await vote("b", id);
+
+    const mine = await call("a", "list_items");
+
+    expect(mine).toMatchObject({
+      items: [
+        { id: exchanged, status: "交換済み" },
+        { preference: "靴がほしい", status: "公開中" },
+        { preference: "洗濯機がほしい", status: "非公開" },
+      ],
+    });
+    expect(JSON.stringify(mine)).not.toContain("自転車がほしい");
   });
 });
 
@@ -177,8 +208,11 @@ describe("希望メモの変更", () => {
     expect(await call("b", "list_items")).toMatchObject({ items: [{ preference: null }] });
   });
 
-  it("交換済みの品を指定した時、交換済みと伝え、メモを変えないこと", async () => {
-    const itemId = await list("a", "本");
+  it("交換済みの品を指定した時、交換済みと伝え、本人の画面に出るメモを変えないこと", async () => {
+    const { id: itemId } = parse(
+      object({ id: string() }),
+      await publish("a", book, { preference: "自転車がほしい", searchable: true }),
+    );
     const id = await match("a", itemId, "b", await list("b", "時計"));
     await vote("a", id);
     await vote("b", id);
@@ -186,7 +220,7 @@ describe("希望メモの変更", () => {
     const result = await call("a", "set_preference", { itemId, preference: "靴がほしい" });
 
     expect(result).toEqual(rejected("交換済み"));
-    expect(await call("a", "list_items")).toMatchObject({ items: [{ preference: null }] });
+    expect(await page("a", "/items/mine")).toContain("自転車がほしい");
   });
 });
 

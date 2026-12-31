@@ -109,6 +109,22 @@ describe("スワイプの情報", () => {
 
     expect({ offers, offerId, deck }).toEqual({ offers: [], offerId: null, deck: null });
   });
+  it("別の渡す品でマッチした後に相手が断った時、まだ決めていないマッチの組が届き、断られた後は届かないこと", async () => {
+    const { me, someone, mine, camera, match } = await matched();
+    const other = await add(me.owner, "ゲーム");
+    const read = async () =>
+      parse(deckData, await (await me.send("/deck?item=" + other)).json()).unansweredPairs;
+
+    const before = await read();
+    await callTool(env(), someone.token, "respond_to_proposal", {
+      proposalId: match?.proposalId,
+      decision: "decline",
+    });
+    const after = await read();
+
+    expect(before).toEqual([{ itemId: mine, targetId: camera }]);
+    expect(after).toEqual([]);
+  });
   it("マッチを自分が決めた時、「ほしい」の一覧でも決めた後だと分かること", async () => {
     const { me, mine, match } = await matched();
     const before = await read(me, "?item=" + mine);

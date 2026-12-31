@@ -35,14 +35,17 @@ export function swipeActions(
 ) {
   return {
     async deck({ itemId }: InferOutput<typeof deckInput>) {
-      const [offered, undecided, likes, hasPassed] = await Promise.all([
+      const [offered, undecided, likes, hasPassed, unansweredPairs] = await Promise.all([
         repo.isOffered(owner, itemId),
         repo.undecidedWithOneExtra(owner, itemId, deckSize),
         repo.liked(owner, itemId),
         repo.hasPassed(owner, itemId),
+        repo.unansweredPairs(owner),
       ]);
       const { shown, hasMore } = page(undecided, deckSize);
-      return offered ? ok({ cards: shown, hasMore, hasPassed, likes }) : err("item_not_offered");
+      return offered
+        ? ok({ cards: shown, hasMore, hasPassed, likes, unansweredPairs })
+        : err("item_not_offered");
     },
     async relationTo(targetId: ItemId) {
       const [viewpoint, pairs] = await Promise.all([

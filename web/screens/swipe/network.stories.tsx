@@ -117,7 +117,7 @@ const camera = card("own-camera", "使わないカメラ");
 export const 渡す品の連続変更: Story = {
   name: "渡す品を続けて変えた時、遅れて届いた前の品のカードに置き換わらないこと",
   args: {
-    data: { offers: [book, game, camera], unpublished: 0, unanswered: 0, offerId: book.id, deck },
+    data: { offers: [book, game, camera], unpublished: 0, offerId: book.id, deck },
   },
   play: async ({ args, canvas, mount }) => {
     const slowDeck = Promise.withResolvers<Deck>();
