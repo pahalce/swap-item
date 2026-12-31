@@ -266,6 +266,16 @@ function createWorld({ db, origin, google }: Server, page: Page) {
     async cancel(proposal: string) {
       await db.prepare("UPDATE proposals SET status='cancelled' WHERE id=?").bind(proposal).run();
     },
+    async declineAll(owner: string) {
+      await db.batch([
+        db
+          .prepare(
+            "UPDATE proposals SET status='declined' WHERE id IN (SELECT proposal FROM participants WHERE owner=?)",
+          )
+          .bind(owner),
+        db.prepare("UPDATE participants SET decision='decline' WHERE owner=?").bind(owner),
+      ]);
+    },
     async approve(proposal: string, owner: string) {
       await db
         .prepare("UPDATE participants SET decision='approve' WHERE proposal=? AND owner=?")

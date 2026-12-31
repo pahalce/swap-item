@@ -45,11 +45,11 @@ export const deck = object({
   hasMore: boolean(),
   hasPassed: boolean(),
   likes: array(liked),
+  unansweredPairs: array(object({ itemId: string(), targetId: string() })),
 });
 export const swipeData = object({
   offers: array(item),
   unpublished: number(),
-  unanswered: number(),
   offerId: nullable(string()),
   deck: nullable(deck),
 });

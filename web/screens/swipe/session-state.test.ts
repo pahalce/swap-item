@@ -175,7 +175,7 @@ const refill: Operation = {
     screen.state = reduce(screen.state, {
       type: "refilled",
       offerId: "渡す品",
-      deck: { cards, hasMore: false, hasPassed: false, likes: [] },
+      deck: { cards, hasMore: false, hasPassed: false, likes: [], unansweredPairs: [] },
     });
 
     expected.waiting.add(added.id);
@@ -220,7 +220,13 @@ describe("カードの行き先", () => {
             delivered: new Set<string>(),
           },
           real: {
-            state: openDeck("渡す品", { cards, hasMore: false, hasPassed: false, likes: [] }),
+            state: openDeck("渡す品", {
+              cards,
+              hasMore: false,
+              hasPassed: false,
+              likes: [],
+              unansweredPairs: [],
+            }),
             choices: 0,
             refills: 0,
             unanswered: [],

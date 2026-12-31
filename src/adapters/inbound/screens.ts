@@ -61,7 +61,7 @@ export function screenSource(pages: Pages): ScreenSource {
       };
     },
     async swipe(selected) {
-      const [items, unanswered] = await Promise.all([pages.mine(), pages.proposals.unanswered()]);
+      const items = await pages.mine();
       const offers = items.flatMap((item) => {
         const { id, title, description, photo, video } = item;
         return canOffer(item) ? [{ id, title, description, photo, video }] : [];
@@ -71,7 +71,6 @@ export function screenSource(pages: Pages): ScreenSource {
       return {
         offers,
         unpublished: items.filter(({ status }) => status === "private").length,
-        unanswered,
         offerId: offer?.id ?? null,
         deck: deck?.ok ? deck.value : null,
       };

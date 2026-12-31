@@ -1,6 +1,7 @@
 import { array, nullable, parse } from "valibot";
 import {
   card,
+  interestInput,
   interest,
   liked,
   pair,
@@ -14,6 +15,7 @@ import type { InterestInput } from "../../../modules/discovery/domain.ts";
 import type { DiscoveryRepository } from "../../../modules/discovery/ports.ts";
 import type { Database } from "./client.ts";
 import { published } from "./items.ts";
+import { unansweredBy } from "./proposals.ts";
 
 const wantsMine = "EXISTS (SELECT 1 FROM interests w WHERE w.give=i.id AND w.target=?1)";
 const openMatchOf = (give: string, receive: string) =>
@@ -147,6 +149,13 @@ export function d1Discovery(db: Database): DiscoveryRepository {
         .bind(itemId, owner)
         .all();
       return parse(array(liked), results);
+    },
+    async unansweredPairs(owner) {
+      const { results } = await client
+        .prepare(`SELECT m.give itemId,m.receive targetId FROM ${unansweredBy("?")}`)
+        .bind(owner)
+        .all();
+      return parse(array(interestInput), results);
     },
     async viewpointOn(owner, targetId) {
       const row = await client

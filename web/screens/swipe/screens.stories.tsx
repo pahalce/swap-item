@@ -172,8 +172,11 @@ export const マッチを後で決める: Story = {
     client: fakeClient({ decide: fn(async () => ({ proposalId: "p1" })) }),
     data: {
       ...meta.args.data,
-      unanswered: 1,
-      deck: { ...deck, cards: cards.slice(1) },
+      deck: {
+        ...deck,
+        cards: cards.slice(1),
+        unansweredPairs: [{ itemId: game.id, targetId: "camera" }],
+      },
     },
   },
   play: async ({ canvas }) => {
@@ -240,9 +243,13 @@ export const 戻した品を見送り直す: Story = {
   },
 };
 
+const cameraForBook = { itemId: book.id, targetId: "camera" };
 const matchedWithTwoOffers = {
   args: {
-    client: fakeClient({ decide: fn(async ({ itemId }) => ({ proposalId: `p-${itemId}` })) }),
+    client: fakeClient({
+      deck: fn(async () => ({ ...deck, unansweredPairs: [cameraForBook] })),
+      decide: fn(async ({ itemId }) => ({ proposalId: `p-${itemId}` })),
+    }),
   },
   play: async ({ canvas }) => {
     await matchAndDecideLater();
@@ -279,6 +286,23 @@ export const 渡す品2つの片方を戻す: Story = {
   },
 };
 
+export const 断られて終わったマッチ: Story = {
+  name: "マッチした後に相手が断り、渡す品を変えた時、終わったマッチが件数から外れること",
+  args: {
+    client: fakeClient({ decide: fn(async () => ({ proposalId: "p1" })) }),
+  },
+  play: async ({ canvas }) => {
+    await matchAndDecideLater();
+    await canvas.findByRole("link", { name: /マッチ.*あなたが決めるマッチ1件/u });
+
+    await changeOffer("ボードゲーム");
+
+    await waitFor(() =>
+      expect(canvas.queryByRole("link", { name: /あなたが決めるマッチ/u })).toBeNull(),
+    );
+  },
+};
+
 export const 外してもマッチが残る: Story = {
   name: "「ほしい」から外す間に相手とマッチしていた時、残ったマッチが件数に入り、一覧に戻ること",
   args: {
@@ -286,7 +310,7 @@ export const 外してもマッチが残る: Story = {
     data: {
       offers: [book],
       unpublished: 0,
-      unanswered: 0,
+
       offerId: book.id,
       deck: { ...deck, likes: [{ ...game, match: null, ended: false }] },
     },
@@ -402,7 +426,7 @@ export const 長い文字と壊れた画像: Story = {
     data: {
       offers: [card("long", unbroken)],
       unpublished: 0,
-      unanswered: 0,
+
       offerId: "long",
       deck: {
         ...deck,
@@ -437,7 +461,7 @@ export const 静止画のある品: Story = {
     data: {
       offers: [filmed(game)],
       unpublished: 0,
-      unanswered: 0,
+
       offerId: game.id,
       deck: {
         ...deck,
@@ -495,9 +519,8 @@ export const 渡す品を変える: Story = {
   args: {
     client: fakeClient({
       deck: fn(async () => ({
+        ...deck,
         cards: cards.slice(2),
-        hasMore: false,
-        hasPassed: false,
         likes: cards.slice(0, 1).map((card) => ({ ...card, match: null, ended: false })),
       })),
     }),
@@ -594,9 +617,7 @@ const clientSeeingAgain = (hasPassed: boolean, changes: Parameters<typeof fakeCl
   const reset = fn(async () => undefined);
   return fakeClient({
     reset,
-    deck: fn(async () =>
-      reset.mock.calls.length ? deck : { cards: [], hasMore: false, hasPassed, likes: [] },
-    ),
+    deck: fn(async () => (reset.mock.calls.length ? deck : { ...deck, cards: [], hasPassed })),
     ...changes,
   });
 };
@@ -729,7 +750,7 @@ export const 全部見た: Story = {
 
 export const 渡す品がない: Story = {
   name: "渡せる品がない時、登録の始め方が表示されること",
-  args: { data: { offers: [], unpublished: 0, unanswered: 0, offerId: null, deck: null } },
+  args: { data: { offers: [], unpublished: 0, offerId: null, deck: null } },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("link", { name: "使い方を見る" })).toBeVisible();
   },
@@ -737,7 +758,7 @@ export const 渡す品がない: Story = {
 
 export const 公開中の品がない: Story = {
   name: "登録した品がすべて非公開の時、公開のしかたが表示されること",
-  args: { data: { offers: [], unpublished: 1, unanswered: 0, offerId: null, deck: null } },
+  args: { data: { offers: [], unpublished: 1, offerId: null, deck: null } },
   play: async ({ canvas }) => {
     await expect(canvas.getByText(/「登録した品を公開して」と伝える/u)).toBeVisible();
     await expect(canvas.getByRole("link", { name: "自分の品を見る" })).toBeVisible();

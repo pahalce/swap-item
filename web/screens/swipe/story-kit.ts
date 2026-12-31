@@ -1,6 +1,6 @@
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import type { SwipeClient } from "./client.ts";
-import type { DealtCard } from "../../contract.ts";
+import type { DealtCard, Deck } from "../../contract.ts";
 import { RequestError } from "../../request-error.ts";
 import type { Failure } from "../../request-error.ts";
 import { toaster } from "../../ui/toast.tsx";
@@ -19,7 +19,13 @@ export const cards = [
   card("kettle", "ステンレスケトル", "/seed/kettle.jpg"),
   card("guitar", "アコースティックギター", "/seed/guitar.jpg"),
 ];
-export const deck = { cards, hasMore: false, hasPassed: false, likes: [] };
+export const deck: Deck = {
+  cards,
+  hasMore: false,
+  hasPassed: false,
+  likes: [],
+  unansweredPairs: [],
+};
 
 type MockedClient = { [Call in keyof SwipeClient]: Mock<SwipeClient[Call]> };
 export function fakeClient(changes: Partial<MockedClient> = {}): MockedClient {
@@ -43,7 +49,7 @@ export const refuse = (failure: Failure) =>
 export const swipeStory = {
   beforeEach: () => () => toaster.dismiss(),
   args: {
-    data: { offers: [book, game], unpublished: 0, unanswered: 0, offerId: book.id, deck },
+    data: { offers: [book, game], unpublished: 0, offerId: book.id, deck },
     client: fakeClient(),
     hint: (): boolean => false,
   },

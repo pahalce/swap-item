@@ -36,6 +36,7 @@ export type DiscoveryRepository = {
     query: ReturnType<typeof candidateTerms>,
   ) => Promise<Array<ResultItem>>;
   liked: (owner: OwnerId, itemId: ItemId) => Promise<Array<InferOutput<typeof liked>>>;
+  unansweredPairs: (owner: OwnerId) => Promise<Array<InterestInput>>;
   viewpointOn: (owner: OwnerId, targetId: ItemId) => Promise<InferOutput<typeof viewpoint>>;
   offeredPairs: (owner: OwnerId, targetId: ItemId) => Promise<Array<InferOutput<typeof pair>>>;
   passWithdrawingLike: (

@@ -309,7 +309,7 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
   return {
     ...state,
     match: matches[0] ?? null,
-    unanswered: data.unanswered + state.matched.length,
+    unanswered: state.unansweredPairs.length,
     shownOfferId: picked ?? state.offerId,
     loading: picked !== null,
     decide,
