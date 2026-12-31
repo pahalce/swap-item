@@ -36,6 +36,7 @@ const answering = (
   load: ItemClient["load"] = async () => giving(book({ stage: "liked" })),
 ) => ({ like: fn(like), load: fn(load) });
 
+const comeBack = () => document.dispatchEvent(new Event("visibilitychange"));
 const wantButton = () => screen.getByRole("button", { name: "ほしい" });
 
 const meta = {
@@ -212,9 +213,54 @@ export const 公開して戻った: Story = {
   play: async ({ canvas }) => {
     await canvas.findByRole("heading", { name: "渡す品が非公開です" });
 
-    document.dispatchEvent(new Event("visibilitychange"));
+    comeBack();
 
     await expect(await canvas.findByRole("button", { name: "ほしい" })).toBeVisible();
+  },
+};
+
+export const ほかのタブで入れて戻った: Story = {
+  name: "「ほしい」にフォーカスを置いたまま、ほかのタブで「ほしい」に入れて戻った時、結果の見出しにフォーカスが移ること",
+  play: async ({ canvas }) => {
+    wantButton().focus();
+
+    comeBack();
+
+    const result = await canvas.findByRole("heading", { name: "「ほしい」に入っています" });
+    await waitFor(() => expect(result).toHaveFocus());
+  },
+};
+
+export const 変わらずに戻った: Story = {
+  name: "結果のリンクにフォーカスを置いたまま戻り、品の状態が変わっていない時、フォーカスが動かないこと",
+  args: {
+    loaded: giving(book({ stage: "liked" })),
+    client: answering(
+      async () => null,
+      async () => ({ ...giving(book({ stage: "liked" })), unanswered: 1 }),
+    ),
+  },
+  play: async ({ canvas }) => {
+    const next = canvas.getByRole("link", { name: "スワイプで探す" });
+    next.focus();
+
+    comeBack();
+
+    await canvas.findByRole("link", { name: /あなたが決めるマッチ1件/u });
+    await expect(next).toHaveFocus();
+  },
+};
+
+export const ほかの場所を操作中に戻った: Story = {
+  name: "ほかの場所にフォーカスを置いたまま、ほかのタブで「ほしい」に入れて戻った時、フォーカスが動かないこと",
+  play: async ({ canvas }) => {
+    const elsewhere = canvas.getByRole("link", { name: "さがす" });
+    elsewhere.focus();
+
+    comeBack();
+
+    await canvas.findByRole("heading", { name: "「ほしい」に入っています" });
+    await expect(elsewhere).toHaveFocus();
   },
 };
 
