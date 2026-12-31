@@ -105,13 +105,15 @@ export const 既に外れていた品の読み上げ: Story = {
 
 export const 外せなかったことの読み上げ: Story = {
   ...removalInOpenList,
-  name: "「ほしい」から外す操作を送れず一覧に戻った時、外れたとは読み上げず、送れなかったことだけが読み上げられること",
+  name: "「ほしい」から外す操作を送れず一覧に戻った時、外れたとは読み上げず、どの品を外せなかったかが読み上げられること",
   play: async (context) => {
     await removalInOpenList.play(context);
 
     removals.answers[0]?.fail();
 
-    await waitFor(() => expect(readAloud).toEqual(["通信できませんでした"]));
+    await waitFor(() =>
+      expect(readAloud).toEqual(["通信できず、「フィルムカメラ」を外せませんでした"]),
+    );
     await expect(
       screen.getByRole("button", { name: "フィルムカメラを「ほしい」から外す" }),
     ).toBeVisible();

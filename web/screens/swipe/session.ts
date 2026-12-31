@@ -29,7 +29,14 @@ const nothingLeftToUndo = (error: unknown) => failureOf(error) === "unavailable"
 type Going = Pick<ReturnType<typeof useNavigation>, "go" | "reload">;
 
 function createNotices({ go, reload }: Going) {
-  function explain(error: unknown, card: Item | null) {
+  function explain(
+    error: unknown,
+    card: Item | null,
+    unsent = {
+      id: "offline",
+      text: card ? "送れませんでした。このカードはもう一度出てきます" : "通信できませんでした",
+    },
+  ) {
     const failure = failureOf(error);
     if (failure === "signed_out") {
       toaster.error("ログインの有効期限が切れました", {
@@ -48,12 +55,7 @@ function createNotices({ go, reload }: Going) {
         card ? `「${shortName(card)}」は交換済みか、公開が終わっています` : "読み込めませんでした",
       );
     } else {
-      toaster.error(
-        card ? "送れませんでした。このカードはもう一度出てきます" : "通信できませんでした",
-        {
-          id: "offline",
-        },
-      );
+      toaster.error(unsent.text, { id: unsent.id });
     }
     return failure;
   }
@@ -161,7 +163,13 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
     );
   };
 
-  const takeBack = (card: LikedCard, itemId: string, decision: Decision, choice: number) =>
+  const takeBack = (
+    card: LikedCard,
+    itemId: string,
+    decision: Decision,
+    choice: number,
+    unsent?: { id: string; text: string },
+  ) =>
     inOrderPerCard(card.id, () => client.undo({ itemId, targetId: card.id, decision })).then(
       (match) => {
         onMatchesChanged();
@@ -181,7 +189,7 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
       (error: unknown) => {
         const nothingLeft = nothingLeftToUndo(error);
         if (!nothingLeft) {
-          explain(error, null);
+          explain(error, null, unsent);
         }
         dispatch({
           type: "settled",
@@ -215,7 +223,11 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
     }
     const choice = ++choices.current;
     dispatch({ type: "unliked", id: card.id, choice });
-    void takeBack(card, offerId, "like", choice).then((removed) => {
+    const unsent = {
+      id: `not-removed-${card.id}`,
+      text: `通信できず、「${shortName(card)}」を外せませんでした`,
+    };
+    void takeBack(card, offerId, "like", choice, unsent).then((removed) => {
       if (removed && latest.current.lastChoices[card.id] === choice) {
         announce(`${nameOf(card)}を「ほしい」から外しました`);
       }
