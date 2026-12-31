@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { flushSync } from "react-dom";
 import type { Item, ItemData, OwnOffer, Relation, Standing } from "../../contract.ts";
 import { failureOf } from "../../request-error.ts";
 import { buttonStyle } from "../../ui/button.ts";
@@ -135,8 +136,14 @@ export function Deal({
       const ticket = ++asked.current;
       const now = await client.load(item.id).catch(failureOf);
       if (typeof now !== "string" && ticket === asked.current) {
-        onAnswer(() => now);
-        setProblem(null);
+        const focused = document.activeElement;
+        flushSync(() => {
+          onAnswer(() => now);
+          setProblem(null);
+        });
+        if (focused && !focused.isConnected) {
+          outcomeTitle.current?.focus();
+        }
       }
     };
     const ask = () => void refresh();
