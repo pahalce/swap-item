@@ -161,7 +161,7 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
     );
   };
 
-  const takeBack = (card: LikedCard, itemId: string, decision: Decision, choice: number) => {
+  const takeBack = (card: LikedCard, itemId: string, decision: Decision, choice: number) =>
     inOrderPerCard(card.id, () => client.undo({ itemId, targetId: card.id, decision })).then(
       (match) => {
         onMatchesChanged();
@@ -176,6 +176,7 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
         if (match) {
           remains(card, match.proposalId);
         }
+        return match === null;
       },
       (error: unknown) => {
         const nothingLeft = nothingLeftToUndo(error);
@@ -189,9 +190,9 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
           choice,
           delivered: nothingLeft ? "none" : "unchanged",
         });
+        return nothingLeft;
       },
     );
-  };
 
   const undo = (key: string) => {
     const { entries, index, offerId } = latest.current;
@@ -204,7 +205,7 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
     dispatch({ type: "undone", key, choice });
     setMatches((all) => all.filter((match) => match.card.id !== card.id));
     announce(`${nameOf(card)}に戻しました`);
-    takeBack({ ...card, match: null, ended: false }, offerId, decision, choice);
+    void takeBack({ ...card, match: null, ended: false }, offerId, decision, choice);
   };
 
   const unlike = (card: LikedCard) => {
@@ -214,7 +215,11 @@ export function useSwipeSession(data: SwipeData, client: SwipeClient, outside: O
     }
     const choice = ++choices.current;
     dispatch({ type: "unliked", id: card.id, choice });
-    takeBack(card, offerId, "like", choice);
+    void takeBack(card, offerId, "like", choice).then((removed) => {
+      if (removed && latest.current.lastChoices[card.id] === choice) {
+        announce(`${nameOf(card)}を「ほしい」から外しました`);
+      }
+    });
   };
 
   const asked = useRef(0);

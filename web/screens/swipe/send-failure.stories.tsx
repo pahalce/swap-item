@@ -5,6 +5,7 @@ import type { Deck } from "../../contract.ts";
 import { RequestError } from "../../request-error.ts";
 import { toaster } from "../../ui/toast.tsx";
 import {
+  answeredByHand,
   book,
   card,
   changeOffer,
@@ -133,21 +134,6 @@ export const 出し直したカードを戻す: Story = {
   },
 };
 
-type Remaining = { proposalId: string } | null;
-function answeredByHand() {
-  const answers: Array<{ arrive: (match?: Remaining) => void; fail: () => void }> = [];
-  return {
-    answers,
-    sent: (count: number) => waitFor(() => expect(answers).toHaveLength(count)),
-    send: () =>
-      new Promise<Remaining>((resolve, reject) => {
-        answers.push({
-          arrive: (match = null) => resolve(match),
-          fail: () => reject(new RequestError("offline")),
-        });
-      }),
-  };
-}
 export const 二度送れなかったカード: Story = {
   name: "2枚とも送れず、1枚だけ選び直した後に残りがまた送れなかった時、そのカードをまたスワイプできること",
   args: {
