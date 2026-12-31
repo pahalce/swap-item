@@ -59,8 +59,9 @@ function withoutMedia<T extends Pick<Item, "photo" | "video">>(item: T) {
   return rest;
 }
 
-export const describeItem = (origin: string, item: Item) => ({
+export const describeItem = (origin: string, { preference, ...item }: Item) => ({
   ...withUrl(origin, withoutMedia(item)),
+  ...(item.status !== "exchanged" && { preference }),
   status: itemStatus[item.status],
 });
 

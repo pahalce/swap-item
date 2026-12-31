@@ -3,13 +3,14 @@ import { beforeEach, expect } from "vite-plus/test";
 
 import app from "./app.ts";
 import { setupTestD1 } from "./d1.ts";
+import { origin } from "./google.ts";
 import { setupMembers } from "./members.ts";
 import { callTool, mcpRequest } from "./oauth.ts";
 import { postVideo } from "./video.ts";
 
 export function setupMcp() {
   const d1 = setupTestD1();
-  const { member } = setupMembers(d1);
+  const { env, member } = setupMembers(d1);
   const tokens = new Map<string, Promise<string>>();
   beforeEach(() => {
     tokens.clear();
@@ -25,6 +26,10 @@ export function setupMcp() {
   }
   async function call(user: string, name: string, args?: unknown) {
     return callTool({ DB: d1.db, PHOTOS: d1.photos }, await tokenOf(user), name, args);
+  }
+  async function page(user: string, path: string) {
+    const { cookie } = await member(user);
+    return (await app.request(new URL(path, origin).href, { headers: { cookie } }, env())).text();
   }
   async function publish(user: string, draft: object, choice: object = {}) {
     const { captureId, captureUrl } = parse(
@@ -81,7 +86,7 @@ export function setupMcp() {
     return call(user, "respond_to_proposal", { proposalId, decision });
   }
 
-  return { d1, rpc, call, publish, list, register, like, match, vote };
+  return { d1, rpc, call, page, publish, list, register, like, match, vote };
 }
 
 export const rejected = (reason: string): { rejected: unknown } => ({
