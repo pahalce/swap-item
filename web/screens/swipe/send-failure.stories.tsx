@@ -485,13 +485,18 @@ export const 前の渡す品から外した返事: Story = {
 export const 前の渡す品に残ったマッチ: Story = {
   ...前の渡す品から外した返事,
   name: "渡す品を変えた後に、前の渡す品の「ほしい」から外した返事が届いてマッチが残った時、受け取り済みのマッチを二重に数えないこと",
-  play: async ({ args, canvas }) => {
+  play: async ({ args, canvas, mount }) => {
+    const removals = answeredByHand();
+    const deckOfGame = Promise.withResolvers<Deck>();
+    const client = fakeClient({ deck: fn(() => deckOfGame.promise), undo: fn(removals.send) });
+    await mount(<SwipeScreen {...args} client={client} />);
+
     await changeOffer("ボードゲーム");
-    await waitFor(() => expect(args.client.deck).toHaveBeenCalledOnce());
+    await waitFor(() => expect(client.deck).toHaveBeenCalledOnce());
     await userEvent.click(await canvas.findByRole("button", { name: "ほしい 1件" }));
     await waitOutDoubleTap();
     await removeCamera();
-    await waitFor(() => expect(removals.answers).toHaveLength(1));
+    await removals.sent(1);
     deckOfGame.resolve({
       ...deck,
       cards: deck.cards.slice(2),
@@ -511,22 +516,27 @@ export const 前の渡す品に残ったマッチ: Story = {
 export const 渡す品を変える間に外した品: Story = {
   ...前の渡す品から外した返事,
   name: "渡す品を変える間に「ほしい」から外してマッチが消え、消える前の情報が後から届いた時、消えたマッチが件数に入らないこと",
-  play: async ({ args, canvas }) => {
+  play: async ({ args, canvas, mount }) => {
+    const removals = answeredByHand();
+    const beforeRemoval = Promise.withResolvers<Deck>();
+    const afterRemoval: Deck = { ...deck, cards: deck.cards.slice(2) };
+    const client = fakeClient({
+      deck: fn(async () => afterRemoval).mockReturnValueOnce(beforeRemoval.promise),
+      undo: fn(removals.send),
+    });
+    await mount(<SwipeScreen {...args} client={client} />);
+
     await changeOffer("ボードゲーム");
-    await waitFor(() => expect(args.client.deck).toHaveBeenCalledOnce());
+    await waitFor(() => expect(client.deck).toHaveBeenCalledOnce());
     await userEvent.click(await canvas.findByRole("button", { name: "ほしい 1件" }));
     await waitOutDoubleTap();
     await removeCamera();
-    await waitFor(() => expect(removals.answers).toHaveLength(1));
+    await removals.sent(1);
     removals.answers[0]?.arrive();
     await canvas.findByRole("button", { name: "ほしい 0件", hidden: true });
-    const beforeRemoval = deckOfGame;
-    deckOfGame = Promise.withResolvers();
-    deckOfGame.resolve({ ...deck, cards: deck.cards.slice(2) });
 
     beforeRemoval.resolve({
-      ...deck,
-      cards: deck.cards.slice(2),
+      ...afterRemoval,
       unansweredPairs: [{ itemId: book.id, targetId: "camera" }],
     });
 
