@@ -484,3 +484,58 @@ export const 前の渡す品から外した返事: Story = {
     ).toBeVisible();
   },
 };
+
+export const 前の渡す品に残ったマッチ: Story = {
+  ...前の渡す品から外した返事,
+  name: "渡す品を変えた後に、前の渡す品の「ほしい」から外した返事が届いてマッチが残った時、受け取り済みのマッチを二重に数えないこと",
+  play: async ({ args, canvas }) => {
+    await changeOffer("ボードゲーム");
+    await waitFor(() => expect(args.client.deck).toHaveBeenCalledOnce());
+    await userEvent.click(await canvas.findByRole("button", { name: "ほしい 1件" }));
+    await waitOutDoubleTap();
+    await removeCamera();
+    await waitFor(() => expect(removals.answers).toHaveLength(1));
+    deckOfGame.resolve({
+      ...deck,
+      cards: deck.cards.slice(2),
+      unansweredPairs: [{ itemId: book.id, targetId: "camera" }],
+    });
+    await expectTop("ステンレスケトル");
+
+    removals.answers[0]?.arrive({ proposalId: "p1" });
+
+    await screen.findByText("「フィルムカメラ」とのマッチは残っています");
+    await expect(
+      canvas.getByRole("link", { name: /マッチ.*あなたが決めるマッチ1件/u, hidden: true }),
+    ).toBeInTheDocument();
+  },
+};
+
+export const 渡す品を変える間に外した品: Story = {
+  ...前の渡す品から外した返事,
+  name: "渡す品を変える間に「ほしい」から外してマッチが消え、消える前の情報が後から届いた時、消えたマッチが件数に入らないこと",
+  play: async ({ args, canvas }) => {
+    await changeOffer("ボードゲーム");
+    await waitFor(() => expect(args.client.deck).toHaveBeenCalledOnce());
+    await userEvent.click(await canvas.findByRole("button", { name: "ほしい 1件" }));
+    await waitOutDoubleTap();
+    await removeCamera();
+    await waitFor(() => expect(removals.answers).toHaveLength(1));
+    removals.answers[0]?.arrive();
+    await canvas.findByRole("button", { name: "ほしい 0件", hidden: true });
+    const beforeRemoval = deckOfGame;
+    deckOfGame = Promise.withResolvers();
+    deckOfGame.resolve({ ...deck, cards: deck.cards.slice(2) });
+
+    beforeRemoval.resolve({
+      ...deck,
+      cards: deck.cards.slice(2),
+      unansweredPairs: [{ itemId: book.id, targetId: "camera" }],
+    });
+
+    await expectTop("ステンレスケトル");
+    await expect(
+      canvas.queryByRole("link", { name: /あなたが決めるマッチ/u, hidden: true }),
+    ).toBeNull();
+  },
+};

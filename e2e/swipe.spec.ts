@@ -363,3 +363,40 @@ test.describe("横向きのスマホのように高さが低い時", () => {
     await expect.poll(world.likes).toEqual(["ケトル"]);
   });
 });
+
+test("画面を開いたまま相手がマッチを断った時、渡す品を変えると、決めるマッチの件数から外れること", async ({
+  page,
+  world,
+  swipe,
+}) => {
+  await world.login();
+  const book = await world.item({ title: "文庫本" });
+  await world.item({ title: "ボードゲーム" });
+  await world.like(await world.item({ title: "カメラ", owner: "c" }), book);
+  const count = page.getByRole("link", { name: /マッチ.*あなたが決めるマッチ/u });
+  const changeOffer = async (name: string) => {
+    await page.getByRole("combobox", { name: /^渡す品/u }).click();
+    await page.waitForTimeout(600);
+    await page.getByRole("option", { name }).click();
+    await expect(page.getByRole("combobox", { name: `渡す品 ${name}` })).toBeVisible();
+    await expect(page.locator("[aria-busy=true]")).toHaveCount(0);
+  };
+
+  await test.step("マッチを後で決めることにすると、件数に入る", async () => {
+    await page.goto(`${world.origin}/items/swipe?item=${book}`);
+    await expect(swipe.title()).toHaveText("カメラ");
+    await swipe.throwCard(170);
+    const match = page.getByRole("dialog", { name: "マッチしました" });
+    await expect(match).toBeVisible();
+    await page.waitForTimeout(600);
+    await match.getByRole("button", { name: "あとで決める" }).click();
+    await expect(count).toHaveAccessibleName(/あなたが決めるマッチ1件/u);
+  });
+
+  await test.step("相手が断った後に渡す品を変えて戻すと、件数から外れる", async () => {
+    await world.declineAll("c");
+    await changeOffer("ボードゲーム");
+    await changeOffer("文庫本");
+    await expect(count).toBeHidden();
+  });
+});

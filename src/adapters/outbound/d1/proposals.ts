@@ -5,6 +5,9 @@ import { offer, participant } from "../../../modules/exchange/domain.ts";
 import { viewableBy } from "./items.ts";
 import type { ProposalRepository } from "../../../modules/exchange/ports.ts";
 
+export const unansweredBy = (owner: string) =>
+  `participants m JOIN proposals p ON p.id=m.proposal
+    WHERE m.owner=${owner} AND m.decision IS NULL AND p.status='pending'`;
 type Row = { give: string; receive: string };
 
 export function d1Proposals(db: Database): ProposalRepository {
@@ -32,8 +35,7 @@ export function d1Proposals(db: Database): ProposalRepository {
     },
     async countUnanswered(owner) {
       const count = await db.$client
-        .prepare(`SELECT count(*) AS n FROM participants m JOIN proposals p ON p.id=m.proposal
-    WHERE m.owner=? AND m.decision IS NULL AND p.status='pending'`)
+        .prepare(`SELECT count(*) AS n FROM ${unansweredBy("?")}`)
         .bind(owner)
         .first<number>("n");
       return count ?? 0;
