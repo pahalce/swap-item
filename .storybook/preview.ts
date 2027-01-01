@@ -5,7 +5,11 @@ import { configure } from "storybook/test";
 document.documentElement.lang = "ja";
 
 const patienceForSoftwareRenderingMs = 5000;
-configure({ asyncUtilTimeout: patienceForSoftwareRenderingMs });
+const copyForScreenReaders = "[data-ui-sdk-announcer]";
+configure(({ defaultIgnore }) => ({
+  asyncUtilTimeout: patienceForSoftwareRenderingMs,
+  defaultIgnore: `${defaultIgnore}, ${copyForScreenReaders}`,
+}));
 
 declare global {
   interface ImportMetaEnv {
